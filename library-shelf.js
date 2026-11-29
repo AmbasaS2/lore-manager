@@ -1691,14 +1691,14 @@ export function createStandaloneLibrary({
         if (body?.dataset.type === 'books' && shelfColumns(body, libraryTheme()) !== shelfColumnCount)
             bookList({ resultsOnly: true });
     }
-    function bookList({ resultsOnly = false } = {}) {
+    function bookList({ resultsOnly = false, resetShelfScroll = false } = {}) {
         if (!isOpen()) return;
         clearGlobalSearch();
         const body = overlay.querySelector('.slb-library-body');
-        const oldScroll = body.dataset.type === 'books' ? body.scrollTop : 0;
+        const oldScroll = !resetShelfScroll && body.dataset.type === 'books' ? body.scrollTop : 0;
         const oldShelf = body.querySelector('.slb-library-bookshelf');
         const oldSummary = body.querySelector('.slb-library-shelf-summary');
-        const oldShelfScroll = oldShelf?.querySelector('.slb-library-books-scroll')?.scrollTop || 0;
+        const oldShelfScroll = resetShelfScroll ? 0 : (oldShelf?.querySelector('.slb-library-books-scroll')?.scrollTop || 0);
         const partial = resultsOnly && body.dataset.type === 'books' && oldShelf && oldSummary;
         if (!partial) {
         ++globalSearchSerial;
@@ -3303,16 +3303,16 @@ export function createStandaloneLibrary({
             shelfTag = target.dataset.filter || 'all';
             shelfSelectedTags.clear();
             shelfRows = [1, 2, 3].includes(Number(getShelfRows())) ? Number(getShelfRows()) : 3;
-            bookList();
+            bookList({ resetShelfScroll: true });
         } else if (action === 'shelf-tag-chip') {
             shelfSelectedTags.delete(target.dataset.tag);
             if (!shelfSelectedTags.size) shelfTag = 'all';
             shelfRows = [1, 2, 3].includes(Number(getShelfRows())) ? Number(getShelfRows()) : 3;
-            bookList();
+            bookList({ resetShelfScroll: true });
         } else if (action === 'shelf-type') {
             shelfType = target.dataset.filter || 'all';
             shelfRows = [1, 2, 3].includes(Number(getShelfRows())) ? Number(getShelfRows()) : 3;
-            bookList();
+            bookList({ resetShelfScroll: true });
         } else if (action === 'shelf-more') {
             shelfRows += 2;
             bookList();
@@ -3441,7 +3441,7 @@ export function createStandaloneLibrary({
                 else shelfSelectedTags.add(tag);
                 shelfTag = shelfSelectedTags.size ? 'tags' : 'all';
                 shelfRows = [1, 2, 3].includes(Number(getShelfRows())) ? Number(getShelfRows()) : 3;
-                bookList();
+                bookList({ resetShelfScroll: true });
             }
             return;
         }
