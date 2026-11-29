@@ -33,7 +33,7 @@ import { planLoreEntryGroups, translateLoreEntryGroup } from './lore-entry-batch
 import { compactNativeSort, enableNativeEntryDrag } from './native-controls.js';
 import { prepareFirstNativePageHeaders } from './native-page-fastpath.js';
 import { attachNativePageCache } from './native-page-cache.js';
-import { createStandaloneLibrary, LIBRARY_BOOK_TYPES, canonicalLibraryBookNames } from './library-shelf.js';
+import { createStandaloneLibrary, LIBRARY_BOOK_TYPES, canonicalLibraryBookNames, readLibrarySessionPosition, writeLibrarySessionPosition } from './library-shelf.js';
 
 configureUiLocale(getCurrentLocale);
 function slothToastTitle(detail = '') {
@@ -43,7 +43,7 @@ function slothToastTitle(detail = '') {
 
 const EXTENSION_NAME = 'simple-lorebook';
 const translationFallbackLookup = createTranslationFallbackLookup();
-const VERSION = '1.4.85-ambasa.98';
+const VERSION = '1.4.85-ambasa.99';
 const entryBulkEditor = createLorebookBulkEditor({
     getBook: currentBookName,
     getRows: renderedEntries,
@@ -2705,6 +2705,7 @@ async function resetExtensionStorage({ refreshUI = false } = {}) {
     state.foldyLinkedActivationTimer = null;
     removeObsoleteManagerFoldyUi();
     if (isFoldyLinkedMode()) leaveFoldyLinkedViewOnce();
+    writeLibrarySessionPosition(document, null);
     delete extension_settings[EXTENSION_NAME];
     if (refreshUI) clearVisibleTranslations();
     await flushExtensionSettings();
@@ -10348,6 +10349,21 @@ async function openStandaloneLibrary() {
     }
 }
 
+// Reopen a previously visible library as a minimized button in this tab.
+// No CSS load or mount on a fresh/closed session.
+async function restoreStandaloneLibraryAfterReload() {
+    if (!readLibrarySessionPosition(document) || standaloneLibrary?.isOpen()) return;
+    try {
+        await ensureLibraryStyles();
+        const position = readLibrarySessionPosition(document);
+        if (position && !standaloneLibrary?.isOpen()) {
+            initStandaloneLibrary().open({ resumePosition: position });
+        }
+    } catch (error) {
+        console.warn('🦥 Lorebook Manager', '[로어북 매니저] 서재 버튼 복원 실패', error);
+    }
+}
+
 // Opt-in, versioned API consumed on click by WorldInfo Info. No observer,
 // automatic AI request, DOM emulation, or static dependency on that extension.
 async function openStandaloneLibraryEntry({ book, uid } = {}) {
@@ -10481,6 +10497,7 @@ function init() {
     enhanceAll();
     if (!isNativeLorebookMode()) scheduleInitialTokenSummary();
     syncEditorActivity();
+    void restoreStandaloneLibraryAfterReload();
     console.info('🦥 Lorebook Manager', `[로어북 매니저] v${VERSION} initialized`);
 }
 

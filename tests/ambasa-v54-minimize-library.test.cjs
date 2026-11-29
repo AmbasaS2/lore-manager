@@ -15,6 +15,7 @@ async function fixture({ theme = 'ebook', type = 'world', count = 18, size = 44,
     const { createStandaloneLibrary } = await import(moduleURL);
     const dom = new JSDOM('<!doctype html><html><body><div id="chat">Chat content</div></body></html>', {
         pretendToBeVisual: true,
+        url: 'https://library.test/',
     });
     const win = dom.window;
     win.confirm = () => true;
@@ -162,10 +163,19 @@ test('minimized book launcher drags without restoring; a subsequent click restor
         assert.equal(f.q('.slb-library-shell').hidden, true, 'drag click does not reopen');
         assert.equal(Number.parseFloat(launcher.style.left), oldLeft + 65);
         assert.equal(Number.parseFloat(launcher.style.top), oldTop + 45);
+        const desired = {left:oldLeft+65,top:oldTop+45};
+        const {readLibrarySessionPosition} = await import(moduleURL);
+        assert.deepEqual(readLibrarySessionPosition(f.win.document),desired);
         launcher.dispatchEvent(event('pointerdown', 165, 155));
         f.win.dispatchEvent(event('pointerup', 165, 155));
         launcher.dispatchEvent(event('click', 165, 155));
-        assert.equal(f.q('.slb-library-shell').hidden, false);
+        const shell=f.q('.slb-library-shell');
+        assert.equal(shell.hidden, false);
+        assert.equal(Number.parseFloat(shell.style.left),Math.min(desired.left,900-16-Number.parseFloat(shell.style.width)));
+        assert.equal(Number.parseFloat(shell.style.top),Math.min(desired.top,820-16-Number.parseFloat(shell.style.height)));
+        f.click('[data-action="minimize"]');
+        assert.equal(Number.parseFloat(launcher.style.left),desired.left);
+        assert.equal(Number.parseFloat(launcher.style.top),desired.top);
         assert.deepEqual(f.stats, expected);
     } finally { f.dom.window.close(); }
 });
@@ -197,6 +207,8 @@ test('after restoring, regular X close still closes and next open starts clean',
         f.click('[data-action="minimize"]');
         f.click('[data-action="restore"]');
         f.click('[data-action="close"]');
+        const {readLibrarySessionPosition}=await import(moduleURL);
+        assert.equal(readLibrarySessionPosition(f.win.document),null);
         assert.equal(f.lib.isOpen(), false);
         assert.equal(f.q('#slb-library-overlay'), null);
         f.lib.open();
@@ -212,7 +224,8 @@ test('minimization styles are scoped and no polling/observer was added', () => {
     assert.match(patch, /\.slb-library-shell\[hidden\]\s*\{\s*display:\s*none !important/);
     assert.match(patch, /button\.slb-library-minimize-button\s*\{[\s\S]*width:\s*27px !important/);
     assert.match(patch, /button\.slb-library-minimized-launcher\s*\{[\s\S]*width:\s*var\(--slb-launcher-size, 44px\) !important/);
-    assert.match(patch, /button\.slb-library-minimized-launcher\[hidden\]\s*\{\s*display:\s*none !important/);
+    assert.match(patch, /button\.slb-library-minimized-launcher\[hidden\]\s*\{[^}]*visibility:\s*hidden !important/);
+    assert.match(patch, /button\.slb-library-minimized-launcher\[hidden\]\s*\{[^}]*pointer-events:\s*none !important/);
     assert.match(code, /function setMinimized\(value\)/);
     assert.doesNotMatch(code, /setInterval\(/);
     assert.doesNotMatch(code, /new MutationObserver\(/);
@@ -281,7 +294,7 @@ test('size normalization is bounded and old settings default to 44px', async () 
     }
 });
 
-test('gear settings slider uses seven levels, previews without saves, commits once, and preserves the reader', async () => {
+test('gear settings slider uses seven native levels, does no drag-time work, commits once, and preserves the reader', async () => {
     const f = await fixture({size:46});
     try {
         await f.load();
@@ -290,16 +303,15 @@ test('gear settings slider uses seven levels, previews without saves, commits on
         const launcher = f.q('[data-action="restore"]');
         f.click('[data-action="settings"]');
         const picker = f.q('#slb-library-settings-panel #slb-library-launcher-level');
-        const output = f.q('.slb-library-launcher-level-value');
         assert.equal(picker.value,'3');
-        assert.equal(output.value,'3');
+        assert.equal(f.q('.slb-library-launcher-level-value'),null);
+        assert.equal(f.q('.slb-library-launcher-level-ticks'),null);
         assert.equal(f.savedSize(),46,'legacy pixel preference is not overwritten on opening');
         assert.equal(f.sizeSaves(),0);
-        for (const [level,pixels] of [['4',53],['5',62],['7',80]]) {
+        for (const level of ['4','5','7']) {
             picker.value=level;
             picker.dispatchEvent(new f.win.Event('input',{bubbles:true}));
-            assert.equal(output.value,level);
-            assert.equal(launcher.style.getPropertyValue('--slb-launcher-size'),pixels+'px');
+            assert.equal(launcher.style.getPropertyValue('--slb-launcher-size'),'46px');
             assert.equal(f.sizeSaves(),0);
         }
         picker.dispatchEvent(new f.win.Event('change',{bubbles:true}));
@@ -329,7 +341,7 @@ test('gear settings size save failure restores the previous level and actual siz
         assert.equal(f.savedSize(),44);
         assert.equal(f.sizeSaves(),1);
         assert.equal(picker.value,'3');
-        assert.equal(f.q('.slb-library-launcher-level-value').value,'3');
+        assert.equal(f.q('.slb-library-launcher-level-value'),null);
         assert.equal(f.q('[data-action="restore"]').style.getPropertyValue('--slb-launcher-size'),'44px');
         assert.equal(picker.disabled,false);
     } finally { f.dom.window.close(); }
