@@ -3,6 +3,7 @@
 const { JSDOM: BaseJSDOM } = require('jsdom');
 const { configureUiLocale, uiText, uiHtml } = require('../ui-language.js');
 const languageHelpers = require('../lore-language.js');
+const { normalizeLibraryLauncherSize } = require('../library-shelf.js');
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
@@ -10,7 +11,7 @@ configureUiLocale(() => 'ko');
 class JSDOM extends BaseJSDOM {
     constructor(...args) {
         super(...args);
-        Object.assign(this.window, languageHelpers, { uiText, uiHtml });
+        Object.assign(this.window, languageHelpers, { uiText, uiHtml, normalizeLibraryLauncherSize });
     }
 }
 function stripUiImport(source) {

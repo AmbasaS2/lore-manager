@@ -5615,38 +5615,28 @@
 }
 #slb-library-overlay button.slb-library-minimized-launcher {
     position: fixed !important;
+    right: auto !important;
+    bottom: auto !important;
     z-index: 20;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 34px !important;
-    min-width: 34px !important;
-    max-width: 34px !important;
-    height: 34px !important;
-    min-height: 34px !important;
-    max-height: 34px !important;
+    box-sizing: border-box !important;
+    width: var(--slb-launcher-size, 44px) !important;
+    min-width: var(--slb-launcher-size, 44px) !important;
+    max-width: var(--slb-launcher-size, 44px) !important;
+    height: var(--slb-launcher-size, 44px) !important;
+    min-height: var(--slb-launcher-size, 44px) !important;
+    max-height: var(--slb-launcher-size, 44px) !important;
     margin: 0 !important;
     padding: 0 !important;
-    flex: 0 0 34px;
-    border: 1px solid var(--ll-line);
-    border-radius: 9px;
-    background: var(--ll-paper-light);
-    color: var(--ll-ink);
-    font-size: 14px;
-    line-height: 1;
-    box-shadow: 0 4px 13px #17243338;
+    flex: 0 0 auto;
     cursor: grab;
     touch-action: none;
     pointer-events: auto;
 }
-#slb-library-overlay button.slb-library-minimized-launcher:hover {
-    background: var(--ll-warm);
-}
 #slb-library-overlay button.slb-library-minimized-launcher[hidden] {
     display: none !important;
-}
-#slb-library-overlay button.slb-library-minimized-launcher .fa-solid {
-    pointer-events: none;
 }
 
 /* ambasa.56: saved normal/reverse viewing order beside the shared page-size
@@ -6346,19 +6336,36 @@
         justify-content: center !important;
     }
 }
-/* A minimized launcher is a real theme control, not a shadowed badge. */
-#slb-library-overlay button.slb-library-minimized-launcher {
-    background: var(--ll-paper-light) !important;
-    border: 1px solid var(--ll-line) !important;
-    color: var(--ll-ink) !important;
+/* Four static transparent device illustrations. Theme attributes already
+   exist; CSS switches the asset without replacing or observing the button. */
+#slb-library-overlay button.slb-library-minimized-launcher,
+#slb-library-overlay button.slb-library-minimized-launcher:hover,
+#slb-library-overlay button.slb-library-minimized-launcher:active {
+    appearance: none !important;
+    background: transparent var(--slb-launcher-art, url('./assets/launcher/mac.svg')) center / contain no-repeat !important;
+    border: 0 !important;
+    border-radius: 0 !important;
     box-shadow: none !important;
     text-shadow: none !important;
     filter: none !important;
+    transform: none !important;
+    opacity: 1 !important;
 }
-#slb-library-overlay button.slb-library-minimized-launcher:hover {
-    background: var(--ll-warm) !important;
-    box-shadow: none !important;
+#slb-library-overlay[data-library-theme="blackberry"] button.slb-library-minimized-launcher {
+    --slb-launcher-art: url('./assets/launcher/blackberry.svg');
 }
+#slb-library-overlay[data-library-theme="ebook"] button.slb-library-minimized-launcher {
+    --slb-launcher-art: url('./assets/launcher/ebook.svg');
+}
+#slb-library-overlay[data-library-theme="antique"] button.slb-library-minimized-launcher {
+    --slb-launcher-art: url('./assets/launcher/antique.svg');
+}
+#slb-library-overlay button.slb-library-minimized-launcher:focus-visible {
+    outline: 2px solid var(--SmartThemeQuoteColor, #93a5bb);
+    outline-offset: 2px;
+    border-radius: 5px !important;
+}
+#slb-library-overlay button.slb-library-minimized-launcher:active { cursor: grabbing; }
 
 
 /* ambasa.68 — compact sorting and collapsible encyclopedia contents.

@@ -12,7 +12,7 @@ function productionFunction(name) {
 }
 const makeDOM = html => new JSDOM(html, { runScripts: 'outside-only' });
 
-test('settings cards preserve controls and user data; connected filter is managed here', () => {
+test('settings cards preserve controls and user data; connected filter is managed here', async () => {
     const dom = makeDOM('<div id="extensions_settings2"></div>');
     const w = dom.window;
     const stubs = `
@@ -38,7 +38,8 @@ test('settings cards preserve controls and user data; connected filter is manage
         };
         const isFoldyLoreAvailable=()=>false;
         const saveSettingsDebounced=()=>{};
-        let saves=0,filterSync=0,backupReads=0,bulkResets=0;
+        let saves=0,filterSync=0,backupReads=0,bulkResets=0,launcherUpdates=0;
+        const standaloneLibrary={updateLauncherSize:()=>launcherUpdates++};
         const entryBulkEditor={reset:()=>{bulkResets++}};
         const currentBookName=()=> 'Example';
         const saveSettings=()=>{saves++};
@@ -54,7 +55,7 @@ test('settings cards preserve controls and user data; connected filter is manage
         const renderBackupList=()=>{backupReads++};
     `;
     w.eval(stubs + '\n' + productionFunction('createAIBar') + '\n'
-        + 'window.makePanel=createAIBar; window.getCounters=()=>({settings,saves,filterSync,backupReads,bulkResets});');
+        + 'window.makePanel=createAIBar; window.getCounters=()=>({settings,saves,filterSync,backupReads,bulkResets,launcherUpdates});');
     try {
         w.makePanel();
         w.makePanel();
@@ -66,6 +67,9 @@ test('settings cards preserve controls and user data; connected filter is manage
         assert.equal(root.querySelector('.slb-advanced-settings').open,false);
         assert.equal(root.querySelector('.slb-backup-settings').open,false);
         assert.equal(w.getCounters().backupReads,0);
+        const launcherSize = root.querySelector('#slb-library-launcher-size');
+        assert.ok(launcherSize.closest('.slb-advanced-settings'));
+        assert.equal(launcherSize.value,'44');
         assert.equal(root.querySelector('#slb-translate-prompt').value,
             'Existing custom translation instructions');
         assert.equal(root.querySelector('#slb-profile').value,'stored-profile');
@@ -89,6 +93,15 @@ test('settings cards preserve controls and user data; connected filter is manage
         assert.equal(w.getCounters().settings.showOnlyLinkedLorebooks,false);
         assert.equal(w.getCounters().filterSync,1);
         assert.equal(w.getCounters().saves,1);
+        launcherSize.value='64';
+        launcherSize.dispatchEvent(new w.Event('change',{bubbles:true}));
+        await Promise.resolve();
+        assert.equal(w.getCounters().settings.libraryLauncherSize,64);
+        assert.equal(w.getCounters().launcherUpdates,1);
+        assert.equal(w.getCounters().saves,2);
+        launcherSize.dispatchEvent(new w.Event('change',{bubbles:true}));
+        assert.equal(w.getCounters().launcherUpdates,1);
+        assert.equal(w.getCounters().saves,2);
         assert.equal(w.getCounters().settings.translationPrompt,
             'Existing custom translation instructions');
         const bulk=root.querySelector('#slb-show-bulk-edit-toolbar');
