@@ -11,7 +11,7 @@ const css = readFileSync(join(root, 'library-shelf.css'), 'utf8');
 const moduleURL = pathToFileURL(join(root, 'library-shelf.js')).href;
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
-async function fixture({ theme = 'ebook', type = 'world', count = 18, size = 44 } = {}) {
+async function fixture({ theme = 'ebook', type = 'world', count = 18, size = 44, failSizeSave = false } = {}) {
     const { createStandaloneLibrary } = await import(moduleURL);
     const dom = new JSDOM('<!doctype html><html><body><div id="chat">Chat content</div></body></html>', {
         pretendToBeVisual: true,
@@ -23,7 +23,7 @@ async function fixture({ theme = 'ebook', type = 'world', count = 18, size = 44 
     const entries = Object.fromEntries(Array.from({ length: count }, (_, i) =>
         [i, { uid: i, displayIndex: i, content: 'Lore ' + i, comment: 'Record ' + i }]));
     const stats = { bookReads: 0, translationReads: 0, originalWrites: 0, translationWrites: 0, ai: 0 };
-    let launcherSize = size, sizeReads = 0;
+    let launcherSize = size, sizeReads = 0, sizeSaves = 0;
     const lib = createStandaloneLibrary({
         document: win.document,
         listBooks: () => ['My Lorebook'],
@@ -39,6 +39,7 @@ async function fixture({ theme = 'ebook', type = 'world', count = 18, size = 44 
         getTags: () => [], getTagMap: () => ({}), setTags: async () => {},
         getTheme: () => theme, getLinkedOnly: () => true,
         getLauncherSize: () => { sizeReads++; return launcherSize; },
+        setLauncherSize: async value => { sizeSaves++; if (failSizeSave) throw Error('save failed'); launcherSize = value; },
         getListPageSize: () => 5,
         notify: () => {},
     });
@@ -47,7 +48,7 @@ async function fixture({ theme = 'ebook', type = 'world', count = 18, size = 44 
     const all = selector => [...win.document.querySelectorAll(selector)];
     const click = selector => { const el = q(selector); assert.ok(el, 'missing ' + selector); el.click(); };
     const load = async () => { click('[data-action="select-book"]'); await tick(); };
-    return { dom, win, lib, q, all, click, load, stats, sizeReads: () => sizeReads, setSize(value) { launcherSize = value; lib.updateLauncherSize(); } };
+    return { dom, win, lib, q, all, click, load, stats, sizeReads: () => sizeReads, sizeSaves: () => sizeSaves, savedSize: () => launcherSize, setSize(value) { launcherSize = value; lib.updateLauncherSize(); } };
 }
 const expected = { bookReads: 1, translationReads: 1, originalWrites: 0, translationWrites: 0, ai: 0 };
 
@@ -278,4 +279,58 @@ test('size normalization is bounded and old settings default to 44px', async () 
     for (const [input,output] of [[undefined,44],[null,44],['',44],['abc',44],[Infinity,44],['45.4',45],[1,28],[500,80]]) {
         assert.equal(normalizeLibraryLauncherSize(input),output);
     }
+});
+
+test('gear settings slider uses seven levels, previews without saves, commits once, and preserves the reader', async () => {
+    const f = await fixture({size:46});
+    try {
+        await f.load();
+        const body = f.q('.slb-library-body');
+        const detail = f.q('.slb-library-detail-world');
+        const launcher = f.q('[data-action="restore"]');
+        f.click('[data-action="settings"]');
+        const picker = f.q('#slb-library-settings-panel #slb-library-launcher-level');
+        const output = f.q('.slb-library-launcher-level-value');
+        assert.equal(picker.value,'3');
+        assert.equal(output.value,'3');
+        assert.equal(f.savedSize(),46,'legacy pixel preference is not overwritten on opening');
+        assert.equal(f.sizeSaves(),0);
+        for (const [level,pixels] of [['4',53],['5',62],['7',80]]) {
+            picker.value=level;
+            picker.dispatchEvent(new f.win.Event('input',{bubbles:true}));
+            assert.equal(output.value,level);
+            assert.equal(launcher.style.getPropertyValue('--slb-launcher-size'),pixels+'px');
+            assert.equal(f.sizeSaves(),0);
+        }
+        picker.dispatchEvent(new f.win.Event('change',{bubbles:true}));
+        await tick();
+        assert.equal(f.savedSize(),80);
+        assert.equal(f.sizeSaves(),1);
+        picker.dispatchEvent(new f.win.Event('change',{bubbles:true}));
+        await tick();
+        assert.equal(f.sizeSaves(),1);
+        assert.equal(f.q('.slb-library-body'),body);
+        assert.equal(f.q('.slb-library-detail-world'),detail);
+        assert.deepEqual(f.stats,expected);
+        f.click('[data-action="settings"]');
+        f.click('[data-action="minimize"]');
+        assert.equal(launcher.style.getPropertyValue('--slb-launcher-size'),'80px');
+    } finally { f.dom.window.close(); }
+});
+test('gear settings size save failure restores the previous level and actual size', async () => {
+    const f = await fixture({failSizeSave:true});
+    try {
+        f.click('[data-action="settings"]');
+        const picker=f.q('#slb-library-launcher-level');
+        picker.value='7';
+        picker.dispatchEvent(new f.win.Event('input',{bubbles:true}));
+        picker.dispatchEvent(new f.win.Event('change',{bubbles:true}));
+        await tick();
+        assert.equal(f.savedSize(),44);
+        assert.equal(f.sizeSaves(),1);
+        assert.equal(picker.value,'3');
+        assert.equal(f.q('.slb-library-launcher-level-value').value,'3');
+        assert.equal(f.q('[data-action="restore"]').style.getPropertyValue('--slb-launcher-size'),'44px');
+        assert.equal(picker.disabled,false);
+    } finally { f.dom.window.close(); }
 });
