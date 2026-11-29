@@ -21,7 +21,7 @@ test('Chromium: 3 memory views, all 4 themes, 3 widths; append and exact UID nav
                     await page.evaluate(async ({theme,width})=>{
                         window.libraryFixture?.close();
                         const entries=Object.fromEntries(Array.from({length:240},(_,i)=>[i,{
-                            uid:i,order:i,comment:'Record '+i,content:'**Timeline**: 1975-09-01\n\n**Scene**\n'+('Full source text with long content. '.repeat(24))+'\n\n**Result**\nOutcome '+i
+                            uid:i,order:i,comment:'Record '+i,content:'**Timeline**: 1975-09-01\n\n**Scene**\n'+('**Full source** text with long content. '+'Full source text with long content. '.repeat(23))+'\n\n**Result**\nOutcome '+i
                         }]));
                         window.mode='timeline';
                         window.libraryFixture=window.createStandaloneLibrary({
@@ -65,6 +65,9 @@ test('Chromium: 3 memory views, all 4 themes, 3 widths; append and exact UID nav
                                 const toggle=first.querySelector('[data-action="memory-toggle-full"]');
                                 const preview=first.querySelector('.slb-library-memory-preview');
                                 const previewSize=getComputedStyle(preview).fontSize;
+                                const strong=preview.querySelector('strong');
+                                const emphasis=strong?.textContent;
+                                const emphasisWeight=Number(getComputedStyle(strong || preview).fontWeight);
                                 const previewText=preview.textContent.replace(/…$/,'');
                                 const previewRect=preview.getBoundingClientRect();
                                 const beforeTop=body.scrollTop;
@@ -72,7 +75,7 @@ test('Chromium: 3 memory views, all 4 themes, 3 widths; append and exact UID nav
                                 const prose=first.querySelector('.slb-library-prose');
                                 const paragraph=prose.firstElementChild || prose;
                                 const fullRect=paragraph.getBoundingClientRect();
-                                inline={previewSize,fullSize:getComputedStyle(paragraph).fontSize,
+                                inline={previewSize,emphasis,emphasisWeight,fullSize:getComputedStyle(paragraph).fontSize,
                                     full:prose.textContent.startsWith(previewText)&&prose.textContent.includes('Outcome 0'),
                                     previewLength:Array.from(previewText).length,
                                     sameStart:Math.abs(previewRect.left-fullRect.left)<=1&&Math.abs(previewRect.top-fullRect.top)<=1,
@@ -112,6 +115,8 @@ test('Chromium: 3 memory views, all 4 themes, 3 widths; append and exact UID nav
                             assert.notEqual(result.timelineRule, 'rgb(0, 0, 0)');
                             const x=result.inline;
                             assert.equal(x.previewSize,x.fullSize,JSON.stringify({theme,width,x}));
+                            assert.equal(x.emphasis,'Full source',JSON.stringify({theme,width,x}));
+                            assert.ok(x.emphasisWeight>=700,JSON.stringify({theme,width,x}));
                             assert.ok(x.previewLength>0&&x.previewLength<=100,JSON.stringify({theme,width,x}));
                             assert.ok(x.full&&x.sameStart&&x.toolsAfter&&x.foldAfter&&x.sameOther&&x.sameFirst&&x.noPage&&x.expanded&&x.folded&&x.stableScroll,JSON.stringify({theme,width,x}));
                             assert.equal(x.detailCount,1);

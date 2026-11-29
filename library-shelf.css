@@ -7379,8 +7379,12 @@
     color: var(--memory-muted, var(--ll-muted)); font-size: .82em;
 }
 #slb-library-overlay .slb-library-memory-preview {
-    margin: 0 0 6px; white-space: pre-wrap; line-height: 1.6;
+    margin: 0 0 6px; white-space: pre-wrap; line-height: 1.6; overflow-wrap: anywhere;
 }
+#slb-library-overlay .slb-library-memory-preview strong { font-weight: 700; }
+#slb-library-overlay .slb-library-memory-preview em { font-style: italic; }
+#slb-library-overlay .slb-library-memory-preview del { text-decoration: line-through; }
+#slb-library-overlay .slb-library-memory-preview code { font-size: inherit; white-space: pre-wrap; }
 #slb-library-overlay .slb-library-memory-timeline {
     padding-inline-start: 10px;
 }

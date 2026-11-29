@@ -6,7 +6,7 @@ const { pathToFileURL } = require('node:url');
 const libURL = pathToFileURL(join(__dirname, '..', 'library-shelf.js')).href;
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
-async function fixture(theme = 'mac', width = 390, initial = 'timeline', openBook = true) {
+async function fixture(theme = 'mac', width = 390, initial = 'timeline', openBook = true, markdown = null) {
     const { createStandaloneLibrary } = await import(libURL);
     const dom = new JSDOM('<!doctype html><html><body></body></html>', { pretendToBeVisual: true });
     const win = dom.window;
@@ -18,11 +18,12 @@ async function fixture(theme = 'mac', width = 390, initial = 'timeline', openBoo
                 : '**Timeline**: 1975 September ' + (i + 1) + '\n\n**Scene**\nFull scene ' + i + '\n\n**Result**\nOutcome ' + i },
     ]));
     const original = JSON.stringify(entries);
-    const state = { mode: initial, size: 5, order: 'normal', reads: 0, writes: 0, viewWrites: 0, rejectView: false };
+    const state = { mode: initial, size: 5, order: 'normal', reads: 0, writes: 0, viewWrites: 0, rejectView: false, fullRenders: 0 };
     const lib = createStandaloneLibrary({
         document: win.document, listBooks: () => ['Book'], linkedBooks: () => new Set(['Book']),
         loadBook: async () => { state.reads++; return { entries }; },
         loadTranslations: async () => {},
+        renderReadMarkdown: markdown ? (target, content) => { state.fullRenders++; markdown(target, content); } : null,
         translationFor: (_book, entry) => entry.uid === 1 ? { title:'번역 1',text:'**타임라인**: 1975년 9월 2일\n\n**장면**\n번역 본문\n\n**결과**\n번역 결과' } : {},
         saveContent: async () => { state.writes++; }, saveTranslation: async () => { state.writes++; },
         translateOne: async () => { state.writes++; }, openAdvanced: () => {},
@@ -121,7 +122,11 @@ test('timeline expands only the selected record, and page/view navigation folds 
         assert.equal(f.q('.slb-library-diary-page'),null);
         assert.equal(f.q('.slb-library-detail').dataset.uid,'7');
         const prose=f.q('.slb-library-prose');
-        assert.equal(prose.textContent,target.querySelector('.slb-library-memory-preview').textContent);
+        const summary=target.querySelector('.slb-library-memory-preview');
+        // This fixture deliberately omits the full renderer, so the expanded
+        // raw fallback retains its original Markdown while the preview formats it.
+        assert.equal(summary.textContent,prose.textContent.replace('**Result**','Result'));
+        assert.equal(summary.querySelector('strong').textContent,'Result');
         assert.match(prose.textContent,/^Full scene 7/);
         assert.match(prose.textContent,/Outcome 7$/);
         assert.equal(prose.compareDocumentPosition(f.q('.slb-library-reader-tools')) & f.win.Node.DOCUMENT_POSITION_FOLLOWING,f.win.Node.DOCUMENT_POSITION_FOLLOWING);
@@ -294,5 +299,61 @@ test('long timeline preview is a true prefix, and language tools and Result foll
         assert.equal(record.querySelector('.slb-library-memory-preview').textContent,preview);
         assert.equal(f.state.reads,1);
         assert.equal(f.state.writes,0);
+    } finally {f.dom.window.close();}
+});
+
+test('bounded timeline inline formatting uses only safe paired markup, preserves literal syntax and Unicode', async () => {
+    const { appendTimelinePreviewInline, memoryTimelinePreview } = await import(libURL);
+    const dom = new JSDOM('<p></p>');
+    const p = dom.window.document.querySelector('p');
+    const render = source => { p.replaceChildren(); appendTimelinePreviewInline(p, source); };
+    try {
+        render('**Result**\n__결과__ *기울임* _em_ ~~취소~~ ***강조***');
+        assert.equal(p.textContent,'Result\n결과 기울임 em 취소 강조');
+        assert.deepEqual([...p.querySelectorAll('strong')].map(n=>n.textContent),['Result','결과','강조']);
+        assert.deepEqual([...p.querySelectorAll('em')].map(n=>n.textContent),['기울임','em','강조']);
+        assert.equal(p.querySelector('del').textContent,'취소');
+        render('**outer *inner* text**');
+        assert.equal(p.querySelector('strong em').textContent,'inner');
+        render('file_name_here 2 * 3 * 4 **unclosed');
+        assert.equal(p.textContent,'file_name_here 2 * 3 * 4 **unclosed');
+        assert.equal(p.querySelector('em,strong'),null);
+        render('\\*literal\\* `**code**` \\_word\\_');
+        assert.equal(p.textContent,'*literal* **code** _word_');
+        assert.equal(p.querySelector('code').textContent,'**code**');
+        assert.equal(p.querySelector('strong,em'),null);
+        render('<img src=x onerror=alert(1)> ![image](https://example.invalid/a) [link](javascript:alert(1))');
+        assert.equal(p.querySelector('img,a,script,iframe'),null);
+        assert.match(p.textContent,/^<img src=x/);
+        const raw='**'+'🦥'.repeat(140)+'**';
+        const bounded=memoryTimelinePreview(raw);
+        render(bounded.text);
+        assert.equal(p.textContent,bounded.text,'unpaired syntax at the excerpt boundary stays literal');
+        assert.equal(Array.from(p.textContent).length,101);
+        assert.equal(bounded.body,raw);
+    } finally { dom.window.close(); }
+});
+
+test('timeline formats source and translated excerpts without full rendering, image mounting or data writes', async () => {
+    const f=await fixture('mac',390,'timeline',true,(target,content)=>{target.textContent=content;});
+    try {
+        const first=f.records()[0], second=f.records()[1];
+        const preview=record=>record.querySelector('.slb-library-memory-preview');
+        assert.equal(preview(first).querySelector('strong').textContent,'Result');
+        assert.equal(preview(second).querySelector('strong').textContent,'결과');
+        assert.equal(f.state.fullRenders,0);
+        assert.equal(f.all('.slb-library-detail,img').length,0);
+        f.click('[data-action="memory-more"]');
+        assert.equal(f.records()[0],first);
+        assert.equal(f.state.fullRenders,0);
+        f.click('[data-action="memory-toggle-full"][data-uid="1"]');
+        assert.equal(f.state.fullRenders,1);
+        f.click('[data-action="toggle-view"][data-uid="1"]');
+        f.click('[data-action="memory-toggle-full"][data-uid="1"]');
+        assert.equal(preview(second).querySelector('strong').textContent,'Result');
+        assert.equal(f.all('.slb-library-detail').length,0);
+        assert.equal(f.state.reads,1);
+        assert.equal(f.state.writes,0);
+        assert.equal(JSON.stringify(f.entries),f.original);
     } finally {f.dom.window.close();}
 });
