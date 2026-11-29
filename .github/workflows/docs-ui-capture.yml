@@ -14,7 +14,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-save --no-package-lock playwright@1.56.1 @fortawesome/fontawesome-free@6.7.2
+      - run: npm install --no-save --no-package-lock playwright@1.56.1 @fortawesome/fontawesome-free@6.7.2 showdown@2.1.0 dompurify@3.2.6
       - run: npx playwright install chromium
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
       - run: node browser-tests/docs-capture.cjs

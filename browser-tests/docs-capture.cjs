@@ -7,6 +7,7 @@ const css=fs.readFileSync(path.join(root,'library-shelf.css'),'utf8');
 const settingsCSS=fs.readFileSync(path.join(root,'style.css'),'utf8');
 const library=require('./library-fixture-script.cjs').libraryFixtureScript();
 const index=fs.readFileSync(path.join(root,'index.js'),'utf8');
+const markdownSource=index.match(/^function renderLibraryReadingMarkdown\([^]*?^}/m)?.[0];assert(markdownSource);
 const output=path.join(root,'docs-ui-captures');
 fs.mkdirSync(output,{recursive:true});
 const faRoot=path.join(root,'node_modules/@fortawesome/fontawesome-free');
@@ -22,27 +23,30 @@ const cases=[];
  const browser=await chromium.launch({headless:true});
  let count=0;
  try{
- const p=await browser.newPage({viewport:{width:480,height:880},deviceScaleFactor:1.5,locale:'ko-KR'});
+ const p=await browser.newPage({viewport:{width:480,height:880},deviceScaleFactor:1.4,locale:'ko-KR'});
  await p.setContent('<!doctype html><html lang="ko"><body></body></html>');
  await p.addStyleTag({content:baseStyle+font+css});
- await p.addScriptTag({content:library});
+ await p.addScriptTag({path:require.resolve('showdown/dist/showdown.min.js')});
+ await p.addScriptTag({path:require.resolve('dompurify/dist/purify.min.js')});
+ await p.addScriptTag({content:library+'\nlet loreLibraryMarkdown=null;\n'+markdownSource+'\nwindow.renderLibraryReadingMarkdown=renderLibraryReadingMarkdown;'});
  await p.evaluate(()=>document.fonts.ready);
  p.on('pageerror',e=>console.log('PAGE ERROR '+e.message));
  async function setup(theme,kind='memory',view='page',shelf=false,more=false){
   await p.evaluate(({theme,kind,view,shelf,more})=>{
     window.fixture?.close();
-    const names=more?['Nexus','Memory','세계관','인물록','캐릭터 설정','장소 기록','여행 일지','조직 설정','과거 사건','인물 관계']:['Nexus','Memory','세계관','인물록','캐릭터 설정','장소 기록'];
+    const names=more?['Nexus','Memory','세계관','인물록','캐릭터 설정','장소 기록','여행 일지','조직 설정','과거 사건']:['Nexus','Memory','세계관','인물록'];
     const types=Object.fromEntries(names.map((n,i)=>[n,['general','memory','world','people'][i%4]]));
     const book=kind==='general'?'Nexus':kind==='world'?'세계관':kind==='people'?'인물록':'Memory';
     const titles=kind==='memory'?['첫 번째 약속','비 오는 저녁','숨겨진 편지','기차역에서','조용한 화해']:kind==='world'?['별빛 도서관','왕립 천문대','북부 항구','수도 아르카디아','겨울 축제']:kind==='people'?['세라피나','루카스','엘리나','노아','아리아']:['첫 번째 약속','관계와 규칙','공유하는 비밀','현재 상황','오래된 기록'];
     const entries=Object.fromEntries(titles.map((title,i)=>[i,{uid:i,order:100-i,displayIndex:i,comment:title,content:kind==='memory'?'**Timeline**: 2025년 9월 '+(i+1)+'일\n\n**Scene**\n두 사람은 늦은 저녁 도서관에서 만나 서로의 이야기를 나눴다. 중요한 결정은 함께 의논하기로 약속했다.\n\n**Result**\n서로에게 솔직하기로 약속했다.':kind==='world'?'도시의 중심에 위치한 오래된 장소. 여행자와 학자들이 이곳을 방문한다.':kind==='people'?'조용하지만 호기심이 많다. 가까운 사람들과의 약속을 소중하게 여긴다.':'We promised to tell each other the truth. Important decisions are made together.',key:['약속','관계']}]));
     window.fixture=window.createStandaloneLibrary({
      document,listBooks:()=>names,linkedBooks:()=>new Set(names),loadBook:async()=>({entries}),loadTranslations:async()=>{},
-     translationFor:(_book,e)=>kind==='general'?{text:'두 사람은 서로에게 솔직하기로 약속했다. 중요한 결정은 함께 의논한다.',title:e.comment,stale:false,pair:{sourceLanguage:'English',translationLanguage:'Korean'}}:{},
+     translationFor:(_book,e)=>kind==='general'?{text:'두 사람은 서로에게 솔직하기로 약속했다. 중요한 결정은 함께 의논한다.',title:e.comment,stale:false,pair:{sourceLanguage:'English',translationLanguage:'Korean'}}:{pair:{sourceLanguage:'Korean',translationLanguage:'English'}},
+     renderReadMarkdown:window.renderLibraryReadingMarkdown,
      saveContent:async()=>{},saveTranslation:async()=>{},translateOne:async()=>{throw Error('API must not be called')},openAdvanced:()=>{},
      getTheme:()=>theme,getType:n=>types[n]||kind,getTypeMap:()=>types,setType:()=>{},getTags:()=>[],getTagMap:()=>({}),setTags:async()=>{},
      getListPageSize:()=>5,getListOrder:()=> 'normal',getShelfRows:()=>3,getLinkedOnly:()=>true,
-     getMemoryView:()=>view,getWindowSize:()=>({width:464,height:850}),notify:()=>{},
+     getMemoryView:()=>view,getWindowSize:()=>({width:464,height:shelf?(theme==='blackberry'?500:theme==='ebook'?460:theme==='antique'?380:410):kind==='general'?740:850}),notify:()=>{},
     });
     window.fixture.open();
     if(!shelf)document.querySelector('[data-action="select-book"][data-book="'+book+'"]').click();
@@ -77,7 +81,11 @@ const cases=[];
  await setup('mac','general','page');
  if(!await p.locator('.slb-library-detail').count())await p.locator('[data-action="entry"]').first().click();
  await p.waitForSelector('.slb-library-detail');
+ await p.locator('[data-action="entry"]').last().click();
  await shot('library-reader');
+ await p.locator('[data-action="more-tools"]').first().click();
+ await p.waitForSelector('.slb-library-tools-popover',{state:'visible'});
+ await shot('library-reader-menu');
  for(const theme of ['mac','blackberry','ebook','antique']){
    await setup(theme,'memory','page',true,theme==='antique');
    await shot('shelf-'+theme);
@@ -86,7 +94,7 @@ const cases=[];
    await shot('theme-'+theme);
  }
  await p.close();
- const q=await browser.newPage({viewport:{width:480,height:1200},deviceScaleFactor:1.5,locale:'ko-KR'});
+ const q=await browser.newPage({viewport:{width:480,height:1200},deviceScaleFactor:1.4,locale:'ko-KR'});
  await q.setContent('<!doctype html><html lang="ko"><body><div id="extensions_settings2"></div></body></html>');
  await q.addStyleTag({content:baseStyle+hostSettingsStyle+font+settingsCSS});
  await q.addScriptTag({content:library});
@@ -106,6 +114,6 @@ const cases=[];
  await q.close();
  fs.writeFileSync(path.join(output,'evidence.json'),JSON.stringify({source:'6855fc3e9a49d97076d11d57d78b4f37110ed395',version:'1.4.85-ambasa.93',syntheticRecords:true,actualExtensionUI:true,cases},null,2));
  console.log('TOTAL '+count);
- assert.equal(count,20);
+ assert.equal(count,21);
  }finally{await browser.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});
