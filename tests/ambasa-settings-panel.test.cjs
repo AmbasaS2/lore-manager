@@ -38,9 +38,7 @@ test('settings cards preserve controls and user data; connected filter is manage
         };
         const isFoldyLoreAvailable=()=>false;
         const saveSettingsDebounced=()=>{};
-        let saves=0,filterSync=0,backupReads=0,bulkResets=0,launcherUpdates=0;
-        let launcherPreview;
-        const standaloneLibrary={updateLauncherSize:value=>{launcherUpdates++;launcherPreview=value;}};
+        let saves=0,filterSync=0,backupReads=0,bulkResets=0;
         const entryBulkEditor={reset:()=>{bulkResets++}};
         const currentBookName=()=> 'Example';
         const saveSettings=()=>{saves++};
@@ -56,7 +54,7 @@ test('settings cards preserve controls and user data; connected filter is manage
         const renderBackupList=()=>{backupReads++};
     `;
     w.eval(stubs + '\n' + productionFunction('createAIBar') + '\n'
-        + 'window.makePanel=createAIBar; window.getCounters=()=>({settings,saves,filterSync,backupReads,bulkResets,launcherUpdates,launcherPreview});');
+        + 'window.makePanel=createAIBar; window.getCounters=()=>({settings,saves,filterSync,backupReads,bulkResets});');
     try {
         w.makePanel();
         w.makePanel();
@@ -68,15 +66,7 @@ test('settings cards preserve controls and user data; connected filter is manage
         assert.equal(root.querySelector('.slb-advanced-settings').open,false);
         assert.equal(root.querySelector('.slb-backup-settings').open,false);
         assert.equal(w.getCounters().backupReads,0);
-        const launcherSize = root.querySelector('#slb-library-launcher-size');
-        assert.ok(launcherSize.closest('.slb-advanced-settings'));
-        assert.equal(launcherSize.type,'range');
-        assert.equal(launcherSize.min,'28');
-        assert.equal(launcherSize.max,'80');
-        assert.equal(launcherSize.step,'1');
-        assert.equal(launcherSize.value,'44');
-        const sizeOutput=root.querySelector('#slb-library-launcher-size-value');
-        assert.equal(sizeOutput.value,'44 px');
+        assert.equal(root.querySelector('#slb-library-launcher-size'),null,'launcher control belongs in the library gear panel');
         assert.equal(root.querySelector('#slb-translate-prompt').value,
             'Existing custom translation instructions');
         assert.equal(root.querySelector('#slb-profile').value,'stored-profile');
@@ -100,23 +90,6 @@ test('settings cards preserve controls and user data; connected filter is manage
         assert.equal(w.getCounters().settings.showOnlyLinkedLorebooks,false);
         assert.equal(w.getCounters().filterSync,1);
         assert.equal(w.getCounters().saves,1);
-        for (const size of ['50','64']) {
-            launcherSize.value=size;
-            launcherSize.dispatchEvent(new w.Event('input',{bubbles:true}));
-            assert.equal(sizeOutput.value,size+' px');
-            assert.equal(w.getCounters().launcherPreview,Number(size));
-            assert.equal(w.getCounters().settings.libraryLauncherSize,undefined);
-            assert.equal(w.getCounters().saves,1,'drag preview must not save settings');
-        }
-        assert.equal(w.getCounters().launcherUpdates,2);
-        launcherSize.dispatchEvent(new w.Event('change',{bubbles:true}));
-        await Promise.resolve();
-        assert.equal(w.getCounters().settings.libraryLauncherSize,64);
-        assert.equal(w.getCounters().launcherUpdates,3);
-        assert.equal(w.getCounters().saves,2);
-        launcherSize.dispatchEvent(new w.Event('change',{bubbles:true}));
-        assert.equal(w.getCounters().launcherUpdates,3);
-        assert.equal(w.getCounters().saves,2);
         assert.equal(w.getCounters().settings.translationPrompt,
             'Existing custom translation instructions');
         const bulk=root.querySelector('#slb-show-bulk-edit-toolbar');
@@ -130,7 +103,7 @@ test('settings cards preserve controls and user data; connected filter is manage
         assert.equal(w.getCounters().settings.showBulkEditToolbar,false);
         assert.equal(w.getCounters().bulkResets,1,
             'turning the button off must first disarm any active bulk selection');
-        assert.equal(w.getCounters().saves,4,'each display change and the size preference are immediately saved');
+        assert.equal(w.getCounters().saves,3,'each display change is immediately saved');
         const backup=root.querySelector('.slb-backup-settings');
         backup.open=true;
         backup.dispatchEvent(new w.Event('toggle'));
