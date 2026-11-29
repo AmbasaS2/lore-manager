@@ -32,7 +32,7 @@ test('Chromium: all four actual SVG launchers at phone and desktop widths, with 
     await page.addScriptTag({content:library});
     const palettes={
       mac:['rgb(245, 247, 250)','rgb(48, 61, 76)','rgb(203, 213, 225)','light'],
-      blackberry:['rgb(37, 61, 74)','rgb(225, 234, 240)','rgb(69, 99, 113)','dark'],
+      blackberry:['rgb(240, 245, 245)','rgb(52, 71, 78)','rgb(188, 205, 209)','light'],
       ebook:['rgb(244, 245, 239)','rgb(48, 53, 51)','rgb(199, 204, 196)','light'],
       antique:['rgb(255, 253, 250)','rgb(56, 50, 43)','rgb(215, 207, 197)','light']
     };
