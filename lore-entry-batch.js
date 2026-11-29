@@ -1,3 +1,4 @@
+import { loreLanguageName } from './lore-language.js';
 import { checkLoreTranslation, restoreLoreBoundaryWhitespace } from './lore-translation.js';
 
 const FIELDS = Object.freeze(['content', 'comment', 'key', 'keysecondary']);
@@ -70,7 +71,7 @@ function sourceStamp(item) {
 
 export function buildLoreEntryGroupPrompt(items, { targetLanguage = 'Korean', instructions = '' } = {}) {
     if (!Array.isArray(items) || items.length < 2 || items.length > 3) throw new Error('Expected two or three lorebook entries');
-    const target = targetLanguage === 'English' || targetLanguage === 'en' ? 'English' : 'Korean';
+    const target = loreLanguageName(targetLanguage);
     const sources = {};
     for (const item of items) {
         const fields = activeFields(item);

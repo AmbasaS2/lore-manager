@@ -260,14 +260,14 @@
     font: inherit;
     line-height: 1.25;
 }
+/* Match Phrase Desk: preserve the settings typography and compact layout;
+   native .text_pole owns its font family and control height. */
 #slb-ai-tools .slb-settings-card .text_pole {
     min-width: 0;
-    font: inherit;
+    width: 100%;
+    box-sizing: border-box;
+    font-size: inherit;
     line-height: 1.35;
-}
-#slb-ai-tools .slb-settings-card input.text_pole,
-#slb-ai-tools .slb-settings-card select.text_pole {
-    min-height: 32px;
 }
 #slb-ai-tools .slb-settings-card label {
     line-height: 1.35;
@@ -1528,7 +1528,6 @@
     width: 100%;
     box-sizing: border-box;
     resize: vertical;
-    min-height: 60px;
 }
 
 /* v1.3.4 — native entry list, compact summary and activation layout */
@@ -3101,12 +3100,7 @@
 #slb-ai-tools .slb-linked-world-setting input[type="checkbox"],
 #slb-ai-tools .slb-backup-toolbar input[type="checkbox"],
 #slb-ai-tools .slb-auto-option-grid input[type="checkbox"] {
-    flex: 0 0 16px;
-    box-sizing: border-box;
-    width: 16px;
-    height: 16px;
-    min-width: 16px;
-    min-height: 16px;
+    flex: 0 0 auto;
     margin: 0;
 }
 
@@ -4496,3 +4490,11 @@
 #slb-ai-tools .slb-library-settings > small {
     opacity: .78;
 }
+
+/* Language controls only: two compact columns, native form appearance. */
+#slb-ai-tools .slb-language-settings { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; min-width:0; }
+#slb-ai-tools .slb-language-settings .slb-field { min-width:0; width:100%; max-width:none; }
+#slb-ai-tools .slb-language-custom { display:grid; grid-column:1/-1; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:6px; }
+#slb-ai-tools .slb-language-custom[hidden] { display:none; }
+#slb-ai-tools .slb-language-help { grid-column:1/-1; opacity:.72; }
+#WorldInfo.slb-active .slb-change-language { flex:0 0 auto; }

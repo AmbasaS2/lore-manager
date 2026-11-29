@@ -1,7 +1,7 @@
 // AmbasaS2 lorebook AI translation. Pure helpers; no settings or data writes.
 const KINDS = new Set(['content','comment','key','keysecondary']);
 export const normalizedLoreField = field => KINDS.has(field) ? field : 'content';
-const languageName = lang => lang === 'en' ? 'English' : 'Korean';
+import { loreLanguageName as languageName } from './lore-language.js';
 
 export function buildLoreTranslationPrompt({
     source='',field='content',targetLanguage='ko',reference='',
