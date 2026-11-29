@@ -33,7 +33,7 @@ import { planLoreEntryGroups, translateLoreEntryGroup } from './lore-entry-batch
 import { compactNativeSort, enableNativeEntryDrag } from './native-controls.js';
 import { prepareFirstNativePageHeaders } from './native-page-fastpath.js';
 import { attachNativePageCache } from './native-page-cache.js';
-import { createStandaloneLibrary, LIBRARY_BOOK_TYPES, canonicalLibraryBookNames } from './library-shelf.js';
+import { createStandaloneLibrary, LIBRARY_BOOK_TYPES, canonicalLibraryBookNames, normalizeLibraryLauncherSize } from './library-shelf.js';
 
 configureUiLocale(getCurrentLocale);
 function slothToastTitle(detail = '') {
@@ -43,7 +43,7 @@ function slothToastTitle(detail = '') {
 
 const EXTENSION_NAME = 'simple-lorebook';
 const translationFallbackLookup = createTranslationFallbackLookup();
-const VERSION = '1.4.85-ambasa.95';
+const VERSION = '1.4.85-ambasa.96';
 const entryBulkEditor = createLorebookBulkEditor({
     getBook: currentBookName,
     getRows: renderedEntries,
@@ -141,6 +141,7 @@ const DEFAULT_SETTINGS = Object.freeze({
     libraryEntryImages: {},
     libraryBookCovers: {},
     libraryTheme: 'mac',
+    libraryLauncherSize: 44,
     libraryCleanVariant: 'mac',
     libraryLinkedOnly: true,
     libraryListPageSize: 5,
@@ -3518,6 +3519,10 @@ function createAIBar() {
                         <fieldset class="slb-library-settings">
                             <legend>${uiHtml("독립 로어북 매니저 · 서재")}</legend>
                             <button type="button" id="slb-open-library" class="menu_button"><i class="fa-solid fa-book-open"></i> ${uiHtml("독립 서재 열기")}</button>
+                            <label class="slb-launcher-size-field">
+                                <span>${uiHtml("서재 최소화 아이콘 크기 (px)")}</span>
+                                <input type="number" id="slb-library-launcher-size" class="text_pole" min="28" max="80" step="1" inputmode="numeric">
+                            </label>
                             <small>${uiHtml("로어북별로 일반·기억·세계관·인물록을 선택할 수 있습니다. 이 선택은 원본 로어북과 AI 발동에 영향을 주지 않습니다.")}</small>
                         </fieldset>
                         <div class="slb-linked-world-setting">
@@ -3661,6 +3666,26 @@ function createAIBar() {
     };
     syncManagerModeControls();
     document.getElementById('slb-open-library')?.addEventListener('click', () => void openStandaloneLibrary());
+    const launcherSizeInput = document.getElementById('slb-library-launcher-size');
+    launcherSizeInput.value = String(normalizeLibraryLauncherSize(settings.libraryLauncherSize));
+    // One explicit change handler, no input/resize observer or reader redraw.
+    launcherSizeInput.addEventListener('change', async () => {
+        const current = getSettings();
+        const previous = normalizeLibraryLauncherSize(current.libraryLauncherSize);
+        const next = normalizeLibraryLauncherSize(launcherSizeInput.value);
+        launcherSizeInput.value = String(next);
+        if (previous === next) return;
+        current.libraryLauncherSize = next;
+        launcherSizeInput.disabled = true;
+        standaloneLibrary?.updateLauncherSize();
+        try { await saveSettings(); }
+        catch (error) {
+            current.libraryLauncherSize = previous;
+            launcherSizeInput.value = String(previous);
+            standaloneLibrary?.updateLauncherSize();
+            notify(uiText("저장 실패: ") + (error?.message || error), 'error');
+        } finally { launcherSizeInput.disabled = false; }
+    });
     managerModeControls.forEach(input => input.addEventListener('change', () => {
         if (!input.checked) return;
         applyManagerMode(input.value, { persist: true, announce: true });
@@ -10224,6 +10249,7 @@ function initStandaloneLibrary() {
             settings.libraryTheme = theme;
             try { await saveSettings(); } catch (error) { settings.libraryTheme = previous; throw error; }
         },
+        getLauncherSize: () => getSettings().libraryLauncherSize,
         getWindowSize: narrow => {
             const value = getSettings().libraryWindowSizes[narrow ? 'narrow' : 'wide'];
             return value && Number.isFinite(value.width) && value.width > 0

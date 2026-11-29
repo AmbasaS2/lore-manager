@@ -11,7 +11,7 @@ const css = readFileSync(join(root, 'library-shelf.css'), 'utf8');
 const moduleURL = pathToFileURL(join(root, 'library-shelf.js')).href;
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
-async function fixture({ theme = 'ebook', type = 'world', count = 18 } = {}) {
+async function fixture({ theme = 'ebook', type = 'world', count = 18, size = 44 } = {}) {
     const { createStandaloneLibrary } = await import(moduleURL);
     const dom = new JSDOM('<!doctype html><html><body><div id="chat">Chat content</div></body></html>', {
         pretendToBeVisual: true,
@@ -23,6 +23,7 @@ async function fixture({ theme = 'ebook', type = 'world', count = 18 } = {}) {
     const entries = Object.fromEntries(Array.from({ length: count }, (_, i) =>
         [i, { uid: i, displayIndex: i, content: 'Lore ' + i, comment: 'Record ' + i }]));
     const stats = { bookReads: 0, translationReads: 0, originalWrites: 0, translationWrites: 0, ai: 0 };
+    let launcherSize = size, sizeReads = 0;
     const lib = createStandaloneLibrary({
         document: win.document,
         listBooks: () => ['My Lorebook'],
@@ -37,6 +38,7 @@ async function fixture({ theme = 'ebook', type = 'world', count = 18 } = {}) {
         getType: () => type, getTypeMap: () => ({ 'My Lorebook': type }), setType: () => {},
         getTags: () => [], getTagMap: () => ({}), setTags: async () => {},
         getTheme: () => theme, getLinkedOnly: () => true,
+        getLauncherSize: () => { sizeReads++; return launcherSize; },
         getListPageSize: () => 5,
         notify: () => {},
     });
@@ -45,11 +47,11 @@ async function fixture({ theme = 'ebook', type = 'world', count = 18 } = {}) {
     const all = selector => [...win.document.querySelectorAll(selector)];
     const click = selector => { const el = q(selector); assert.ok(el, 'missing ' + selector); el.click(); };
     const load = async () => { click('[data-action="select-book"]'); await tick(); };
-    return { dom, win, lib, q, all, click, load, stats };
+    return { dom, win, lib, q, all, click, load, stats, sizeReads: () => sizeReads, setSize(value) { launcherSize = value; lib.updateLauncherSize(); } };
 }
 const expected = { bookReads: 1, translationReads: 1, originalWrites: 0, translationWrites: 0, ai: 0 };
 
-test('the minimize button is between Settings and X, with a hidden book-icon launcher', async () => {
+test('the minimize button keeps its existing order, with a hidden static-art launcher', async () => {
     const f = await fixture();
     try {
         const actions = f.all('.slb-library-header-actions > button').map(el => el.dataset.action);
@@ -58,7 +60,8 @@ test('the minimize button is between Settings and X, with a hidden book-icon lau
         const restore = f.q('[data-action="restore"]');
         assert.ok(minimize.querySelector('.fa-minus'));
         assert.equal(minimize.getAttribute('aria-label'), '서재 최소화');
-        assert.ok(restore.querySelector('.fa-book-open'));
+        assert.equal(restore.children.length, 0, 'no font icon or live art subtree');
+        assert.equal(restore.style.getPropertyValue('--slb-launcher-size'), '44px');
         assert.equal(restore.getAttribute('aria-label'), '서재 다시 열기');
         assert.equal(restore.hidden, true);
     } finally { f.dom.window.close(); }
@@ -177,8 +180,8 @@ test('viewport resize while minimized only clamps launcher without rerendering c
         f.win.dispatchEvent(new f.win.Event('resize'));
         const launcher = f.q('[data-action="restore"]');
         assert.ok(Number.parseFloat(launcher.style.left) >= 8);
-        assert.ok(Number.parseFloat(launcher.style.left) <= 350 - 42);
-        assert.ok(Number.parseFloat(launcher.style.top) <= 440 - 42);
+        assert.ok(Number.parseFloat(launcher.style.left) <= 350 - 52);
+        assert.ok(Number.parseFloat(launcher.style.top) <= 440 - 52);
         assert.equal(f.q('.slb-library-detail-world'), oldDetail);
         assert.deepEqual(f.stats, expected);
         f.click('[data-action="restore"]');
@@ -207,7 +210,7 @@ test('minimization styles are scoped and no polling/observer was added', () => {
     const patch = css.slice(css.lastIndexOf('/* ambasa.54: KongTalk-style minimization'));
     assert.match(patch, /\.slb-library-shell\[hidden\]\s*\{\s*display:\s*none !important/);
     assert.match(patch, /button\.slb-library-minimize-button\s*\{[\s\S]*width:\s*27px !important/);
-    assert.match(patch, /button\.slb-library-minimized-launcher\s*\{[\s\S]*width:\s*34px !important/);
+    assert.match(patch, /button\.slb-library-minimized-launcher\s*\{[\s\S]*width:\s*var\(--slb-launcher-size, 44px\) !important/);
     assert.match(patch, /button\.slb-library-minimized-launcher\[hidden\]\s*\{\s*display:\s*none !important/);
     assert.match(code, /function setMinimized\(value\)/);
     assert.doesNotMatch(code, /setInterval\(/);
@@ -237,4 +240,42 @@ test('minimized library coalesces external saves and renders only the latest sna
         assert.equal(body.scrollTop, 43);
         assert.deepEqual(f.stats, expected);
     } finally { f.dom.window.close(); }
+});
+
+test('new size clamps at viewport edges without new reads, DOM replacement or reader work', async () => {
+    const f = await fixture({ size: 28 });
+    try {
+        await f.load();
+        const body = f.q('.slb-library-body');
+        const detail = f.q('.slb-library-detail-world');
+        f.click('[data-action="minimize"]');
+        const launcher = f.q('[data-action="restore"]');
+        assert.equal(launcher.style.getPropertyValue('--slb-launcher-size'),'28px');
+        const reads = f.sizeReads();
+        f.setSize(80);
+        assert.equal(f.sizeReads(), reads + 1);
+        assert.equal(launcher.style.getPropertyValue('--slb-launcher-size'),'80px');
+        assert.ok(Number.parseFloat(launcher.style.left) <= 900 - 88);
+        Object.defineProperty(f.win, 'innerWidth', { configurable: true, value: 65 });
+        Object.defineProperty(f.win, 'innerHeight', { configurable: true, value: 100 });
+        f.win.dispatchEvent(new f.win.Event('resize'));
+        assert.equal(launcher.style.getPropertyValue('--slb-launcher-size'),'49px');
+        assert.equal(f.sizeReads(), reads + 1, 'viewport clamping must not reread settings');
+        Object.defineProperty(f.win, 'innerWidth', { configurable: true, value: 350 });
+        f.win.dispatchEvent(new f.win.Event('resize'));
+        assert.equal(launcher.style.getPropertyValue('--slb-launcher-size'),'80px');
+        assert.equal(f.q('[data-action="restore"]'),launcher);
+        assert.equal(f.q('.slb-library-body'),body);
+        assert.equal(f.q('.slb-library-detail-world'),detail);
+        assert.deepEqual(f.stats,expected);
+        f.click('[data-action="restore"]');
+        assert.equal(f.q('.slb-library-body'),body);
+        assert.deepEqual(f.stats,expected);
+    } finally { f.dom.window.close(); }
+});
+test('size normalization is bounded and old settings default to 44px', async () => {
+    const { normalizeLibraryLauncherSize } = await import(moduleURL);
+    for (const [input,output] of [[undefined,44],[null,44],['',44],['abc',44],[Infinity,44],['45.4',45],[1,28],[500,80]]) {
+        assert.equal(normalizeLibraryLauncherSize(input),output);
+    }
 });

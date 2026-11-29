@@ -82,6 +82,11 @@ function faIcon(doc, icon) {
     return node;
 }
 
+export function normalizeLibraryLauncherSize(value) {
+    const number = value === null || value === undefined || String(value).trim() === '' ? NaN : Number(value);
+    return Number.isFinite(number) ? Math.min(80, Math.max(28, Math.round(number))) : 44;
+}
+
 function dateLabel(title) {
     const found = String(title || '').match(/\b(?:19|20)\d{2}[./-](?:0?[1-9]|1[0-2])[./-](?:[0-2]?\d|3[01])\b/);
     return found ? found[0].replace(/[./]/g, '-') : '';
@@ -208,6 +213,7 @@ export function createStandaloneLibrary({
     removeBookCover = async () => {},
     getTheme = () => 'antique',
     setTheme = async () => {},
+    getLauncherSize = () => 44,
     getWindowSize = () => null,
     setWindowSize = () => {},
     getWindowPosition = () => null,
@@ -306,6 +312,7 @@ export function createStandaloneLibrary({
     let pendingExternalWorldUpdate = null;
     let pendingExternalWorldFlush = false;
     let minimizedLauncherPosition = null;
+    let launcherSize = 44;
     let minimizedDragCleanup = null;
     let ignoreMinimizedClick = false;
     let savedScrollPositions = [];
@@ -518,22 +525,39 @@ export function createStandaloneLibrary({
         // Navigation and rendering finish before a deferred save can redraw.
         queuePendingExternalWorldUpdate();
     }
+    function setLauncherVisualSize(launcher, size) {
+        const cssSize = size + 'px';
+        if (launcher.style.getPropertyValue('--slb-launcher-size') !== cssSize) {
+            launcher.style.setProperty('--slb-launcher-size', cssSize);
+        }
+    }
     function placeMinimizedLauncher(left, top) {
         const launcher = overlay?.querySelector('.slb-library-minimized-launcher');
         if (!launcher) return;
         const vp = visibleLibraryViewport();
-        const margin = 8;
-        const width = 34;
-        const height = 34;
+        const margin = Math.max(0, Math.min(8, (vp.width - 1) / 2, (vp.height - 1) / 2));
+        const size = Math.max(1, Math.min(launcherSize, vp.width - margin * 2, vp.height - margin * 2));
+        setLauncherVisualSize(launcher, size);
         const nextLeft = Math.max(vp.left + margin,
-            Math.min(left, vp.left + vp.width - margin - width));
+            Math.min(left, vp.left + vp.width - margin - size));
         const nextTop = Math.max(vp.top + margin,
-            Math.min(top, vp.top + vp.height - margin - height));
+            Math.min(top, vp.top + vp.height - margin - size));
+        if (minimizedLauncherPosition?.left !== nextLeft)
+            launcher.style.setProperty('left', nextLeft + 'px', 'important');
+        if (minimizedLauncherPosition?.top !== nextTop)
+            launcher.style.setProperty('top', nextTop + 'px', 'important');
         minimizedLauncherPosition = { left: nextLeft, top: nextTop };
-        launcher.style.setProperty('left', nextLeft + 'px', 'important');
-        launcher.style.setProperty('top', nextTop + 'px', 'important');
-        launcher.style.setProperty('right', 'auto', 'important');
-        launcher.style.setProperty('bottom', 'auto', 'important');
+    }
+    // Read the saved preference only when opening or explicitly changing it.
+    // CSS selects a static theme asset; never re-render a reader or add a listener.
+    function updateLauncherSize() {
+        if (!isOpen()) return;
+        const launcher = overlay.querySelector('.slb-library-minimized-launcher');
+        if (!launcher) return;
+        launcherSize = normalizeLibraryLauncherSize(getLauncherSize());
+        if (minimized && minimizedLauncherPosition) {
+            placeMinimizedLauncher(minimizedLauncherPosition.left, minimizedLauncherPosition.top);
+        } else setLauncherVisualSize(launcher, launcherSize);
     }
     function setMinimized(value) {
         if (!isOpen()) return;
@@ -558,7 +582,7 @@ export function createStandaloneLibrary({
             overlay.classList.add('slb-library-is-minimized');
             shell.hidden = true;
             launcher.hidden = false;
-            placeMinimizedLauncher((Number.isFinite(x) ? x : 0) + width - 34,
+            placeMinimizedLauncher((Number.isFinite(x) ? x : 0) + width - launcherSize,
                 Number.isFinite(y) ? y : 16);
             launcher.focus?.();
         } else {
@@ -933,7 +957,7 @@ export function createStandaloneLibrary({
         top.append(settingsPanel);
         shell.append(top, navigation, body, footer, resizeGrip);
         const minimizedLauncher = button(doc, 'slb-library-minimized-launcher', '', 'restore');
-        minimizedLauncher.append(faIcon(doc, 'book-open'));
+        // Decorative art is supplied by scoped theme CSS, with the existing accessible button.
         minimizedLauncher.setAttribute('aria-label', uiText("서재 다시 열기"));
         minimizedLauncher.setAttribute('title', uiText("서재 다시 열기"));
         minimizedLauncher.hidden = true;
@@ -3514,6 +3538,7 @@ export function createStandaloneLibrary({
         restoreFloatingShell(shell);
         bindLibraryViewport();
         syncAppearanceControls();
+        updateLauncherSize();
         setSettingsOpen(false);
         doc.addEventListener('keydown', onKeyDown);
         doc.addEventListener('click', onOutsideSearchClick, true);
@@ -3589,5 +3614,5 @@ export function createStandaloneLibrary({
         syncAppearanceControls();
         if (previous !== overlay.dataset.libraryTheme && !currentBook) { shelfType = 'all'; bookList(); }
     }
-    return { open, openEntry, close, isOpen, refreshTranslations, invalidateTranslationSearch, onExternalWorldUpdate, updateTheme };
+    return { open, openEntry, close, isOpen, refreshTranslations, invalidateTranslationSearch, onExternalWorldUpdate, updateTheme, updateLauncherSize };
 }

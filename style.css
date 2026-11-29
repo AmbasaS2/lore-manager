@@ -4498,3 +4498,17 @@
 #slb-ai-tools .slb-language-custom[hidden] { display:none; }
 #slb-ai-tools .slb-language-help { grid-column:1/-1; opacity:.72; }
 #WorldInfo.slb-active .slb-change-language { flex:0 0 auto; }
+
+/* Compact, theme-owned size field for the floating library icon. */
+#slb-ai-tools .slb-library-settings .slb-launcher-size-field {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+}
+#slb-ai-tools .slb-library-settings .slb-launcher-size-field .text_pole {
+    flex: 0 0 5.5em;
+    width: 5.5em;
+    min-width: 0;
+}

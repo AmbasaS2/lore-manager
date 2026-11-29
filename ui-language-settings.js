@@ -1,5 +1,12 @@
 // Extension-authored UI only. Korean source strings map to en, ja, zh-CN, zh-TW and es. Missing variants fall back to English.
 export const SETTINGS_UI = Object.freeze({
+  "서재 최소화 아이콘 크기 (px)": [
+    "Minimized library icon size (px)",
+    "書庫の最小化アイコンサイズ (px)",
+    "书库最小化图标大小 (px)",
+    "書庫最小化圖示大小 (px)",
+    "Tamaño del icono minimizado de la biblioteca (px)"
+  ],
   "로어북 매니저": [
     "Lorebook Manager",
     "ロアブックマネージャー",
