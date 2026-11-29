@@ -9,8 +9,8 @@
       "geometry": {
         "width": 456,
         "scrollWidth": 456,
-        "height": 848,
-        "scrollHeight": 848
+        "height": 408,
+        "scrollHeight": 408
       }
     },
     {
@@ -18,8 +18,8 @@
       "geometry": {
         "width": 456,
         "scrollWidth": 456,
-        "height": 848,
-        "scrollHeight": 848
+        "height": 408,
+        "scrollHeight": 408
       }
     },
     {
@@ -27,8 +27,8 @@
       "geometry": {
         "width": 456,
         "scrollWidth": 456,
-        "height": 848,
-        "scrollHeight": 848
+        "height": 738,
+        "scrollHeight": 738
       }
     },
     {
@@ -90,8 +90,17 @@
       "geometry": {
         "width": 456,
         "scrollWidth": 456,
-        "height": 848,
-        "scrollHeight": 848
+        "height": 738,
+        "scrollHeight": 738
+      }
+    },
+    {
+      "name": "library-reader-menu",
+      "geometry": {
+        "width": 456,
+        "scrollWidth": 456,
+        "height": 738,
+        "scrollHeight": 738
       }
     },
     {
@@ -99,8 +108,8 @@
       "geometry": {
         "width": 456,
         "scrollWidth": 456,
-        "height": 848,
-        "scrollHeight": 848
+        "height": 408,
+        "scrollHeight": 408
       }
     },
     {
@@ -117,8 +126,8 @@
       "geometry": {
         "width": 456,
         "scrollWidth": 456,
-        "height": 848,
-        "scrollHeight": 848
+        "height": 498,
+        "scrollHeight": 498
       }
     },
     {
@@ -135,8 +144,8 @@
       "geometry": {
         "width": 456,
         "scrollWidth": 456,
-        "height": 848,
-        "scrollHeight": 848
+        "height": 458,
+        "scrollHeight": 458
       }
     },
     {
@@ -153,8 +162,8 @@
       "geometry": {
         "width": 456,
         "scrollWidth": 456,
-        "height": 848,
-        "scrollHeight": 848
+        "height": 378,
+        "scrollHeight": 378
       }
     },
     {
