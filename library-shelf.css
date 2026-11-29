@@ -7483,3 +7483,46 @@
 #slb-library-overlay .slb-library-memory-timeline .slb-library-memory-expanded .slb-library-prose.is-markdown :is(h1,h2,h3,h4,h5,h6) {
     font-size: 1em;
 }
+
+/* Keep this native shelf filter independent of SillyTavern's select skin.
+   Only its own colors change; existing layout and tag behavior stay intact. */
+#slb-library-overlay {
+    --slb-tag-select-bg: #fffdfa;
+    --slb-tag-select-ink: #38322b;
+    --slb-tag-select-border: #d7cfc5;
+    --slb-tag-select-scheme: light;
+}
+#slb-library-overlay[data-library-theme="mac"] {
+    --slb-tag-select-bg: #f5f7fa;
+    --slb-tag-select-ink: #303d4c;
+    --slb-tag-select-border: #cbd5e1;
+    --slb-tag-select-scheme: light;
+}
+#slb-library-overlay[data-library-theme="blackberry"] {
+    --slb-tag-select-bg: #253d4a;
+    --slb-tag-select-ink: #e1eaf0;
+    --slb-tag-select-border: #456371;
+    --slb-tag-select-scheme: dark;
+}
+#slb-library-overlay[data-library-theme="ebook"] {
+    --slb-tag-select-bg: #f4f5ef;
+    --slb-tag-select-ink: #303533;
+    --slb-tag-select-border: #c7ccc4;
+    --slb-tag-select-scheme: light;
+}
+#slb-library-overlay[data-library-theme="antique"] {
+    --slb-tag-select-bg: #fffdfa;
+    --slb-tag-select-ink: #38322b;
+    --slb-tag-select-border: #d7cfc5;
+    --slb-tag-select-scheme: light;
+}
+#slb-library-overlay #slb-library-shelf-tag-select {
+    background: var(--slb-tag-select-bg) !important;
+    color: var(--slb-tag-select-ink) !important;
+    border-color: var(--slb-tag-select-border) !important;
+    color-scheme: var(--slb-tag-select-scheme) !important;
+}
+#slb-library-overlay #slb-library-shelf-tag-select option {
+    background: var(--slb-tag-select-bg) !important;
+    color: var(--slb-tag-select-ink) !important;
+}
