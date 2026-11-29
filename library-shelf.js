@@ -99,6 +99,27 @@ function launcherSizeForLevel(value) {
     return Number.isInteger(level) && level >= 1 && level <= 7 ? LAUNCHER_LEVEL_SIZES[level - 1] : null;
 }
 
+// Only the visible flag and position survive a same-tab reload.
+// No reader data or draft is written to session storage.
+const LIBRARY_SESSION_POSITION_KEY = 'slb-library-visible-position-v1';
+export function readLibrarySessionPosition(doc) {
+    try {
+        const value = JSON.parse(doc.defaultView.sessionStorage.getItem(LIBRARY_SESSION_POSITION_KEY));
+        return Number.isFinite(value?.left) && Number.isFinite(value?.top)
+            ? { left: value.left, top: value.top } : null;
+    } catch { return null; }
+}
+export function writeLibrarySessionPosition(doc, position) {
+    try {
+        const storage = doc.defaultView.sessionStorage;
+        if (Number.isFinite(position?.left) && Number.isFinite(position?.top)) {
+            storage.setItem(LIBRARY_SESSION_POSITION_KEY, JSON.stringify({
+                left: position.left, top: position.top,
+            }));
+        } else storage.removeItem(LIBRARY_SESSION_POSITION_KEY);
+    } catch { /* Storage is optional; normal open/minimize/restore still works. */ }
+}
+
 function dateLabel(title) {
     const found = String(title || '').match(/\b(?:19|20)\d{2}[./-](?:0?[1-9]|1[0-2])[./-](?:[0-2]?\d|3[01])\b/);
     return found ? found[0].replace(/[./]/g, '-') : '';
@@ -325,6 +346,9 @@ export function createStandaloneLibrary({
     let pendingExternalWorldUpdate = null;
     let pendingExternalWorldFlush = false;
     let minimizedLauncherPosition = null;
+    // Desired top-left anchor, independent of viewport clamping.
+    let launcherAnchor = null;
+    let deferredInitialShelf = false;
     let launcherSize = 44;
     let minimizedDragCleanup = null;
     let ignoreMinimizedClick = false;
@@ -569,13 +593,20 @@ export function createStandaloneLibrary({
         if (!launcher) return;
         launcherSize = normalizeLibraryLauncherSize(previewSize ?? getLauncherSize());
         if (minimized && minimizedLauncherPosition) {
-            placeMinimizedLauncher(minimizedLauncherPosition.left, minimizedLauncherPosition.top);
+            const anchor = launcherAnchor || minimizedLauncherPosition;
+            placeMinimizedLauncher(anchor.left, anchor.top);
         } else setLauncherVisualSize(launcher, launcherSize);
     }
     function syncLauncherLevel(picker, level) {
         picker.value = String(level);
-        const output = picker.parentElement.querySelector('output');
-        if (output) output.value = String(level);
+    }
+    function rememberLibrarySession() {
+        const shell = overlay?.querySelector('.slb-library-shell');
+        if (!shell) return;
+        writeLibrarySessionPosition(doc, launcherAnchor || {
+            left: Number.parseFloat(shell.style.left),
+            top: Number.parseFloat(shell.style.top),
+        });
     }
     async function commitLauncherLevel(picker) {
         const next = launcherSizeForLevel(picker.value);
@@ -615,26 +646,35 @@ export function createStandaloneLibrary({
                 '.slb-library-app-device-screen')].map(node => [node, node.scrollTop]);
             const x = Number.parseFloat(shell.style.left);
             const y = Number.parseFloat(shell.style.top);
-            const width = floatingSize?.width || Number.parseFloat(shell.style.width) || 460;
+            launcherAnchor ??= {
+                left: Number.isFinite(x) ? x : 0,
+                top: Number.isFinite(y) ? y : 16,
+            };
+            // Position the prepared button before making it visible.
+            placeMinimizedLauncher(launcherAnchor.left, launcherAnchor.top);
             minimized = true;
             overlay.classList.add('slb-library-is-minimized');
             shell.hidden = true;
             launcher.hidden = false;
-            placeMinimizedLauncher((Number.isFinite(x) ? x : 0) + width - launcherSize,
-                Number.isFinite(y) ? y : 16);
-            launcher.focus?.();
+            if (!deferredInitialShelf) launcher.focus?.({ preventScroll: true });
+            rememberLibrarySession();
         } else {
             minimized = false;
             overlay.classList.remove('slb-library-is-minimized');
             launcher.hidden = true;
             shell.hidden = false;
             if (floatingSize) {
-                const x = Number.parseFloat(shell.style.left);
-                const y = Number.parseFloat(shell.style.top);
+                const anchor = launcherAnchor || minimizedLauncherPosition;
                 const vp = visibleLibraryViewport();
                 placeFloatingShell(shell, floatingSize.width, floatingSize.height,
-                    (Number.isFinite(x) ? x : vp.left) + floatingSize.width / 2,
-                    (Number.isFinite(y) ? y : vp.top) + floatingSize.height / 2);
+                    (anchor?.left ?? vp.left) + floatingSize.width / 2,
+                    (anchor?.top ?? vp.top) + floatingSize.height / 2);
+                movedByUser = true;
+            }
+            if (deferredInitialShelf) {
+                deferredInitialShelf = false;
+                readInitialShelfState();
+                bookList();
             }
             // Coalesce saves while hidden and update the reader once when restored.
             // Match replacement scroll containers by their original selector order.
@@ -649,7 +689,7 @@ export function createStandaloneLibrary({
             }
             savedScrollPositions = [];
             ignoreMinimizedClick = false;
-            shell.focus?.();
+            shell.focus?.({ preventScroll: true });
         }
     }
     function beginMinimizedDrag(event) {
@@ -675,6 +715,12 @@ export function createStandaloneLibrary({
         const end = e => {
             if (e.pointerId !== pointerId) return;
             ignoreMinimizedClick = moved;
+            if (moved && e.type === 'pointerup') {
+                launcherAnchor = { ...minimizedLauncherPosition };
+                rememberLibrarySession();
+            } else if (moved && launcherAnchor) {
+                placeMinimizedLauncher(launcherAnchor.left, launcherAnchor.top);
+            }
             minimizedDragCleanup?.();
             minimizedDragCleanup = null;
         };
@@ -701,6 +747,9 @@ export function createStandaloneLibrary({
         minimizedDragCleanup = null;
         minimized = false;
         minimizedLauncherPosition = null;
+        launcherAnchor = null;
+        deferredInitialShelf = false;
+        writeLibrarySessionPosition(doc, null);
         ignoreMinimizedClick = false;
         savedScrollPositions = [];
         loadVersion += 1;
@@ -935,7 +984,7 @@ export function createStandaloneLibrary({
         settingsPanel.setAttribute('data-no-drag', '');
         const settingsHeading = element(doc, 'strong', 'slb-library-settings-title', uiText("로어북 서재 설정"));
         const launcherLevelRow = element(doc, 'div', 'slb-library-launcher-level-setting');
-        const launcherLevelLabel = element(doc, 'label', '', uiText("서재 최소화 아이콘 크기"));
+        const launcherLevelLabel = element(doc, 'label', '', uiText("최소화 버튼 크기"));
         launcherLevelLabel.htmlFor = 'slb-library-launcher-level';
         const launcherLevelControl = element(doc, 'div', 'slb-library-launcher-level-control');
         const launcherLevel = element(doc, 'input');
@@ -944,13 +993,7 @@ export function createStandaloneLibrary({
         launcherLevel.min = '1';
         launcherLevel.max = '7';
         launcherLevel.step = '1';
-        const launcherLevelValue = element(doc, 'output', 'slb-library-launcher-level-value');
-        launcherLevelValue.setAttribute('for', launcherLevel.id);
-        launcherLevelControl.append(launcherLevel, launcherLevelValue);
-        const launcherLevelTicks = element(doc, 'div', 'slb-library-launcher-level-ticks');
-        launcherLevelTicks.setAttribute('aria-hidden', 'true');
-        for (let level = 1; level <= 7; level++) launcherLevelTicks.append(element(doc, 'span', '', String(level)));
-        launcherLevelControl.append(launcherLevelTicks);
+        launcherLevelControl.append(launcherLevel);
         launcherLevelRow.append(launcherLevelLabel, launcherLevelControl);
         const shelfRowsLabel = element(doc, 'label', 'slb-library-shelf-rows-setting');
         shelfRowsLabel.htmlFor = 'slb-library-shelf-rows';
@@ -1177,6 +1220,7 @@ export function createStandaloneLibrary({
             if (e.pointerId !== event.pointerId) return;
             if (Math.abs(e.clientX - startX) + Math.abs(e.clientY - startY) < 3 && !shifted) return;
             shifted = true;
+            launcherAnchor = null;
             const bounds = visibleLibraryViewport();
             const margin = bounds.width <= 760 ? 10 : 16;
             const x = Math.max(bounds.left + margin,
@@ -1189,8 +1233,9 @@ export function createStandaloneLibrary({
         };
         const end = e => {
             if (e?.pointerId !== event.pointerId) return;
-            if (shifted && e.type === 'pointerup' && narrow === narrowWindowPositionProfile()) {
-                rememberWindowPosition(shell, narrow);
+            if (shifted && e.type === 'pointerup') {
+                if (narrow === narrowWindowPositionProfile()) rememberWindowPosition(shell, narrow);
+                rememberLibrarySession();
             }
             dragCleanup?.();
             dragCleanup = null;
@@ -1211,8 +1256,8 @@ export function createStandaloneLibrary({
     function placeOnViewportChange() {
         if (!isOpen() || !floatingSize) return;
         if (minimized) {
-            if (minimizedLauncherPosition) placeMinimizedLauncher(
-                minimizedLauncherPosition.left, minimizedLauncherPosition.top);
+            const anchor = launcherAnchor || minimizedLauncherPosition;
+            if (anchor) placeMinimizedLauncher(anchor.left, anchor.top);
             // Do not re-render the hidden reader on viewport/keyboard changes.
             return;
         }
@@ -1221,8 +1266,10 @@ export function createStandaloneLibrary({
         const vp = visibleLibraryViewport();
         const rect = shell.getBoundingClientRect();
         placeFloatingShell(shell, floatingSize.width, floatingSize.height,
-            movedByUser && rect.width ? rect.left + rect.width / 2 : vp.left + vp.width / 2,
-            movedByUser && rect.height ? rect.top + rect.height / 2 : vp.top + vp.height / 2);
+            launcherAnchor ? launcherAnchor.left + floatingSize.width / 2
+                : movedByUser && rect.width ? rect.left + rect.width / 2 : vp.left + vp.width / 2,
+            launcherAnchor ? launcherAnchor.top + floatingSize.height / 2
+                : movedByUser && rect.height ? rect.top + rect.height / 2 : vp.top + vp.height / 2);
         refreshAfterResize();
     }
     function bindLibraryViewport() {
@@ -1271,6 +1318,7 @@ export function createStandaloneLibrary({
             if (move.pointerId !== event.pointerId) return;
             if (move.clientX === startX && move.clientY === startY) return;
             resized = true;
+            launcherAnchor = null;
             placeFloatingShell(shell,
                 width + 2 * (move.clientX - startX),
                 height + 2 * (move.clientY - startY),
@@ -1280,7 +1328,10 @@ export function createStandaloneLibrary({
             if (move && move.pointerId !== event.pointerId) return;
             resizeCleanup?.();
             resizeCleanup = null;
-            if (resized && move?.type === 'pointerup') rememberWindowSize();
+            if (resized && move?.type === 'pointerup') {
+                rememberWindowSize();
+                rememberLibrarySession();
+            }
             refreshAfterResize();
         };
         resizeCleanup = () => {
@@ -1308,11 +1359,13 @@ export function createStandaloneLibrary({
         const centerX = rect.width ? rect.left + rect.width / 2 : vp.left + vp.width / 2;
         const centerY = rect.height ? rect.top + rect.height / 2 : vp.top + vp.height / 2;
         const step = event.shiftKey ? 50 : 20;
+        launcherAnchor = null;
         placeFloatingShell(shell,
             width + (event.key === 'ArrowRight' ? step : event.key === 'ArrowLeft' ? -step : 0),
             height + (event.key === 'ArrowDown' ? step : event.key === 'ArrowUp' ? -step : 0),
             centerX, centerY);
         rememberWindowSize();
+        rememberLibrarySession();
         refreshAfterResize();
     }
     // This editor is mounted only when a user explicitly opens a cover
@@ -3449,15 +3502,6 @@ export function createStandaloneLibrary({
         renderBook();
     }
     function onInput(event) {
-        if (event.target?.id === 'slb-library-launcher-level') {
-            const picker = event.target;
-            const size = launcherSizeForLevel(picker.value);
-            if (!picker.disabled && size !== null) {
-                syncLauncherLevel(picker, launcherLevelForSize(size));
-                updateLauncherSize(size);
-            }
-            return;
-        }
         if (event.target?.id === 'slb-library-shelf-search') {
             // Draft text only; no fetch, filter, sort or render while typing.
             shelfQuery = event.target.value;
@@ -3549,7 +3593,15 @@ export function createStandaloneLibrary({
             ?.scrollIntoView?.({ block: 'nearest', behavior: 'auto' });
         return true;
     }
-    function open() {
+    function readInitialShelfState() {
+        bookNames = listBooks();
+        favorites = new Set((getFavorites() || []).filter(book => bookNames.includes(book)));
+        recent = getRecent();
+        bookToneByName = new Map(bookNames.map((book, index) => [book, index % 12]));
+        linkedNames = linkedBooks();
+        allBooks = !Boolean(getLinkedOnly());
+    }
+    function open({ resumePosition = null } = {}) {
         if (isOpen()) {
             if (minimized) setMinimized(false);
             else overlay.querySelector('.slb-library-shell')?.focus();
@@ -3557,15 +3609,13 @@ export function createStandaloneLibrary({
         }
         minimized = false;
         minimizedLauncherPosition = null;
+        deferredInitialShelf = Number.isFinite(resumePosition?.left) && Number.isFinite(resumePosition?.top);
+        launcherAnchor = deferredInitialShelf ? { ...resumePosition } : null;
         ignoreMinimizedClick = false;
         savedScrollPositions = [];
         originalFocus = doc.activeElement;
-        bookNames = listBooks();
-        favorites = new Set((getFavorites() || []).filter(book => bookNames.includes(book)));
-        recent = getRecent();
-        bookToneByName = new Map(bookNames.map((book, index) => [book, index % 12]));
-        linkedNames = linkedBooks();
-        allBooks = !Boolean(getLinkedOnly());
+        // Reload opens only the button. The current book list is read on click.
+        if (!deferredInitialShelf) readInitialShelfState();
         shelfTag = 'all';
         shelfSelectedTags.clear();
         shelfRows = [1, 2, 3].includes(Number(getShelfRows())) ? Number(getShelfRows()) : 3;
@@ -3608,15 +3658,20 @@ export function createStandaloneLibrary({
         doc.body.append(overlay);
         // Convert the flex/grid centered initial rectangle to viewport-fixed
         // pixels *before* any drag, avoiding a positioning-mode jump.
+        syncAppearanceControls();
         restoreFloatingShell(shell);
         bindLibraryViewport();
-        syncAppearanceControls();
         updateLauncherSize();
         setSettingsOpen(false);
         doc.addEventListener('keydown', onKeyDown);
         doc.addEventListener('click', onOutsideSearchClick, true);
-        bookList();
-        shell.focus();
+        if (deferredInitialShelf) {
+            setMinimized(true);
+        } else {
+            bookList();
+            rememberLibrarySession();
+            shell.focus({ preventScroll: true });
+        }
     }
     function refreshTranslations(book) {
         if (isOpen() && book && currentBook === book && currentData) {
