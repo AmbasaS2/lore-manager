@@ -64,7 +64,7 @@ export function loreGoogleLanguageCode(value) {
     const code = loreLanguageCode(normalized);
     // No silent Korean fallback for custom/unsupported codes. Keep distinctions
     // supported by Google, including Simplified/Traditional Chinese.
-    return byCode.has(code.toLowerCase()) ? (code === 'he' ? 'iw' : code === 'pt-BR' ? 'pt' : code) : null;
+    return byCode.has(code.toLowerCase()) ? (code === 'he' ? 'iw' : code) : null;
 }
 export function resolveConfiguredLorePair(settings = {}, locale = 'en') {
     const sourceLanguage = normalizeLoreLanguage(settings.defaultSourceLanguage) || 'English';

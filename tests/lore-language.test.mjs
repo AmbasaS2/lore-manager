@@ -18,6 +18,6 @@ test('all three AI paths use the requested language, not Korean fallback',()=>{
  for(const [code,name] of LORE_LANGUAGES){
   assert.ok(buildLoreTranslationPrompt({source:'Text',targetLanguage:code}).includes('into '+name));
   assert.ok(buildLoreFieldBatchPrompt({sources:{content:'Text'},fields:['content'],targetLanguage:name}).includes(name));
-  assert.ok(buildLoreEntryGroupPrompt([{uid:'1',sources:{content:'Text'},fields:['content'],targetLanguage:name}],{targetLanguage:name}).includes(name));
+  assert.ok(buildLoreEntryGroupPrompt([{id:'1',uid:'1',sources:{content:'Text'},fields:['content'],targetLanguage:name},{id:'2',uid:'2',sources:{content:'Other'},fields:['content'],targetLanguage:name}],{targetLanguage:name}).includes(name));
  }
 });

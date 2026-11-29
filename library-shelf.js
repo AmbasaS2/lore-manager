@@ -1,4 +1,5 @@
 import { uiText } from './ui-language.js';
+import { loreLanguageName } from './lore-language.js';
 
 // Independent, on-demand lorebook reader. This module neither watches nor
 // reparents SillyTavern's WorldInfo DOM. Original data remains in ST world files.
@@ -2705,7 +2706,9 @@ export function createStandaloneLibrary({
         const section = element(doc, 'section', 'slb-library-reading');
         section.dataset.readView = format;
         const pair = info.pair || { sourceLanguage: 'English', translationLanguage: 'Korean' };
-        const lang = format === 'source' ? pair.sourceLanguage : pair.translationLanguage;
+        const language = format === 'source' ? pair.sourceLanguage : pair.translationLanguage;
+        let lang = language;
+        try { lang = loreLanguageName(language); } catch { /* Legacy display value. */ }
         const languageMark = element(doc, 'small', 'slb-library-language-mark', format === 'source'
             ? uiText("원문 · ") + lang : translated ? uiText("번역 · ") + lang : uiText("번역 없음"));
         if (!timeline) section.append(languageMark);

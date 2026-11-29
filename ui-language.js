@@ -60,9 +60,7 @@ const EXTRA_UI = Object.freeze({
     "已選 {0} 項",
     "{0} seleccionados"
   ],
-  "선택한 {0}개 항목에 {1} 변경 적용": [
-    "Applied {1} change to {0} selected entries"
-  ],
+  "선택한 {0}개 항목에 {1} 변경 적용": ["Applied {1} change to {0} selected entries","選択した{0}件に{1}の変更を適用","已对所选 {0} 个条目应用 {1} 更改","已對所選 {0} 個項目套用 {1} 變更","Se aplicó el cambio {1} a {0} entradas seleccionadas"],
   "{0}권 중 {1}권 표시": [
     "Showing {1} of {0} books",
     "{0}冊中{1}冊を表示",
@@ -84,18 +82,10 @@ const EXTRA_UI = Object.freeze({
     "已選 {0} 本世界書",
     "{0} lorebooks seleccionados"
   ],
-  "선택한 백업을 불러오지 못했습니다.": [
-    "Could not load selected backup."
-  ],
-  "복원할 현재 로어북을 먼저 선택해주세요.": [
-    "Select the current lorebook to restore first."
-  ],
-  "같은 이름의 로어북이 이미 있습니다.": [
-    "A lorebook with that name already exists."
-  ],
-  "삭제할 로어북을 불러오지 못했습니다.": [
-    "Could not load lorebook for deletion."
-  ]
+  "선택한 백업을 불러오지 못했습니다.": ["Could not load selected backup.","選択したバックアップを読み込めませんでした。","无法加载所选备份。","無法載入所選備份。","No se pudo cargar la copia seleccionada."],
+  "복원할 현재 로어북을 먼저 선택해주세요.": ["Select the current lorebook to restore first.","先に復元するロアブックを選択してください。","请先选择要恢复的当前世界书。","請先選擇要還原的目前世界書。","Selecciona primero el lorebook que quieres restaurar."],
+  "같은 이름의 로어북이 이미 있습니다.": ["A lorebook with that name already exists.","同じ名前のロアブックが既に存在します。","同名世界书已存在。","同名世界書已存在。","Ya existe un lorebook con ese nombre."],
+  "삭제할 로어북을 불러오지 못했습니다.": ["Could not load lorebook for deletion.","削除するロアブックを読み込めませんでした。","无法加载要删除的世界书。","無法載入要刪除的世界書。","No se pudo cargar el lorebook para eliminarlo."]
 });
 const LANGUAGE_UI = Object.freeze({
   "원문 언어": [
@@ -295,7 +285,51 @@ const LANGUAGE_UI = Object.freeze({
     "Dirección cambiada: original {0} / traducción {1}. Se conserva el texto."
   ]
 });
-const MESSAGES = Object.freeze({ ...SETTINGS_UI, ...LIBRARY_UI, ...EDITOR_UI, ...EXTRA_UI, ...LANGUAGE_UI });
+const STATUS_UI = Object.freeze({
+  "로어북 내보내기": [
+    "Export lorebook",
+    "ロアブックをエクスポート",
+    "导出世界书",
+    "匯出世界書",
+    "Exportar lorebook"
+  ],
+  "전체 로어북 내보내기": [
+    "Export all lorebooks",
+    "全ロアブックをエクスポート",
+    "导出全部世界书",
+    "匯出全部世界書",
+    "Exportar todos los lorebooks"
+  ],
+  "로어북을 불러오지 못했습니다.": [
+    "Could not load lorebook.",
+    "ロアブックを読み込めませんでした。",
+    "无法加载世界书。",
+    "無法載入世界書。",
+    "No se pudo cargar el lorebook."
+  ],
+  "로어북 매니저 중복 설치 감지": [
+    "Duplicate Lorebook Manager installation detected",
+    "ロアブックマネージャーの重複インストールを検出",
+    "检测到重复安装世界书管理器",
+    "偵測到重複安裝世界書管理器",
+    "Se detectó una instalación duplicada del gestor de lorebooks"
+  ],
+  "진행 중인 번역이 끝난 뒤 언어 방향을 바꿔주세요.": [
+    "Wait for translation to finish before changing direction.",
+    "翻訳完了後に言語の方向を変更してください。",
+    "请在翻译完成后切换语言方向。",
+    "請在翻譯完成後切換語言方向。",
+    "Espera a que termine la traducción antes de invertir la dirección."
+  ],
+  "반영 중 내용이나 언어 방향이 변경되어 이전 결과를 적용하지 않았습니다.": [
+    "Content or language direction changed during sync; the outdated result was not applied.",
+    "反映中に内容または方向が変わったため、以前の結果は適用しませんでした。",
+    "同步期间内容或语言方向已更改，未应用过时结果。",
+    "同步期間內容或語言方向已變更，未套用過時結果。",
+    "El contenido o la dirección cambió durante la sincronización; no se aplicó el resultado obsoleto."
+  ]
+});
+const MESSAGES = Object.freeze({ ...SETTINGS_UI, ...LIBRARY_UI, ...EDITOR_UI, ...EXTRA_UI, ...LANGUAGE_UI, ...STATUS_UI });
 let localeProvider = () => 'ko'; // isolated library tests retain the original Korean UI
 export function configureUiLocale(provider) { if (typeof provider === 'function') localeProvider = provider; }
 export function resolveUiLocale(locale) {

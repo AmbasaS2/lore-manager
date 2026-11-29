@@ -1403,7 +1403,7 @@ function saveTranslationRecord(book, uid, source, translation, options = {}) {
         || oppositeEntryLanguage(sourceLanguage);
     const previous = settings.translations[key];
     const record = {
-        fields: previous?.language === translationLanguage ? previous.fields : undefined,
+        fields: options.metadataFields ?? (previous?.language === translationLanguage ? previous.fields : undefined),
         book,
         uid: String(uid),
         sourceLanguage,
@@ -6803,7 +6803,7 @@ async function translateEntryBodySource(ui, force = false, background = false) {
             || ui.sourceLanguage !== sourceLanguage
             || ui.translationLanguage !== translationLanguage
         ) {
-            ui.status.textContent = uiText("번역 중 내용이나 EN/KO 방향이 변경되어 이전 결과를 적용하지 않았습니다.");
+            ui.status.textContent = uiText("번역 중 내용이나 언어 방향이 변경되어 이전 결과를 적용하지 않았습니다.");
             return;
         }
         ui.flags.writingTranslation = true;
@@ -6875,7 +6875,7 @@ async function reflectEntryTranslation(ui, { manual = false } = {}) {
                 || ui.sourceLanguage !== sourceLanguage
                 || ui.translationLanguage !== translationLanguage
             ) {
-                ui.status.textContent = uiText("반영 중 내용이나 EN/KO 방향이 변경되어 이전 결과를 적용하지 않았습니다.");
+                ui.status.textContent = uiText("반영 중 내용이나 언어 방향이 변경되어 이전 결과를 적용하지 않았습니다.");
                 return;
             }
             assertProtectedStructurePreserved(translation, revisedSource);
@@ -6893,7 +6893,7 @@ async function reflectEntryTranslation(ui, { manual = false } = {}) {
                 if (ui.flags.deleted || !ui.root.isConnected || currentBookName() !== ui.book
                     || ui.translation.value !== translation || ui.source.value !== source
                     || ui.sourceLanguage !== sourceLanguage || ui.translationLanguage !== translationLanguage) {
-                    ui.status.textContent = uiText("반영 중 내용이나 EN/KO 방향이 변경되어 이전 결과를 적용하지 않았습니다.");
+                    ui.status.textContent = uiText("반영 중 내용이나 언어 방향이 변경되어 이전 결과를 적용하지 않았습니다.");
                     return;
                 }
             }
@@ -6926,7 +6926,7 @@ async function reflectEntryTranslation(ui, { manual = false } = {}) {
             || ui.sourceLanguage !== sourceLanguage
             || ui.translationLanguage !== translationLanguage
         ) {
-            ui.status.textContent = uiText("반영 중 내용이나 EN/KO 방향이 변경되어 이전 결과를 적용하지 않았습니다.");
+            ui.status.textContent = uiText("반영 중 내용이나 언어 방향이 변경되어 이전 결과를 적용하지 않았습니다.");
             return;
         }
         if (!result.changedRegions) {
@@ -7125,11 +7125,12 @@ async function translateEntryWithConfiguredLanguages(ui) {
     const sources = getEntryTranslationSources(entryData(ui.uid), ui);
     // A target-language change must replace existing translated fields together,
     // never discard an old body merely because only title/keywords were selected.
-    const fields = [...new Set([...selectedTranslationFields(),
+    const existingFields = [
         ...(oldText.trim() || previous?.text?.trim() ? ['content'] : []),
-        ...Object.keys(previous?.fields || {}).filter(field=>['comment','key','keysecondary'].includes(field))
-    ])].filter(field=>sources[field]?.trim());
-    if (!fields.length || (oldText.trim() && !sources.content.trim())) {
+        ...Object.keys(previous?.fields || {}).filter(field=>['comment','key','keysecondary'].includes(field) && previous.fields[field]?.text?.trim())
+    ];
+    const fields = [...new Set([...selectedTranslationFields(), ...existingFields])].filter(field=>sources[field]?.trim());
+    if (!fields.length || existingFields.some(field=>!sources[field]?.trim())) {
         notify(uiText("원문이 비어 있어 기존 번역을 유지했습니다."), 'warning'); return;
     }
     const confirmation = await Popup.show.confirm(
@@ -7155,9 +7156,12 @@ async function translateEntryWithConfiguredLanguages(ui) {
             || fields.some(field=>getEntryTranslationSources(entryData(ui.uid),ui)[field]!==sources[field]))
             throw new Error(uiText("번역 중 내용이나 언어 방향이 변경되어 이전 결과를 적용하지 않았습니다."));
         if (results.content !== undefined) {
-            saveTranslationRecord(ui.book,ui.uid,sources.content,results.content,{...pair,markSynced:true});
+            const metadataFields = Object.fromEntries(fields.filter(field=>field!=='content')
+                .map(field=>[field,{source:sources[field],text:results[field]}]));
+            saveTranslationRecord(ui.book,ui.uid,sources.content,results.content,{...pair,markSynced:true,metadataFields});
+        } else {
+            saveMetadataTranslations(ui.book,ui.uid,pair,sources,results);
         }
-        saveMetadataTranslations(ui.book,ui.uid,pair,sources,results);
         Object.assign(ui,pair);
         if (results.content !== undefined) {
             ui.flags.writingTranslation=true;
@@ -7180,7 +7184,7 @@ async function translateEntryWithConfiguredLanguages(ui) {
 
 function toggleEntryLanguageDirection(ui) {
     if (ui.flags.translating) {
-        ui.status.textContent = uiText("진행 중인 번역이 끝난 뒤 EN/KO 방향을 바꿔주세요.");
+        ui.status.textContent = uiText("진행 중인 번역이 끝난 뒤 언어 방향을 바꿔주세요.");
         return;
     }
     const key = `${ui.book}:${ui.uid}`;
