@@ -7551,8 +7551,8 @@
    Use the existing active class; no additional state or event machinery. */
 #slb-library-overlay[data-library-theme] .slb-library-body[data-type="books"] .slb-library-tagbar button.slb-library-tag-tab,
 #slb-library-overlay :is(#slb-library-shelf-tag-select,#slb-library-book-type),
-#slb-library-overlay .slb-library-settings-panel select,
-#slb-library-overlay select:is(.slb-library-page-size-select,.slb-library-order-select),
+#slb-library-overlay[data-library-theme] .slb-library-settings-panel select:is(.slb-library-theme-select,.slb-library-shelf-rows-select,.slb-library-memory-view-select),
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame select:is(.slb-library-page-size-select,.slb-library-order-select),
 #slb-library-overlay .slb-library-record-index select,
 #slb-library-overlay .slb-library-book-meta-summary,
 #slb-library-overlay .slb-library-book-tag-picker,
