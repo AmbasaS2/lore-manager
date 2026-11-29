@@ -4585,7 +4585,7 @@ async function translateCurrentLorebook(mode = 'all', selection = null, selected
                     ? renderedEntries().find(row => getUid(row) === uid) : null;
                 if (liveEntry) syncMetadataTranslations(liveEntry);
                 if (liveUI) liveUI.status.textContent = isPartial
-                    ? `부분 성공 · ${completedFields.length}/${fields.length}개 필드 저장, 실패한 필드의 기존 번역 유지`
+                    ? uiText("부분 성공 · {0}/{1}개 필드 저장, 실패한 필드의 기존 번역 유지", completedFields.length, fields.length)
                     : `${jobLabel}으로 선택한 번역본을 저장했습니다.`;
                 if (isPartial) partial += 1;
                 else succeeded += 1;
@@ -6623,7 +6623,7 @@ async function translateEntryCombinedFields(ui, pair, sources, metadataFields, b
         ui.translationPane.classList.add('slb-pane-busy');
         ui.status.textContent = uiText("본문과 제목·키워드를 함께 번역 중…");
     } else {
-        setEntryBusy(ui, true, '본문과 제목·키워드를 함께 번역 중…');
+        setEntryBusy(ui, true, uiText("본문과 제목·키워드를 함께 번역 중…"));
     }
     try {
         const returnedResults = await translateLoreFieldsForEntry(sources, fields, pair.translationLanguage);
@@ -6649,7 +6649,7 @@ async function translateEntryCombinedFields(ui, pair, sources, metadataFields, b
         saveMetadataTranslations(ui.book, ui.uid, pair, sources, results);
         syncMetadataTranslations(ui.entry);
         ui.status.textContent = completedFields.length < fields.length
-            ? `부분 성공 · ${completedFields.length}/${fields.length}개 필드 저장, 실패한 필드의 기존 번역 유지`
+            ? uiText("부분 성공 · {0}/{1}개 필드 저장, 실패한 필드의 기존 번역 유지", completedFields.length, fields.length)
             : uiText("본문·제목·키워드 번역본을 저장했습니다.");
     } catch(error) {
         ui.status.textContent = error.message || uiText("로어북 번역에 실패했습니다.");
@@ -6699,7 +6699,7 @@ async function translateEntrySource(ui, force = false, background = false) {
     if (!fields.length || ui.flags.deleted || currentBookName() !== ui.book) return;
     const metadataBefore = getSettings().translations[translationKey(ui.book, ui.uid)];
     ui.flags.translating = true;
-    setEntryBusy(ui, true, '제목·호출 키워드를 번역하는 중…');
+    setEntryBusy(ui, true, uiText("제목·호출 키워드를 번역하는 중…"));
     try {
         const returnedResults = await translateLoreFieldsForEntry(sources, fields, pair.translationLanguage);
         const completedFields = fields.filter(field => typeof returnedResults?.[field] === 'string'
@@ -6720,7 +6720,7 @@ async function translateEntrySource(ui, force = false, background = false) {
         saveMetadataTranslations(ui.book, ui.uid, pair, sources, results);
         syncMetadataTranslations(liveEntry);
         ui.status.textContent = completedFields.length < fields.length
-            ? `부분 성공 · ${completedFields.length}/${fields.length}개 필드 저장, 실패한 필드의 기존 번역 유지`
+            ? uiText("부분 성공 · {0}/{1}개 필드 저장, 실패한 필드의 기존 번역 유지", completedFields.length, fields.length)
             : uiText("제목·호출 키워드의 읽기용 번역을 저장했습니다.");
     } catch (error) {
         ui.status.textContent = error.message || uiText("제목·키워드 번역에 실패했습니다.");
@@ -6748,7 +6748,7 @@ async function translateEntryBodySource(ui, force = false, background = false) {
     const sourceBadge = entryLanguageBadge(sourceLanguage);
     const translationBadge = entryLanguageBadge(translationLanguage);
     if (!source.trim()) {
-        ui.status.textContent = `위 ${sourceBadge} 원문이 비어 있습니다. 아래 ${translationBadge} 번역에 내용을 넣고 ${sourceBadge} 원문으로 번역할 수 있습니다.`;
+        ui.status.textContent = uiText("위 {0} 원문이 비어 있습니다. 아래 {1} 번역에 내용을 넣고 {0} 원문으로 번역할 수 있습니다.", sourceBadge, translationBadge);
         return;
     }
     if (!canTranslate()) {
@@ -6756,7 +6756,7 @@ async function translateEntryBodySource(ui, force = false, background = false) {
         return;
     }
     if (!force && !settings.autoTranslateSource) {
-        ui.status.textContent = `${sourceBadge} 원문이 변경됨 · ${translationBadge}로 번역 버튼을 눌러주세요.`;
+        ui.status.textContent = uiText("{0} 원문이 변경됨 · {1}로 번역 버튼을 눌러주세요.", sourceBadge, translationBadge);
         return;
     }
 
@@ -6764,15 +6764,15 @@ async function translateEntryBodySource(ui, force = false, background = false) {
     const partial = !force && Boolean(translationBefore.trim());
     if (partial) {
         if (!previousSource) {
-            ui.status.textContent = `이전 ${sourceBadge} 원문 기록이 없어 부분 자동번역을 할 수 없습니다. ${translationBadge}로 번역 버튼을 한 번 눌러 기준을 만들어주세요.`;
+            ui.status.textContent = uiText("이전 {0} 원문 기록이 없어 부분 자동번역을 할 수 없습니다. {1}로 번역 버튼을 한 번 눌러 기준을 만들어주세요.", sourceBadge, translationBadge);
             return;
         }
         if (splitReflectionDocument(previousSource).segments.length !== splitReflectionDocument(translationBefore).segments.length) {
-            ui.status.textContent = `원문과 번역본의 실제 줄 수가 달라 부분 자동번역을 할 수 없습니다. ${translationBadge}로 번역 버튼을 한 번 눌러주세요.`;
+            ui.status.textContent = uiText("원문과 번역본의 실제 줄 수가 달라 부분 자동번역을 할 수 없습니다. {0}로 번역 버튼을 한 번 눌러주세요.", translationBadge);
             return;
         }
         if (previousSource === source) {
-            ui.status.textContent = `${sourceBadge} 원문에서 새로 번역할 부분이 없습니다.`;
+            ui.status.textContent = uiText("{0} 원문에서 새로 번역할 부분이 없습니다.", sourceBadge);
             return;
         }
     }
@@ -6781,19 +6781,19 @@ async function translateEntryBodySource(ui, force = false, background = false) {
     ui.flags.translating = true;
     if (background) {
         ui.translationPane.classList.add('slb-pane-busy');
-        ui.status.textContent = `${translationBadge} 번역본이 없어 백그라운드에서 번역하는 중…`;
+        ui.status.textContent = uiText("{0} 번역본이 없어 백그라운드에서 번역하는 중…", translationBadge);
     } else {
         setEntryBusy(ui, true, partial
-            ? `변경된 ${sourceBadge} 원문 줄만 ${translationBadge}로 번역하는 중…`
-            : `${sourceBadge} 원문을 ${translationBadge}로 번역하는 중…`);
+            ? uiText("변경된 {0} 원문 줄만 {1}로 번역하는 중…", sourceBadge, translationBadge)
+            : uiText("{0} 원문을 {1}로 번역하는 중…", sourceBadge, translationBadge));
     }
     try {
         const result = partial
             ? await translateChangedSourceLines(previousSource, source, translationBefore, translationLanguage, (current, total) => {
-                if (total > 1) ui.status.textContent = `변경된 ${sourceBadge} 원문 번역 중… ${current}/${total}`;
+                if (total > 1) ui.status.textContent = uiText("변경된 {0} 원문 번역 중… {1}/{2}", sourceBadge, current, total);
             })
             : { text: await translateText(source, translationLanguage, (current, total) => {
-                if (total > 1) ui.status.textContent = `긴 ${sourceBadge} 원문 분할 번역 중… ${current}/${total}`;
+                if (total > 1) ui.status.textContent = uiText("긴 {0} 원문 분할 번역 중… {1}/{2}", sourceBadge, current, total);
             }), changedRegions: 0 };
         const translated = result.text;
         if (ui.flags.deleted) return;
@@ -6812,8 +6812,8 @@ async function translateEntryBodySource(ui, force = false, background = false) {
         markTranslationSynced(ui, source, translated);
         appliedTranslation = true;
         ui.status.textContent = partial
-            ? `변경된 ${sourceBadge} 원문 ${result.changedRegions}개 구간만 번역했습니다. 나머지 ${translationBadge} 번역은 유지했습니다.`
-            : `현재 ${sourceBadge} 원문을 기준으로 ${translationBadge} 번역이 생성되었습니다.`;
+            ? uiText("변경된 {0} 원문 {1}개 구간만 번역했습니다. 나머지 {2} 번역은 유지했습니다.", sourceBadge, result.changedRegions, translationBadge)
+            : uiText("현재 {0} 원문을 기준으로 {1} 번역이 생성되었습니다.", sourceBadge, translationBadge);
     } catch (error) {
         ui.status.textContent = error.message || uiText("번역에 실패했습니다.");
         notify(ui.status.textContent, 'error');
@@ -6844,7 +6844,7 @@ async function reflectEntryTranslation(ui, { manual = false } = {}) {
     const sourceBadge = entryLanguageBadge(sourceLanguage);
     const translationBadge = entryLanguageBadge(translationLanguage);
     if (!translation.trim()) {
-        ui.status.textContent = `아래 ${translationBadge} 번역에 번역할 내용을 입력해주세요.`;
+        ui.status.textContent = uiText("아래 {0} 번역에 번역할 내용을 입력해주세요.", translationBadge);
         return;
     }
     if (!canTranslate()) {
@@ -6861,13 +6861,13 @@ async function reflectEntryTranslation(ui, { manual = false } = {}) {
     ui.flags.translating = true;
     setEntryBusy(ui, true, needsFullTranslation
         ? lineStructureMismatch
-            ? `줄 구성이 달라 ${translationBadge} 번역 전체를 ${sourceBadge} 원문으로 번역하는 중…`
-            : `${translationBadge} 번역 전체를 ${sourceBadge} 원문으로 번역하는 중…`
-        : `수정된 ${translationBadge} 번역 구간만 ${sourceBadge} 원문에 반영하고 검증하는 중…`);
+            ? uiText("줄 구성이 달라 {0} 번역 전체를 {1} 원문으로 번역하는 중…", translationBadge, sourceBadge)
+            : uiText("{0} 번역 전체를 {1} 원문으로 번역하는 중…", translationBadge, sourceBadge)
+        : uiText("수정된 {0} 번역 구간만 {1} 원문에 반영하고 검증하는 중…", translationBadge, sourceBadge));
     try {
         if (needsFullTranslation) {
             const revisedSource = await translateText(translation, sourceLanguage, (current, total) => {
-                if (total > 1) ui.status.textContent = `긴 ${translationBadge} 번역 분할 처리 중… ${current}/${total}`;
+                if (total > 1) ui.status.textContent = uiText("긴 {0} 번역 분할 처리 중… {1}/{2}", translationBadge, current, total);
             });
             if (
                 ui.flags.deleted || ui.translation.value !== translation
@@ -6907,9 +6907,9 @@ async function reflectEntryTranslation(ui, { manual = false } = {}) {
             markTranslationSynced(ui, revisedSource, translation);
             ui.status.textContent = source.trim()
                 ? lineStructureMismatch
-                    ? `줄 구성이 달라 부분 반영 대신 위 ${sourceBadge} 원문 전체를 번역 기준으로 교체했습니다.`
-                    : `위 ${sourceBadge} 원문 전체를 아래 ${translationBadge} 번역 기준으로 교체했습니다.`
-                : `아래 ${translationBadge} 번역으로 위 ${sourceBadge} 원문을 생성했습니다.`;
+                    ? uiText("줄 구성이 달라 부분 반영 대신 위 {0} 원문 전체를 번역 기준으로 교체했습니다.", sourceBadge)
+                    : uiText("위 {0} 원문 전체를 아래 {1} 번역 기준으로 교체했습니다.", sourceBadge, translationBadge)
+                : uiText("아래 {0} 번역으로 위 {1} 원문을 생성했습니다.", translationBadge, sourceBadge);
             return;
         }
 
@@ -6942,10 +6942,10 @@ async function reflectEntryTranslation(ui, { manual = false } = {}) {
         }
         markTranslationSynced(ui, result.source, translation);
         ui.status.textContent = result.retried
-            ? `첫 결과를 폐기하고 자동 재생성하여 ${result.changedRegions}개 구간만 ${sourceBadge} 원문에 반영했습니다.`
-            : `수정된 ${result.changedRegions}개 구간만 ${sourceBadge} 원문에 반영되었습니다.`;
+            ? uiText("첫 결과를 폐기하고 자동 재생성하여 {0}개 구간만 {1} 원문에 반영했습니다.", result.changedRegions, sourceBadge)
+            : uiText("수정된 {0}개 구간만 {1} 원문에 반영되었습니다.", result.changedRegions, sourceBadge);
         if (result.retried) {
-            notify(`첫 반영 결과를 폐기하고 1회 자동 재생성했습니다. 실패 이유: ${result.firstFailureReason}`, 'warning');
+            notify(uiText("첫 반영 결과를 폐기하고 1회 자동 재생성했습니다. 실패 이유: {0}", result.firstFailureReason), 'warning');
         }
     } catch (error) {
         ui.status.textContent = error.message || uiText("원문 반영에 실패했습니다.");
@@ -6970,7 +6970,7 @@ async function runSourceRevision(ui, savedSelection = null) {
     }
     const instruction = window.prompt(uiText("선택한 원문을 어떻게 수정할까요?"));
     if (!instruction?.trim()) return;
-    setEntryBusy(ui, true, 'AI가 선택한 원문만 수정하는 중…');
+    setEntryBusy(ui, true, uiText("AI가 선택한 원문만 수정하는 중…"));
     try {
         const revised = await reviseSelectedText(sourceSnapshot, start, end, instruction.trim(), 'source');
         if (ui.flags.deleted || ui.source.value !== sourceSnapshot) {
@@ -7006,7 +7006,7 @@ async function runTranslationRevision(ui, savedSelection = null) {
     }
     const instruction = window.prompt(uiText("선택한 번역문을 어떻게 수정할까요?"));
     if (!instruction?.trim()) return;
-    setEntryBusy(ui, true, 'AI가 선택한 번역문만 수정하는 중…');
+    setEntryBusy(ui, true, uiText("AI가 선택한 번역문만 수정하는 중…"));
     try {
         const revised = await reviseSelectedText(translationSnapshot, start, end, instruction.trim(), 'translation');
         if (ui.flags.deleted || ui.translation.value !== translationSnapshot) {
@@ -7882,16 +7882,16 @@ function enhanceEntry(entry) {
     if (record) {
         translation.value = record.text || '';
         syncStatus.textContent = !source.value.trim() && translation.value.trim()
-            ? `저장된 ${entryLanguageBadge(languagePair.translationLanguage)} 번역을 불러왔습니다. 위 원문이 비어 있어 역방향 번역이 가능합니다.`
+            ? uiText("저장된 {0} 번역을 불러왔습니다. 위 원문이 비어 있어 역방향 번역이 가능합니다.", entryLanguageBadge(languagePair.translationLanguage))
             : record.sourceHash === hashText(source.value)
-                ? '저장된 번역을 불러왔습니다.'
-                : '원문이 변경되어 번역 갱신이 필요합니다.';
+                ? uiText("저장된 번역을 불러왔습니다.")
+                : uiText("원문이 변경되어 번역 갱신이 필요합니다.");
     } else {
         syncStatus.textContent = !source.value.trim()
-            ? `위 ${entryLanguageBadge(languagePair.sourceLanguage)} 원문이 비어 있습니다. 아래 ${entryLanguageBadge(languagePair.translationLanguage)} 번역에 내용을 넣어 원문을 만들 수 있습니다.`
+            ? uiText("위 {0} 원문이 비어 있습니다. 아래 {1} 번역에 내용을 넣어 원문을 만들 수 있습니다.", entryLanguageBadge(languagePair.sourceLanguage), entryLanguageBadge(languagePair.translationLanguage))
             : settings.translateMissingOnOpen
-                ? (canTranslate() ? '번역본 없음 · 항목을 열면 자동 번역합니다.' : '번역본 없음 · 확장 탭에서 번역 방식을 설정해주세요.')
-                : '번역본 없음 · 자동 번역이 꺼져 있습니다.';
+                ? (canTranslate() ? uiText("번역본 없음 · 항목을 열면 자동 번역합니다.") : uiText("번역본 없음 · 확장 탭에서 번역 방식을 설정해주세요."))
+                : uiText("번역본 없음 · 자동 번역이 꺼져 있습니다.");
     }
 
     const ui = {
@@ -7961,7 +7961,7 @@ function enhanceEntry(entry) {
         clearTimeout(state.translationTimers.get(`${ui.book}:${ui.uid}`));
         state.translationTimers.delete(`${ui.book}:${ui.uid}`);
         scheduleEntryTokenCount(ui.book, ui.uid, ui.source.value);
-        ui.status.textContent = `${entryLanguageBadge(ui.sourceLanguage)} 원문 변경 감지`;
+        ui.status.textContent = uiText("{0} 원문 변경 감지", entryLanguageBadge(ui.sourceLanguage));
         if (getSettings().autoTranslateSource) scheduleSourceTranslation(ui);
     });
     translation.addEventListener('input', () => {
@@ -7971,8 +7971,8 @@ function enhanceEntry(entry) {
         state.sourceTimers.delete(`${ui.book}:${ui.uid}`);
         savePendingTranslation(ui, ui.translation.value);
         ui.status.textContent = getSettings().autoSyncToSource
-            ? `${entryLanguageBadge(ui.translationLanguage)} 번역 변경 감지 · ${entryLanguageBadge(ui.sourceLanguage)} 원문 반영 대기 중`
-            : `${entryLanguageBadge(ui.translationLanguage)} 번역 변경 감지 · 수동 반영 가능`;
+            ? uiText("{0} 번역 변경 감지 · {1} 원문 반영 대기 중", entryLanguageBadge(ui.translationLanguage), entryLanguageBadge(ui.sourceLanguage))
+            : uiText("{0} 번역 변경 감지 · 수동 반영 가능", entryLanguageBadge(ui.translationLanguage));
         if (getSettings().autoSyncToSource) scheduleTranslationReflection(ui);
     });
     translation.addEventListener('compositionstart', () => {
@@ -7983,8 +7983,8 @@ function enhanceEntry(entry) {
         ui.flags.composingTranslation = false;
         savePendingTranslation(ui, ui.translation.value);
         ui.status.textContent = getSettings().autoSyncToSource
-            ? `${entryLanguageBadge(ui.translationLanguage)} 번역 변경 감지 · ${entryLanguageBadge(ui.sourceLanguage)} 원문 반영 대기 중`
-            : `${entryLanguageBadge(ui.translationLanguage)} 번역 변경 감지 · 수동 반영 가능`;
+            ? uiText("{0} 번역 변경 감지 · {1} 원문 반영 대기 중", entryLanguageBadge(ui.translationLanguage), entryLanguageBadge(ui.sourceLanguage))
+            : uiText("{0} 번역 변경 감지 · 수동 반영 가능", entryLanguageBadge(ui.translationLanguage));
         if (getSettings().autoSyncToSource) scheduleTranslationReflection(ui);
     });
     retranslate.addEventListener('click', () => {

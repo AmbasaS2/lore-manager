@@ -329,7 +329,261 @@ const STATUS_UI = Object.freeze({
     "El contenido o la dirección cambió durante la sincronización; no se aplicó el resultado obsoleto."
   ]
 });
-const MESSAGES = Object.freeze({ ...SETTINGS_UI, ...LIBRARY_UI, ...EDITOR_UI, ...EXTRA_UI, ...LANGUAGE_UI, ...STATUS_UI });
+const TRANSLATION_STATUS_UI = Object.freeze({
+  "위 {0} 원문이 비어 있습니다. 아래 {1} 번역에 내용을 넣고 {0} 원문으로 번역할 수 있습니다.": [
+    "The {0} original is empty. Enter text in the {1} translation below to translate it into {0}.",
+    "上の {0} 原文が空です。下の {1} 翻訳に入力して {0} 原文を作成できます。",
+    "上方 {0} 原文为空。可在下方 {1} 译文中输入内容并翻译为 {0}。",
+    "上方 {0} 原文為空。可在下方 {1} 譯文輸入內容並翻譯為 {0}。",
+    "El original {0} está vacío. Introduce texto en la traducción {1} para traducirlo a {0}."
+  ],
+  "{0} 원문이 변경됨 · {1}로 번역 버튼을 눌러주세요.": [
+    "The {0} original changed. Click Translate to {1}.",
+    "{0} 原文が変更されました。「{1} に翻訳」を押してください。",
+    "{0} 原文已更改，请点击翻译为 {1}。",
+    "{0} 原文已變更，請點選翻譯為 {1}。",
+    "El original {0} cambió. Pulsa Traducir a {1}."
+  ],
+  "이전 {0} 원문 기록이 없어 부분 자동번역을 할 수 없습니다. {1}로 번역 버튼을 한 번 눌러 기준을 만들어주세요.": [
+    "No previous {0} original for partial translation. Click Translate to {1} once to establish a baseline.",
+    "以前の {0} 原文がないため部分翻訳できません。「{1} に翻訳」を一度押して基準を作成してください。",
+    "缺少之前的 {0} 原文，无法部分翻译。请点击一次翻译为 {1} 以建立基准。",
+    "缺少先前的 {0} 原文，無法部分翻譯。請點選一次翻譯為 {1} 以建立基準。",
+    "No hay original {0} previo para traducción parcial. Pulsa Traducir a {1} una vez para crear una base."
+  ],
+  "원문과 번역본의 실제 줄 수가 달라 부분 자동번역을 할 수 없습니다. {0}로 번역 버튼을 한 번 눌러주세요.": [
+    "Line counts differ, so partial translation is unavailable. Click Translate to {0} once.",
+    "原文と翻訳の行数が異なるため部分翻訳できません。「{0} に翻訳」を一度押してください。",
+    "原文与译文行数不同，无法部分翻译。请点击一次翻译为 {0}。",
+    "原文與譯文行數不同，無法部分翻譯。請點選一次翻譯為 {0}。",
+    "Los números de líneas difieren. Pulsa Traducir a {0} una vez."
+  ],
+  "{0} 원문에서 새로 번역할 부분이 없습니다.": [
+    "No new text in the {0} original needs translation.",
+    "{0} 原文に新たに翻訳する部分はありません。",
+    "{0} 原文没有需要新翻译的部分。",
+    "{0} 原文沒有需要新翻譯的部分。",
+    "No hay texto nuevo que traducir en el original {0}."
+  ],
+  "{0} 번역본이 없어 백그라운드에서 번역하는 중…": [
+    "No {0} translation; translating in the background…",
+    "{0} の翻訳がないためバックグラウンドで翻訳中…",
+    "没有 {0} 译文，正在后台翻译…",
+    "沒有 {0} 譯文，正在背景翻譯…",
+    "No hay traducción {0}; traduciendo en segundo plano…"
+  ],
+  "변경된 {0} 원문 줄만 {1}로 번역하는 중…": [
+    "Translating only changed {0} lines into {1}…",
+    "変更された {0} 原文の行だけを {1} に翻訳中…",
+    "仅将更改的 {0} 原文行翻译为 {1}…",
+    "僅將變更的 {0} 原文行翻譯為 {1}…",
+    "Traduciendo solo las líneas {0} modificadas a {1}…"
+  ],
+  "{0} 원문을 {1}로 번역하는 중…": [
+    "Translating the {0} original into {1}…",
+    "{0} 原文を {1} に翻訳中…",
+    "正在将 {0} 原文翻译为 {1}…",
+    "正在將 {0} 原文翻譯為 {1}…",
+    "Traduciendo el original {0} a {1}…"
+  ],
+  "변경된 {0} 원문 번역 중… {1}/{2}": [
+    "Translating changed {0} original… {1}/{2}",
+    "変更された {0} 原文を翻訳中… {1}/{2}",
+    "正在翻译更改的 {0} 原文… {1}/{2}",
+    "正在翻譯變更的 {0} 原文… {1}/{2}",
+    "Traduciendo el original {0} modificado… {1}/{2}"
+  ],
+  "긴 {0} 원문 분할 번역 중… {1}/{2}": [
+    "Translating long {0} original in sections… {1}/{2}",
+    "長い {0} 原文を分割翻訳中… {1}/{2}",
+    "正在分段翻译长篇 {0} 原文… {1}/{2}",
+    "正在分段翻譯長篇 {0} 原文… {1}/{2}",
+    "Traduciendo el original {0} largo por partes… {1}/{2}"
+  ],
+  "변경된 {0} 원문 {1}개 구간만 번역했습니다. 나머지 {2} 번역은 유지했습니다.": [
+    "Translated only {1} changed sections of the {0} original. Kept the remaining {2} translation.",
+    "変更された {0} 原文の {1} 区間のみ翻訳しました。残りの {2} 翻訳は保持しました。",
+    "仅翻译了 {0} 原文的 {1} 个更改区段，保留其余 {2} 译文。",
+    "僅翻譯了 {0} 原文的 {1} 個變更區段，保留其餘 {2} 譯文。",
+    "Solo se tradujeron {1} secciones modificadas del original {0}. Se conservó el resto de la traducción {2}."
+  ],
+  "현재 {0} 원문을 기준으로 {1} 번역이 생성되었습니다.": [
+    "Created a {1} translation from the current {0} original.",
+    "現在の {0} 原文を基に {1} 翻訳を生成しました。",
+    "已根据当前 {0} 原文生成 {1} 译文。",
+    "已根據目前 {0} 原文產生 {1} 譯文。",
+    "Se creó la traducción {1} a partir del original {0} actual."
+  ],
+  "아래 {0} 번역에 번역할 내용을 입력해주세요.": [
+    "Enter text to translate in the {0} translation below.",
+    "下の {0} 翻訳に翻訳する内容を入力してください。",
+    "请在下方 {0} 译文中输入要翻译的内容。",
+    "請在下方 {0} 譯文輸入要翻譯的內容。",
+    "Introduce el texto que quieres traducir en la traducción {0} de abajo."
+  ],
+  "줄 구성이 달라 {0} 번역 전체를 {1} 원문으로 번역하는 중…": [
+    "Line structure differs; translating the entire {0} translation into the {1} original…",
+    "行構成が異なるため {0} 翻訳全体を {1} 原文に翻訳中…",
+    "行结构不同，正在将整个 {0} 译文翻译为 {1} 原文…",
+    "行結構不同，正在將整個 {0} 譯文翻譯為 {1} 原文…",
+    "La estructura de líneas difiere; traduciendo todo el texto {0} al original {1}…"
+  ],
+  "{0} 번역 전체를 {1} 원문으로 번역하는 중…": [
+    "Translating the entire {0} translation into the {1} original…",
+    "{0} 翻訳全体を {1} 原文に翻訳中…",
+    "正在将整个 {0} 译文翻译为 {1} 原文…",
+    "正在將整個 {0} 譯文翻譯為 {1} 原文…",
+    "Traduciendo todo el texto {0} al original {1}…"
+  ],
+  "수정된 {0} 번역 구간만 {1} 원문에 반영하고 검증하는 중…": [
+    "Applying and verifying only edited {0} sections in the {1} original…",
+    "変更された {0} 翻訳区間のみ {1} 原文に反映して検証中…",
+    "仅将已修改的 {0} 译文区段应用至 {1} 原文并验证…",
+    "僅將已修改的 {0} 譯文區段套用至 {1} 原文並驗證…",
+    "Aplicando y verificando solo los fragmentos {0} editados en el original {1}…"
+  ],
+  "긴 {0} 번역 분할 처리 중… {1}/{2}": [
+    "Processing long {0} translation in sections… {1}/{2}",
+    "長い {0} 翻訳を分割処理中… {1}/{2}",
+    "正在分段处理长篇 {0} 译文… {1}/{2}",
+    "正在分段處理長篇 {0} 譯文… {1}/{2}",
+    "Procesando traducción {0} larga por partes… {1}/{2}"
+  ],
+  "줄 구성이 달라 부분 반영 대신 위 {0} 원문 전체를 번역 기준으로 교체했습니다.": [
+    "Line structure differed, so the entire {0} original was replaced based on the translation.",
+    "行構成が異なったため、部分反映ではなく {0} 原文全体を翻訳に基づいて置き換えました。",
+    "行结构不同，已根据译文替换整个 {0} 原文，而非部分同步。",
+    "行結構不同，已根據譯文取代整個 {0} 原文，而非部分同步。",
+    "La estructura de líneas difería; se sustituyó todo el original {0} según la traducción."
+  ],
+  "위 {0} 원문 전체를 아래 {1} 번역 기준으로 교체했습니다.": [
+    "Replaced the entire {0} original using the {1} translation below.",
+    "上の {0} 原文全体を下の {1} 翻訳に基づいて置き換えました。",
+    "已根据下方 {1} 译文替换上方整个 {0} 原文。",
+    "已根據下方 {1} 譯文取代上方整個 {0} 原文。",
+    "Se sustituyó todo el original {0} usando la traducción {1}."
+  ],
+  "아래 {0} 번역으로 위 {1} 원문을 생성했습니다.": [
+    "Created the {1} original from the {0} translation below.",
+    "下の {0} 翻訳から上の {1} 原文を生成しました。",
+    "已根据下方 {0} 译文生成上方 {1} 原文。",
+    "已根據下方 {0} 譯文產生上方 {1} 原文。",
+    "Se creó el original {1} a partir de la traducción {0}."
+  ],
+  "첫 결과를 폐기하고 자동 재생성하여 {0}개 구간만 {1} 원문에 반영했습니다.": [
+    "Discarded the first result and retried automatically; applied only {0} sections to the {1} original.",
+    "最初の結果を破棄して自動再生成し、{0} 区間のみ {1} 原文に反映しました。",
+    "已丢弃首次结果并自动重试，仅将 {0} 个区段应用至 {1} 原文。",
+    "已捨棄首次結果並自動重試，僅將 {0} 個區段套用至 {1} 原文。",
+    "Se descartó el primer resultado y se reintentó automáticamente; solo se aplicaron {0} secciones al original {1}."
+  ],
+  "수정된 {0}개 구간만 {1} 원문에 반영되었습니다.": [
+    "Applied only {0} edited sections to the {1} original.",
+    "変更した {0} 区間のみ {1} 原文に反映しました。",
+    "仅将 {0} 个修改区段应用至 {1} 原文。",
+    "僅將 {0} 個修改區段套用至 {1} 原文。",
+    "Solo se aplicaron {0} fragmentos editados al original {1}."
+  ],
+  "첫 반영 결과를 폐기하고 1회 자동 재생성했습니다. 실패 이유: {0}": [
+    "Discarded the first sync result and retried once. Reason: {0}",
+    "最初の反映結果を破棄して1回再生成しました。理由：{0}",
+    "已丢弃首次同步结果并自动重试一次。原因：{0}",
+    "已捨棄首次同步結果並自動重試一次。原因：{0}",
+    "Se descartó el primer resultado y se reintentó una vez. Motivo: {0}"
+  ],
+  "저장된 {0} 번역을 불러왔습니다. 위 원문이 비어 있어 역방향 번역이 가능합니다.": [
+    "Loaded the saved {0} translation. The original is empty, so reverse translation is available.",
+    "保存済みの {0} 翻訳を読み込みました。原文が空なので逆方向翻訳が可能です。",
+    "已加载保存的 {0} 译文，原文为空，可进行反向翻译。",
+    "已載入儲存的 {0} 譯文，原文為空，可進行反向翻譯。",
+    "Se cargó la traducción {0} guardada. El original está vacío; se puede traducir en sentido inverso."
+  ],
+  "위 {0} 원문이 비어 있습니다. 아래 {1} 번역에 내용을 넣어 원문을 만들 수 있습니다.": [
+    "The {0} original is empty. Enter text in the {1} translation below to create it.",
+    "上の {0} 原文が空です。下の {1} 翻訳に入力して原文を作成できます。",
+    "上方 {0} 原文为空。可在下方 {1} 译文输入内容以创建原文。",
+    "上方 {0} 原文為空。可在下方 {1} 譯文輸入內容以建立原文。",
+    "El original {0} está vacío. Introduce texto en la traducción {1} para crearlo."
+  ],
+  "{0} 원문 변경 감지": [
+    "Detected change to the {0} original",
+    "{0} 原文の変更を検出",
+    "检测到 {0} 原文更改",
+    "偵測到 {0} 原文變更",
+    "Se detectó un cambio en el original {0}"
+  ],
+  "{0} 번역 변경 감지 · {1} 원문 반영 대기 중": [
+    "Detected change to {0} translation / awaiting sync to {1} original",
+    "{0} 翻訳の変更を検出 / {1} 原文への反映待ち",
+    "检测到 {0} 译文更改 / 等待同步至 {1} 原文",
+    "偵測到 {0} 譯文變更 / 等待同步至 {1} 原文",
+    "Cambio detectado en la traducción {0} / pendiente de sincronizar al original {1}"
+  ],
+  "{0} 번역 변경 감지 · 수동 반영 가능": [
+    "Detected change to {0} translation / manual sync available",
+    "{0} 翻訳の変更を検出 / 手動反映可能",
+    "检测到 {0} 译文更改 / 可手动同步",
+    "偵測到 {0} 譯文變更 / 可手動同步",
+    "Cambio detectado en la traducción {0} / sincronización manual disponible"
+  ],
+  "부분 성공 · {0}/{1}개 필드 저장, 실패한 필드의 기존 번역 유지": [
+    "Partial success / saved {0}/{1} fields; kept existing translations for failed fields",
+    "一部成功 / {0}/{1}フィールドを保存。失敗したフィールドの既存翻訳は保持しました。",
+    "部分成功 / 已保存 {0}/{1} 个字段，保留失败字段的原译文",
+    "部分成功 / 已儲存 {0}/{1} 個欄位，保留失敗欄位的原譯文",
+    "Éxito parcial / {0}/{1} campos guardados; se conservaron las traducciones de los campos fallidos"
+  ],
+  "제목·호출 키워드를 번역하는 중…": [
+    "Translating titles and trigger keywords…",
+    "タイトルと発動キーワードを翻訳中…",
+    "正在翻译标题与激活关键词…",
+    "正在翻譯標題與啟用關鍵詞…",
+    "Traduciendo títulos y palabras clave…"
+  ],
+  "AI가 선택한 원문만 수정하는 중…": [
+    "AI is editing only the selected original…",
+    "AI が選択した原文のみ編集中…",
+    "AI 仅编辑所选原文…",
+    "AI 僅編輯所選原文…",
+    "La IA solo está editando el original seleccionado…"
+  ],
+  "AI가 선택한 번역문만 수정하는 중…": [
+    "AI is editing only the selected translation…",
+    "AI が選択した翻訳のみ編集中…",
+    "AI 仅编辑所选译文…",
+    "AI 僅編輯所選譯文…",
+    "La IA solo está editando la traducción seleccionada…"
+  ],
+  "원문이 변경되어 번역 갱신이 필요합니다.": [
+    "The original changed; the translation needs updating.",
+    "原文が変更されたため翻訳の更新が必要です。",
+    "原文已更改，需要更新译文。",
+    "原文已變更，需要更新譯文。",
+    "El original cambió; es necesario actualizar la traducción."
+  ],
+  "번역본 없음 · 항목을 열면 자동 번역합니다.": [
+    "No translation / opening the entry translates it automatically.",
+    "翻訳なし / 項目を開くと自動翻訳します。",
+    "无译文 / 打开条目时自动翻译。",
+    "無譯文 / 開啟項目時自動翻譯。",
+    "Sin traducción / se traduce automáticamente al abrir la entrada."
+  ],
+  "번역본 없음 · 확장 탭에서 번역 방식을 설정해주세요.": [
+    "No translation / set the translation method in Extensions.",
+    "翻訳なし / 拡張設定で翻訳方式を設定してください。",
+    "无译文 / 请在扩展设置中选择翻译方式。",
+    "無譯文 / 請在擴充功能設定中選擇翻譯方式。",
+    "Sin traducción / configura el método en Extensiones."
+  ],
+  "번역본 없음 · 자동 번역이 꺼져 있습니다.": [
+    "No translation / automatic translation is off.",
+    "翻訳なし / 自動翻訳は無効です。",
+    "无译文 / 自动翻译已关闭。",
+    "無譯文 / 自動翻譯已停用。",
+    "Sin traducción / traducción automática desactivada."
+  ]
+});
+const MESSAGES = Object.freeze({ ...SETTINGS_UI, ...LIBRARY_UI, ...EDITOR_UI, ...EXTRA_UI, ...LANGUAGE_UI, ...STATUS_UI, ...TRANSLATION_STATUS_UI });
 let localeProvider = () => 'ko'; // isolated library tests retain the original Korean UI
 export function configureUiLocale(provider) { if (typeof provider === 'function') localeProvider = provider; }
 export function resolveUiLocale(locale) {
