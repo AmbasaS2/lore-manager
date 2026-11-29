@@ -111,6 +111,74 @@ export function memoryTimelinePreview(content, title = '') {
     return { date, text: preview, body };
 }
 
+// Collapsed timeline previews are intentionally a tiny, inert inline subset.
+export function appendTimelinePreviewInline(target, source) {
+    // The caller supplies the existing <=100-code-point excerpt (+ ellipsis).
+    // Render only paired inline delimiters; never parse HTML, mount images,
+    // create links, or invoke the full Markdown renderer on collapsed records.
+    const doc = target.ownerDocument;
+    const styles = { '***': ['strong', 'em'], '___': ['strong', 'em'],
+        '**': ['strong'], '__': ['strong'], '*': ['em'], '_': ['em'], '~~': ['del'] };
+    const tokens = Array.from(source.matchAll(/\\[\\`*_~]|`+|\*+|_+|~+/gu), m =>
+        ({ mark: m[0], start: m.index, end: m.index + m[0].length }));
+    if (!tokens.length) {
+        target.textContent = source;
+        return;
+    }
+    const space = ch => !ch || /\s/u.test(ch);
+    const word = ch => Boolean(ch && /[\p{L}\p{N}]/u.test(ch));
+    function findClose(i, limit) {
+        const open = tokens[i], code = open.mark[0] === '`';
+        if (!code && (!Object.hasOwn(styles, open.mark) || space(source[open.end])
+            || (open.mark[0] === '_' && word(source[open.start - 1])))) return -1;
+        for (let j = i + 1; j < limit; j++) {
+            const close = tokens[j];
+            if (/[\r\n]/u.test(source.slice(open.end, close.start))) return -1;
+            if (!code && close.mark[0] === '`') {
+                const codeEnd = findClose(j, limit);
+                if (codeEnd !== -1) j = codeEnd;
+                continue;
+            }
+            if (close.mark !== open.mark || close.start <= open.end) continue;
+            if (code || (!space(source[close.start - 1])
+                && (open.mark[0] !== '_' || !word(source[close.end])))) return j;
+        }
+        return -1;
+    }
+    function emit(parent, first, limit, start, end) {
+        let cursor = start;
+        for (let i = first; i < limit; i++) {
+            const token = tokens[i];
+            if (token.mark[0] === '\\') {
+                parent.append(source.slice(cursor, token.start), token.mark.slice(1));
+                cursor = token.end;
+                continue;
+            }
+            const closeIndex = findClose(i, limit);
+            if (closeIndex === -1) continue; // Preserve unmatched/truncated syntax as literal text.
+            const close = tokens[closeIndex];
+            parent.append(source.slice(cursor, token.start));
+            if (token.mark[0] === '`') {
+                const node = doc.createElement('code');
+                node.textContent = source.slice(token.end, close.start);
+                parent.append(node);
+            } else {
+                let node = parent;
+                for (const tag of styles[token.mark]) {
+                    const child = doc.createElement(tag);
+                    node.append(child);
+                    node = child;
+                }
+                emit(node, i + 1, closeIndex, token.end, close.start);
+            }
+            cursor = close.end;
+            i = closeIndex;
+        }
+        parent.append(source.slice(cursor, end));
+    }
+    emit(target, 0, tokens.length, 0, source.length);
+}
+
 export function createStandaloneLibrary({
     document: doc,
     listBooks,
@@ -2263,9 +2331,11 @@ export function createStandaloneLibrary({
     }
     function fillTimelinePreview(summary, preview) {
         summary.replaceChildren();
-        // Plain, bounded excerpt only; do not run the full Markdown renderer
-        // (or mount illustrations) until the user expands this record.
-        summary.append(element(doc, 'p', 'slb-library-memory-preview', preview.text || uiText("본문이 비어 있습니다.")));
+        // Keep the bounded preview lazy and inert; full Markdown and images
+        // are still rendered only when this record is expanded.
+        const paragraph = element(doc, 'p', 'slb-library-memory-preview');
+        appendTimelinePreviewInline(paragraph, preview.text || uiText("본문이 비어 있습니다."));
+        summary.append(paragraph);
     }
     function refreshTimelineSummary(record, entry) {
         const preview = memoryRecordPreview(entry);
