@@ -183,7 +183,11 @@ export const SETTINGS_UI = Object.freeze({
     "Abrir biblioteca independiente"
   ],
   "로어북별로 일반·기억·세계관·인물록을 선택할 수 있습니다. 이 선택은 원본 로어북과 AI 발동에 영향을 주지 않습니다.": [
-    "Choose a reading format per book: general, memory, world or people. This does not modify lorebook data or AI activation."
+    "Choose a reading format per book: general, memory, world or people. This does not modify lorebook data or AI activation.",
+    "書籍ごとに一般、記憶、世界観、人物録の閲覧形式を選べます。ロアブックの原本や AI の発動には影響しません。",
+    "可为每本世界书选择普通、记忆、世界观或人物录的阅读格式，不会修改原始世界书或 AI 激活。",
+    "可為每本世界書選擇一般、記憶、世界觀或人物錄的閱讀格式，不會修改原始世界書或 AI 啟用。",
+    "Elige un formato de lectura por libro: general, memoria, mundo o personajes. No modifica los datos ni la activación de IA."
   ],
   "선택 캐릭터의 로어북만 표시": [
     "Show only books linked to selected character",
@@ -193,7 +197,11 @@ export const SETTINGS_UI = Object.freeze({
     "Mostrar solo libros vinculados al personaje"
   ],
   "캐릭터 미선택 시 전체 목록. 로어북 연결은 변경되지 않습니다.": [
-    "All books are shown without a selected character. Book links are not changed."
+    "All books are shown without a selected character. Book links are not changed.",
+    "キャラクター未選択時は全書籍を表示します。ロアブックの連携は変更されません。",
+    "未选择角色时显示全部世界书，不改变关联。",
+    "未選擇角色時顯示全部世界書，不變更連結。",
+    "Sin personaje seleccionado se muestran todos los libros. No se cambian los vínculos."
   ],
   "통합 화면 표시 옵션": [
     "Integrated editor display options",
@@ -231,7 +239,11 @@ export const SETTINGS_UI = Object.freeze({
     "Mostrar botón de edición masiva"
   ],
   "PC·모바일 공통. 일괄 편집은 선택한 항목의 발동 설정을 함께 수정하며 번역·삭제 선택에도 사용됩니다.": [
-    "For desktop and mobile. Bulk edit changes activation settings for selected entries and also supports translation or deletion selection."
+    "For desktop and mobile. Bulk edit changes activation settings for selected entries and also supports translation or deletion selection.",
+    "PC・モバイル共通。一括編集で選択項目の発動設定を変更し、翻訳や削除の選択にも使えます。",
+    "适用于电脑和手机。批量编辑可修改所选条目的激活设置，也用于选择翻译或删除的条目。",
+    "適用於電腦和行動裝置。批次編輯可修改所選項目的啟用設定，也可用於選擇翻譯或刪除的項目。",
+    "Para ordenador y móvil. La edición por lotes cambia la activación de las entradas seleccionadas y permite seleccionarlas para traducir o eliminar."
   ],
   "로어북 백업": [
     "Lorebook backups",
@@ -353,7 +365,11 @@ export const SETTINGS_UI = Object.freeze({
     "Restablecer todos los datos"
   ],
   "Termux에서 폴더를 직접 지울 때는 코드가 실행되지 않으므로, 먼저 ‘전체 데이터 초기화’를 눌러주세요.": [
-    "Deleting the folder manually in Termux does not run the extension cleanup code. Use Reset all extension data first only if you intend to remove the saved extension data."
+    "Deleting the folder manually in Termux does not run the extension cleanup code. Use Reset all extension data first only if you intend to remove the saved extension data.",
+    "Termux でフォルダーを直接削除しても拡張機能のクリーンアップは実行されません。保存データも削除したい場合のみ、先に拡張データをすべて初期化してください。",
+    "在 Termux 手动删除文件夹不会执行扩展清理代码。只有确实要删除已保存数据时，才先重置全部扩展数据。",
+    "在 Termux 手動刪除資料夾不會執行擴充功能清理程式。僅在確實要刪除已儲存資料時，才先重設全部擴充功能資料。",
+    "Borrar manualmente la carpeta en Termux no ejecuta la limpieza de la extensión. Restablece todos los datos solo si también deseas eliminar los datos guardados."
   ],
   "로어북 단위 번역": [
     "Book-level translation",
@@ -370,7 +386,11 @@ export const SETTINGS_UI = Object.freeze({
     "Traducir lorebooks en lote"
   ],
   "로어북을 하나 이상 선택해 미번역 항목만 번역하거나 전체 재번역을 진행합니다.": [
-    "Select one or more books to translate untranslated entries or retranslate all entries."
+    "Select one or more books to translate untranslated entries or retranslate all entries.",
+    "ロアブックを1冊以上選択し、未翻訳項目のみ翻訳するか、全項目を再翻訳します。",
+    "选择一本或多本世界书，翻译未翻译条目或重新翻译全部条目。",
+    "選擇一本或多本世界書，翻譯未翻譯項目或重新翻譯全部項目。",
+    "Selecciona uno o más libros para traducir las entradas pendientes o volver a traducirlas todas."
   ],
   "자동 번역 · 원문 반영 설정": [
     "Automatic translation · Sync original",
@@ -443,10 +463,18 @@ export const SETTINGS_UI = Object.freeze({
     "Solo búsqueda vectorial"
   ],
   "AI 번역·AI 수정·번역본의 원문 반영에 적용됩니다.": [
-    "Applies to AI translation, AI editing and syncing translations to the original."
+    "Applies to AI translation, AI editing and syncing translations to the original.",
+    "AI 翻訳、AI 編集、翻訳の原文への反映に適用されます。",
+    "适用于 AI 翻译、AI 编辑及将译文同步到原文。",
+    "適用於 AI 翻譯、AI 編輯及將譯文同步至原文。",
+    "Se aplica a traducciones, ediciones con IA y sincronización de la traducción con el original."
   ],
   "문체, 고유명사, 용어 통일 규칙 등 추가 번역 지시문을 입력하세요. (AI 번역 전용)": [
-    "Enter additional instructions about style, names, or consistent terminology (AI translation only)."
+    "Enter additional instructions about style, names, or consistent terminology (AI translation only).",
+    "文体、固有名詞、用語統一などの追加指示を入力してください（AI 翻訳のみ）。",
+    "输入文风、专有名词、术语统一等附加指令（仅 AI 翻译）。",
+    "輸入文風、專有名詞、術語統一等附加指令（僅 AI 翻譯）。",
+    "Introduce instrucciones adicionales sobre estilo, nombres propios o coherencia terminológica (solo traducción con IA)."
   ],
   "전체 토큰": [
     "Total tokens",
@@ -491,16 +519,32 @@ export const SETTINGS_UI = Object.freeze({
     "Mostrar entradas"
   ],
   "사용 중 · 실리태번 원본 로어북 화면을 유지하며 서재는 독립적으로 실행합니다.": [
-    "Active · keep the native editor and use the library separately."
+    "Active · keep the native editor and use the library separately.",
+    "使用中 / 標準の編集画面を維持し、書庫を独立して使用します。",
+    "使用中 / 保留原生编辑器，独立使用书库。",
+    "使用中 / 保留原生編輯器，獨立使用書庫。",
+    "Activo / conserva el editor nativo y usa la biblioteca por separado."
   ],
   "Foldy 원본 로어북 기능이 준비되기를 기다리는 중입니다.": [
-    "Waiting for the native Foldy lorebook feature."
+    "Waiting for the native Foldy lorebook feature.",
+    "Foldy の標準ロアブック機能の準備を待っています。",
+    "正在等待 Foldy 原生世界书功能就绪。",
+    "正在等待 Foldy 原生世界書功能就緒。",
+    "Esperando a que la función nativa de lorebooks de Foldy esté lista."
   ],
   "사용 중 · Foldy 원본 폴더와 매니저를 연동합니다.": [
-    "Active · integrate with Foldy's original folders."
+    "Active · integrate with Foldy's original folders.",
+    "使用中 / Foldy の標準フォルダーと連携します。",
+    "使用中 / 与 Foldy 原生文件夹联动。",
+    "使用中 / 與 Foldy 原生資料夾連動。",
+    "Activo / integra las carpetas originales de Foldy."
   ],
   "사용 중 · 매니저 통합 로어북 편집 화면입니다.": [
-    "Active · use the integrated lorebook editor."
+    "Active · use the integrated lorebook editor.",
+    "使用中 / 統合ロアブックエディターを使用します。",
+    "使用中 / 使用集成世界书编辑器。",
+    "使用中 / 使用整合世界書編輯器。",
+    "Activo / usa el editor integrado de lorebooks."
   ],
   "원문": [
     "Original",
@@ -601,16 +645,32 @@ export const SETTINGS_UI = Object.freeze({
     "Ámbito"
   ],
   "로어북 본문을 쓰고 번역문을 확인하거나 수정하는 곳": [
-    "Write the lorebook content and read or edit its translation."
+    "Write the lorebook content and read or edit its translation.",
+    "ロアブック本文の記述、翻訳の確認・編集を行います。",
+    "编写世界书正文并查看或编辑译文。",
+    "編寫世界書本文並查看或編輯譯文。",
+    "Escribe el contenido del lorebook y consulta o edita su traducción."
   ],
   "어떤 키워드에 반응하고 어디에 들어가는지 정하는 곳": [
-    "Configure trigger keywords and insertion position."
+    "Configure trigger keywords and insertion position.",
+    "発動キーワードと挿入位置を設定します。",
+    "设置激活关键词和插入位置。",
+    "設定啟用關鍵詞與插入位置。",
+    "Configura las palabras clave de activación y la posición de inserción."
   ],
   "겹치는 항목 중 하나만 고르거나 유지·재등장 간격을 정하는 곳": [
-    "Configure entry groups and activation timing."
+    "Configure entry groups and activation timing.",
+    "項目のグループと発動タイミングを設定します。",
+    "设置条目分组及激活时机。",
+    "設定項目分組及啟用時機。",
+    "Configura grupos de entradas y tiempos de activación."
   ],
   "어떤 캐릭터 또는 어떤 답변 생성 상황에 사용할지 정하는 곳": [
-    "Choose characters or generation types for this entry."
+    "Choose characters or generation types for this entry.",
+    "この項目を使用するキャラクターや生成タイプを選びます。",
+    "选择使用此条目的角色或生成类型。",
+    "選擇使用此項目的角色或生成類型。",
+    "Elige los personajes o tipos de generación para esta entrada."
   ],
   "AI 키워드 추천": [
     "AI keyword suggestions",
@@ -620,7 +680,11 @@ export const SETTINGS_UI = Object.freeze({
     "Sugerencias de palabras clave con IA"
   ],
   "AI가 본문을 읽고 호출 키워드를 추천합니다.": [
-    "AI reads the content and suggests trigger keywords."
+    "AI reads the content and suggests trigger keywords.",
+    "AI が本文を読んで発動キーワードを提案します。",
+    "AI 读取正文并推荐激活关键词。",
+    "AI 讀取本文並推薦啟用關鍵詞。",
+    "La IA lee el contenido y sugiere palabras clave de activación."
   ],
   "추천 키워드 · 한 줄에 하나씩 편집": [
     "Suggested keywords · edit one per line",
@@ -637,7 +701,11 @@ export const SETTINGS_UI = Object.freeze({
     "Volver a sugerir con IA"
   ],
   "현재 후보를 AI로 다시 추천": [
-    "Ask AI to revise the current candidates."
+    "Ask AI to revise the current candidates.",
+    "AI に現在の候補の見直しを依頼",
+    "让 AI 重新审核当前候选词",
+    "請 AI 重新審查目前候選詞",
+    "Pedir a la IA que revise las sugerencias actuales"
   ],
   "기본 키워드에 추가": [
     "Add to primary keywords",
@@ -647,7 +715,11 @@ export const SETTINGS_UI = Object.freeze({
     "Añadir a palabras clave principales"
   ],
   "검토한 후보를 기본 키워드에 추가": [
-    "Add reviewed candidates to primary keywords."
+    "Add reviewed candidates to primary keywords.",
+    "確認済みの候補を主要キーワードに追加",
+    "将已审核候选词添加到主要关键词",
+    "將已審查候選詞新增至主要關鍵詞",
+    "Añadir las sugerencias revisadas a las palabras clave principales"
   ],
   "아직 적용되지 않음": [
     "Not applied yet",
@@ -811,7 +883,11 @@ export const SETTINGS_UI = Object.freeze({
     "Aplicar el orden actual a los valores"
   ],
   "현재 정렬을 순서값에 적용 · 로어북 전체 항목의 순서 숫자를 변경합니다": [
-    "Apply current sort to order values · changes the order numbers of all entries."
+    "Apply current sort to order values · changes the order numbers of all entries.",
+    "現在の並び順を順序値に反映 / 全項目の順序値が変更されます。",
+    "将当前排序应用至顺序值 / 修改所有条目的顺序编号。",
+    "將目前排序套用至順序值 / 修改所有項目的順序編號。",
+    "Aplicar la ordenación actual a los valores de orden / cambia el orden numérico de todas las entradas."
   ],
   "드래그하여 순서 변경": [
     "Drag to reorder",
@@ -835,10 +911,18 @@ export const SETTINGS_UI = Object.freeze({
     "¿Eliminar traducciones, copias, selección de perfil, ajustes de vista y caché? Los originales no se eliminarán."
   ],
   "저장된 번역본을 모두 초기화했습니다.": [
-    "All saved translations were reset."
+    "All saved translations were reset.",
+    "保存済みの翻訳をすべて初期化しました。",
+    "已重置全部已保存译文。",
+    "已重設全部已儲存譯文。",
+    "Se han restablecido todas las traducciones guardadas."
   ],
   "삭제할 로어북 백업이 없습니다.": [
-    "There are no lorebook backups to delete."
+    "There are no lorebook backups to delete.",
+    "削除できるロアブックのバックアップがありません。",
+    "没有可删除的世界书备份。",
+    "沒有可刪除的世界書備份。",
+    "No hay copias de seguridad de lorebooks que eliminar."
   ],
   "백업 삭제": [
     "Delete backup",
@@ -918,10 +1002,18 @@ export const SETTINGS_UI = Object.freeze({
     "Traduciendo…"
   ],
   "누르면 현재 진행 중인 번역을 취소합니다.": [
-    "Click to cancel the current translation."
+    "Click to cancel the current translation.",
+    "クリックすると現在の翻訳をキャンセルします。",
+    "点击取消当前翻译。",
+    "點選取消目前翻譯。",
+    "Pulsa para cancelar la traducción actual."
   ],
   "번역할 로어북을 선택해 미번역 항목 또는 전체를 번역합니다.": [
-    "Select books to translate missing translations or all entries."
+    "Select books to translate missing translations or all entries.",
+    "ロアブックを選び、未翻訳項目または全項目を翻訳します。",
+    "选择世界书，翻译未翻译条目或全部条目。",
+    "選擇世界書，翻譯未翻譯項目或全部項目。",
+    "Selecciona libros para traducir las entradas pendientes o todas las entradas."
   ],
   "제목 번역": [
     "Title translation",
@@ -938,7 +1030,11 @@ export const SETTINGS_UI = Object.freeze({
     "Traducción de palabras clave"
   ],
   "번역본 수정 · 실제 제목과 호출 키워드는 바뀌지 않습니다": [
-    "Edit translation · the actual title and trigger keywords remain unchanged."
+    "Edit translation · the actual title and trigger keywords remain unchanged.",
+    "翻訳の編集 / 実際のタイトルと発動キーワードは変更されません。",
+    "编辑译文 / 实际标题和激活关键词不会更改。",
+    "編輯譯文 / 實際標題和啟用關鍵詞不會變更。",
+    "Editar traducción / el título real y las palabras clave de activación no cambian."
   ],
   "독립 로어북 매니저 서재 열기": [
     "Open standalone Lorebook Manager library",
