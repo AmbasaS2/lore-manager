@@ -336,3 +336,76 @@ test('Chromium: shelf filter palettes, untagged/empty results, and reader classi
   }
  }finally{await browser.close();}
 });
+
+test('Chromium: book tag disclosure fits the whole reader header and remains clickable in narrow windows', async()=>{
+ const browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH,args:['--no-sandbox']}: {})});
+ try{
+  // Include both phone widths and a narrow floating window on a wide desktop.
+  for(const [width,windowWidth] of [[300,280],[390,370],[900,330],[900,650]]){
+   const page=await browser.newPage({viewport:{width,height:740}});
+   try{
+    await page.setContent('<!doctype html><html><body></body></html>');
+    await page.addStyleTag({content:css});
+    await page.addScriptTag({content:library});
+    for(const theme of ['mac','blackberry','ebook','antique']){
+     await page.evaluate(({theme,windowWidth})=>{
+      window.libraryFixture?.close();
+      window.bookName='Core-Remus_Catherine_An_Extremely_Long_Book_Title';
+      window.tagMap={[window.bookName]:[],Other:['Existing tag','다른 분류']};window.currentType='general';window.bookReads=0;window.tagWrites=0;window.favoriteWrites=0;window.favoriteBooks=[];
+      window.libraryFixture=window.createStandaloneLibrary({
+       document,listBooks:()=>[window.bookName,'Other'],linkedBooks:()=>new Set([window.bookName,'Other']),
+       loadBook:async()=>{window.bookReads++;return {entries:Object.fromEntries(Array.from({length:6},(_,i)=>[i,{uid:i,order:i,comment:'Record '+i,content:'Saved content'}]))};},
+       loadTranslations:async()=>{},translationFor:()=>({}),saveContent:async()=>{},saveTranslation:async()=>{},translateOne:async()=>{},openAdvanced:()=>{},
+       getType:()=>window.currentType,setType:(_book,type)=>{window.currentType=type;},getTheme:()=>theme,getWindowSize:()=>({width:windowWidth,height:680}),
+       getMemoryView:()=> 'timeline',getTagMap:()=>window.tagMap,getTags:book=>window.tagMap[book],setTags:async(book,tags)=>{window.tagWrites++;window.tagMap[book]=tags;},
+       getFavorites:()=>window.favoriteBooks,setFavorites:async books=>{window.favoriteWrites++;window.favoriteBooks=books;},
+       getLinkedOnly:()=>true,notify:()=>{}
+      });
+      window.libraryFixture.open();
+     },{theme,windowWidth});
+     await page.locator('[data-action="select-book"]').first().click();
+     await page.waitForSelector('.slb-library-reader-frame');
+     for(const type of ['general','memory','world','people']){
+      await page.locator('#slb-library-book-type').selectOption(type);
+      const details=page.locator('.slb-library-reader-book-tags > details');
+      const summary=details.locator('summary');
+      const panel=details.locator('.slb-library-book-tag-picker');
+      // Use real native disclosure clicks, not merely getComputedStyle on a
+      // hidden node. Verify every interactive part can actually receive hits.
+      if(await details.evaluate(el=>el.open))await summary.click();
+      await page.evaluate(()=>{
+       window.savedReader=document.querySelector('.slb-library-reader-inner');
+       window.savedTitleRect=document.querySelector('.slb-library-reader-bookline').getBoundingClientRect().toJSON();
+      });
+      await summary.click();
+      assert.ok(await panel.isVisible());
+      const geometry=await page.evaluate(()=>{
+       const q=s=>document.querySelector(s),picker=q('.slb-library-reader-book-tags .slb-library-book-tag-picker'),line=q('.slb-library-reader-bookline'),body=q('.slb-library-body'),frame=q('.slb-library-reader-frame'),shell=q('.slb-library-shell');
+       const r=picker.getBoundingClientRect(),lr=line.getBoundingClientRect(),br=body.getBoundingClientRect(),fr=frame.getBoundingClientRect(),sr=shell.getBoundingClientRect();
+       const buttons=[picker.querySelector('[data-action="favorite-book"]'),picker.querySelector('#slb-library-book-tag-input'),picker.querySelector('[data-action="book-tag-save"]'),...picker.querySelectorAll('[data-action="book-tag-suggest"]')];
+       const controls=buttons.map(el=>{const b=el.getBoundingClientRect();const hit=document.elementFromPoint(b.left+b.width/2,b.top+b.height/2);return {action:el.dataset.action||el.id,fits:b.width>0&&b.left>=r.left-1&&b.right<=r.right+1&&b.top>=r.top-1&&b.bottom<=r.bottom+1,hit:hit===el||el.contains(hit)};});
+       return {width:r.width,withinHeader:r.left>=lr.left-1&&r.right<=lr.right+1&&r.top>=lr.bottom-1,withinFrame:r.left>=fr.left-1&&r.right<=fr.right+1,withinBody:r.left>=br.left-1&&r.right<=br.right+1&&r.bottom<=br.bottom+1,withinShell:r.left>=sr.left-1&&r.right<=sr.right+1&&r.bottom<=sr.bottom+1,controls,anchor:picker.offsetParent===line,stable:window.savedReader===q('.slb-library-reader-inner')&&window.savedTitleRect.height===lr.height,bookReads:window.bookReads};
+      });
+      assert.ok(geometry.anchor&&geometry.withinHeader&&geometry.withinFrame&&geometry.withinBody&&geometry.withinShell&&geometry.stable&&geometry.width>=100,JSON.stringify({theme,type,width,windowWidth,geometry}));
+      assert.ok(geometry.controls.every(x=>x.fits&&x.hit),JSON.stringify({theme,type,width,windowWidth,geometry}));
+      assert.equal(geometry.bookReads,1);
+      await summary.click();
+      assert.equal(await details.evaluate(el=>el.open),false);
+     }
+     // Saving a tag and toggling favorites must still use the original
+     // metadata-only actions after opening the repaired panel.
+     await page.locator('.slb-library-reader-book-tags summary').click();
+     await page.locator('[data-action="book-tag-suggest"][data-tag="Existing tag"]').click();
+     assert.equal(await page.locator('#slb-library-book-tag-input').inputValue(),'Existing tag');
+     await page.locator('[data-action="book-tag-save"]').click();
+     await page.waitForFunction(()=>window.tagWrites===1&&window.tagMap[window.bookName][0]==='Existing tag');
+     const currentDetails=page.locator('.slb-library-reader-book-tags > details');
+     if(!await currentDetails.evaluate(el=>el.open))await currentDetails.locator('summary').click();
+     await page.locator('[data-action="favorite-book"]').click();
+     await page.waitForFunction(()=>window.favoriteWrites===1&&window.favoriteBooks.length===1);
+     assert.equal(await page.evaluate(()=>window.bookReads),1);
+    }
+   }finally{await page.close();}
+  }
+ }finally{await browser.close();}
+});
