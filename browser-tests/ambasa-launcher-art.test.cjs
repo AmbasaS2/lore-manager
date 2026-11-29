@@ -90,3 +90,41 @@ test('Chromium: all four actual SVG launchers at phone and desktop widths, with 
   }
  }finally{await browser.close();}
 });
+
+test('Chromium: actual advanced settings renders a usable native size slider at both widths', async()=>{
+ const index=readFileSync(join(root,'index.js'),'utf8');
+ const source=index.match(/^function createAIBar\([^]*?^}/m)?.[0];
+ assert.ok(source,'actual settings function');
+ const unit=readFileSync(join(root,'tests/ambasa-settings-panel.test.cjs'),'utf8');
+ const stubs=unit.match(/const stubs = `([^]*?)`;/)?.[1];
+ assert.ok(stubs,'same isolated settings stubs as the unit test');
+ const language=readFileSync(join(root,'lore-language.js'),'utf8').replace(/^export /gm,'');
+ const settingsCSS=readFileSync(join(root,'style.css'),'utf8');
+ const browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH,args:['--no-sandbox']}: {})});
+ try{
+  for(const width of [320,900]){
+   const page=await browser.newPage({viewport:{width,height:900}});
+   try{
+    await page.setContent('<!doctype html><html><body><div id="extensions_settings2"></div></body></html>');
+    await page.addStyleTag({content:'body{margin:8px;font:16px sans-serif}#extensions_settings2{width:100%;box-sizing:border-box}button,input,textarea,select{box-sizing:border-box;max-width:100%}'+settingsCSS});
+    await page.addScriptTag({content:library+'\n'+language+'\n'+stubs+'\n'+source+'\ncreateAIBar();document.querySelector("#slb-ai-tools .inline-drawer-content").style.display="block";window.getSizeState=()=>({saved:settings.libraryLauncherSize,saves,launcherPreview});'});
+    await page.locator('.slb-advanced-settings > summary').click();
+    const slider=page.locator('#slb-library-launcher-size');
+    const output=page.locator('#slb-library-launcher-size-value');
+    assert.ok(await slider.isVisible(),'slider visible in actual expanded advanced settings');
+    assert.ok(await output.isVisible(),'numeric value visible');
+    assert.equal(await slider.getAttribute('type'),'range');
+    assert.equal(await slider.inputValue(),'44');
+    const bounds=await slider.boundingBox();
+    assert.ok(bounds.width>=75&&bounds.height>0&&bounds.x>=0&&bounds.x+bounds.width<=width+1,JSON.stringify(bounds));
+    await slider.focus();
+    await slider.press('ArrowRight');
+    assert.equal(await slider.inputValue(),'45');
+    assert.equal(await output.textContent(),'45 px');
+    const state=await page.evaluate(()=>window.getSizeState());
+    assert.equal(state.saved,45);
+    assert.equal(state.saves,1);
+   }finally{await page.close();}
+  }
+ }finally{await browser.close();}
+});
