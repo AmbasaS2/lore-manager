@@ -3,9 +3,8 @@
 <style>text{font-family:'Noto Sans CJK KR', 'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', Arial, sans-serif;} .t{font-size:19px;font-weight:650;fill:#293440} .en{font-size:13px;fill:#687681}</style>
 <rect x="0" y="0" width="480" height="433" rx="13" fill="#f0f3f3"/>
 <rect x="12" y="12" width="456" height="409" rx="12" fill="#ffffff" stroke="#d9e0e5" stroke-width="1"/>
-<path d="M27 31h7l1 2 1-2h7v15h-7l-1 2-1-2h-7z M35 33v15" fill="none" stroke="#5b7eab" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="55" y="35" font-size="18" font-weight="650" fill="#293440" text-anchor="start">로어북 서재</text>
-<text x="55" y="53" font-size="13" font-weight="400" fill="#687681" text-anchor="start">THE LORE LIBRARY</text>
+<text x="27" y="35" font-size="18" font-weight="650" fill="#293440" text-anchor="start">로어북 서재</text>
+<text x="27" y="53" font-size="13" font-weight="400" fill="#687681" text-anchor="start">THE LORE LIBRARY</text>
 <path d="M440 33l10 10m0 -10l-10 10" fill="none" stroke="#687681" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M24 66L456 66" fill="none" stroke="#d9e0e5" stroke-width="1" stroke-linecap="round"/>
 <circle cx="389" cy="39" r="5" fill="none" stroke="#687681" stroke-width="2"/>

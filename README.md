@@ -172,9 +172,9 @@ Choose from **MacBook, BlackBerry, E-book Library and Classic Archive**. Each th
 | --- | --- |
 | Header | Drag to move |
 | Corner | Drag to resize |
-| Minimize | Return to the small launcher |
+| Minimize | Minimize to the theme-specific draggable button |
 | Close | Close the library |
-| Gear | Theme, shelf rows (1–3), memory reading mode and character-linked filter |
+| Gear | Theme, minimized button size, shelf rows (1–3), memory reading mode and character-linked filter |
 
 The settings illustration predates the memory reading mode added in .79.
 
@@ -183,6 +183,12 @@ The settings illustration predates the memory reading mode added in .79.
 - Wide and narrow screens keep separate window dimensions and last dragged positions (760 px layout-width threshold for position).
 - Reopening restores the saved position within the visible screen.
 - Automatic viewport and keyboard adjustments do not overwrite it.
+
+#### Minimized launcher
+
+Use **−** to minimize the library to a draggable button. The four themes use different button illustrations. Drag the button to move it, or tap it to reopen the library. The window opens from the button's position, stays within the screen, and minimizes back to the button's saved position. A reload of the same tab restores the minimized button if the library was open; **×** closes it completely. In the library's own gear settings, adjust **Minimized button size** with the seven-step slider (no pixel input).
+
+<p align="left"><img src="assets/readme/mobile/ui-minimized-launchers.svg" alt="Four theme-specific minimized buttons / 네 가지 테마의 최소화 버튼" width="480" /></p>
 
 ### 5. Translation and integrated editing
 
@@ -484,9 +490,9 @@ SillyTavern 1.18 기반입니다. 다른 버전 및 확장 조합에서는 동�
 | --- | --- |
 | 상단 드래그 | 창 이동 |
 | 모서리 드래그 | 크기 조절 |
-| 최소화 | 작은 실행 버튼으로 돌아가기 |
+| 최소화 | 테마별 작은 버튼으로 접기 |
 | 닫기 | 종료 |
-| 톱니바퀴 | 테마, 서가 1–3줄, 메모리 보기, 연결된 로어북 필터 |
+| 톱니바퀴 | 테마, 최소화 버튼 크기, 서가 1–3줄, 메모리 보기, 연결된 로어북 필터 |
 
 기존 설정 이미지에는 .79에서 추가한 메모리 보기 방식이 아직 표시되지 않습니다.
 
@@ -495,6 +501,12 @@ SillyTavern 1.18 기반입니다. 다른 버전 및 확장 조합에서는 동�
 - 좁은 화면·넓은 화면별로 창 크기와 마지막으로 직접 드래그한 위치를 각각 기억합니다. (위치 구분: 레이아웃 너비 760px)
 - 다시 열면 저장된 위치를 화면 안에서 복원합니다.
 - 화면 크기·모바일 키보드 때문에 자동 조정된 위치는 저장하지 않습니다.
+
+#### 최소화 버튼
+
+서재 상단의 **−**를 누르면 테마에 어울리는 작은 버튼으로 최소화됩니다. 버튼을 끌어 옮기거나 눌러 다시 서재를 열 수 있습니다. 창은 버튼 위치를 기준으로 화면 안에 펼쳐지며, 다시 접으면 버튼이 원래 위치로 돌아갑니다. 같은 탭을 새로고침하면 열려 있던 서재가 최소화 버튼으로 복원됩니다. **×**로 닫으면 완전히 종료됩니다. 서재 자체의 톱니바퀴 → **최소화 버튼 크기**에서 7단계 슬라이더로 크기를 조절하세요.
+
+<p align="left"><img src="assets/readme/mobile/ui-minimized-launchers.svg" alt="네 가지 테마의 최소화 버튼 / Four theme-specific minimized buttons" width="480" /></p>
 
 ### 5. 번역과 통합 편집
 
