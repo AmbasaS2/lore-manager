@@ -32,7 +32,7 @@ test('Chromium: all four actual SVG launchers at phone and desktop widths, with 
     await page.addScriptTag({content:library});
     const palettes={
       mac:['rgb(245, 247, 250)','rgb(48, 61, 76)','rgb(203, 213, 225)','light'],
-      blackberry:['rgb(37, 61, 74)','rgb(225, 234, 240)','rgb(69, 99, 113)','dark'],
+      blackberry:['rgb(240, 245, 245)','rgb(52, 71, 78)','rgb(188, 205, 209)','light'],
       ebook:['rgb(244, 245, 239)','rgb(48, 53, 51)','rgb(199, 204, 196)','light'],
       antique:['rgb(255, 253, 250)','rgb(56, 50, 43)','rgb(215, 207, 197)','light']
     };
@@ -237,6 +237,101 @@ test('Chromium: shared anchor survives drag, reload, and explicit close without 
     await boot();
     assert.equal(await page.locator('#slb-library-overlay').count(),0);
     assert.equal(await page.evaluate(()=>window.styleReads),0);
+   }finally{await page.close();}
+  }
+ }finally{await browser.close();}
+});
+
+test('Chromium: shelf filter palettes, untagged/empty results, and reader classification controls', async()=>{
+ const browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH,args:['--no-sandbox']}: {})});
+ const palettes={
+  mac:['rgb(245, 247, 250)','rgb(48, 61, 76)','rgb(203, 213, 225)','rgb(220, 232, 245)','rgb(51, 91, 131)'],
+  blackberry:['rgb(240, 245, 245)','rgb(52, 71, 78)','rgb(188, 205, 209)','rgb(198, 214, 218)','rgb(37, 54, 62)'],
+  ebook:['rgb(244, 245, 239)','rgb(48, 53, 51)','rgb(199, 204, 196)','rgb(217, 223, 214)','rgb(48, 59, 50)'],
+  antique:['rgb(255, 253, 250)','rgb(56, 50, 43)','rgb(215, 207, 197)','rgb(56, 50, 43)','rgb(255, 253, 250)']
+ };
+ try{
+  for(const width of [300,900]){
+   const page=await browser.newPage({viewport:{width,height:740}});
+   try{
+    await page.setContent('<!doctype html><html><body></body></html>');
+    await page.addStyleTag({content:css});
+    await page.addStyleTag({content:'body select,body select option,body button,body input {background:#2759bc !important;color:#fff !important;border-color:#ff0000 !important;color-scheme:dark !important;} body select{appearance:none !important}'});
+    await page.addScriptTag({content:library});
+    for(const theme of ['mac','blackberry','ebook','antique']){
+     await page.evaluate(theme=>{
+      window.libraryFixture?.close();
+      window.tagMap={Tagged:['Tag'],Untagged:[]};window.currentType='general';window.bookReads=0;
+      window.libraryFixture=window.createStandaloneLibrary({
+       document,listBooks:()=>['Tagged','Untagged'],linkedBooks:()=>new Set(['Tagged','Untagged']),
+       loadBook:async()=>{window.bookReads++;return {entries:{1:{uid:1,order:1,comment:'Record',content:'Saved content'}}};},
+       loadTranslations:async()=>{},translationFor:()=>({}),saveContent:async()=>{},saveTranslation:async()=>{},translateOne:async()=>{},openAdvanced:()=>{},
+       getType:()=>window.currentType,setType:(_book,type)=>{window.currentType=type;},getTheme:()=>theme,
+       getTagMap:()=>window.tagMap,getTags:book=>window.tagMap[book],getLinkedOnly:()=>true,notify:()=>{}
+      });
+      window.libraryFixture.open();
+      window.skinSample=el=>{const x=getComputedStyle(el);return [x.backgroundColor,x.color,x.borderTopColor,x.colorScheme];};
+     },theme);
+     const p=palettes[theme],pick=page.locator('#slb-library-shelf-tag-select');
+     async function checkShelf(active,expectedCount){
+      const result=await page.evaluate(()=>{
+       const q=s=>document.querySelector(s),body=q('.slb-library-body'),toolbar=q('.slb-library-shelf-toolbar');
+       const picker=q('#slb-library-shelf-tag-select'),all=q('[data-action="shelf-tag"][data-filter="all"]'),none=q('[data-action="shelf-tag"][data-filter="untagged"]');
+       const bounds=toolbar.getBoundingClientRect(),children=[all,none,picker,q('[data-action="shelf-search-toggle"]')];
+       return {samples:[all,none,picker,picker.options[1]].map(window.skinSample),active:[all,none].map(x=>x.classList.contains('is-active')),
+        geometry:children.every(el=>{const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&r.left>=bounds.left-1&&r.right<=bounds.right+1&&r.bottom<=bounds.bottom+1;}),
+        appearance:getComputedStyle(picker).appearance,bodyWidth:[body.scrollWidth,body.clientWidth],count:body.querySelectorAll('[data-action="select-book"]').length,scroll:body.scrollTop,
+        empty:body.querySelector('.slb-library-shelf-empty')?.textContent,emptyInk:body.querySelector('.slb-library-shelf-empty')&&getComputedStyle(body.querySelector('.slb-library-shelf-empty')).color,
+        bookReads:window.bookReads};
+      });
+      assert.deepEqual(result.active,[active==='all',active==='untagged'],theme);
+      assert.deepEqual(result.samples[2], [...p.slice(0,3),'light']);
+      assert.deepEqual(result.samples[3].slice(0,2),p.slice(0,2));
+      for(let i=0;i<2;i++)assert.deepEqual(result.samples[i].slice(0,2),result.active[i]?p.slice(3,5):p.slice(0,2),theme);
+      assert.ok(result.geometry,JSON.stringify({theme,width,result}));
+      assert.equal(result.appearance,'auto');assert.ok(result.bodyWidth[0]<=result.bodyWidth[1]+1,JSON.stringify(result));
+      assert.equal(result.count,expectedCount);assert.equal(result.scroll,0);assert.equal(result.bookReads,0);
+      if(expectedCount===0){assert.ok(result.empty?.length>5);if(theme!=='antique')assert.equal(result.emptyInk,p[1]);}
+     }
+     await checkShelf('all',2);
+     await page.locator('[data-action="shelf-tag"][data-filter="untagged"]').click();
+     await checkShelf('untagged',1);
+     await pick.selectOption('tag:Tag');
+     await checkShelf('tags',1);
+     const chip=await page.locator('[data-action="shelf-tag-chip"]').evaluate(el=>window.skinSample(el));
+     assert.deepEqual(chip.slice(0,2),p.slice(3,5));
+     await page.evaluate(()=>{window.tagMap.Untagged=['Tag'];});
+     await page.locator('[data-action="shelf-tag"][data-filter="untagged"]').click();
+     await checkShelf('untagged',0);
+     await page.locator('[data-action="shelf-tag"][data-filter="all"]').click();
+     await checkShelf('all',2);
+     await page.locator('[data-action="settings"]').click();
+     const gearColors=await page.locator('#slb-library-settings-panel select').evaluateAll(els=>els.map(window.skinSample));
+     assert.ok(gearColors.length>=3);for(const c of gearColors)assert.deepEqual(c,[...p.slice(0,3),'light'],theme);
+     await page.locator('[data-action="settings"]').click();
+     await page.locator('[data-action="select-book"][data-book="Tagged"]').click();
+     await page.waitForSelector('.slb-library-reader-frame');
+     for(const type of ['general','memory','world','people']){
+      await page.locator('#slb-library-book-type').selectOption(type);
+      const result=await page.evaluate(()=>{
+       const q=s=>document.querySelector(s),frame=q('.slb-library-reader-frame'),type=q('#slb-library-book-type');
+       const details=frame.querySelector('.slb-library-book-meta');
+       if(details)details.open=true;
+       const selectors=[...frame.querySelectorAll('select.slb-library-page-size-select,select.slb-library-order-select,.slb-library-record-index select')];
+       const suggestions=[...frame.querySelectorAll('.slb-library-book-tag-suggestion')];
+       return {type:frame.dataset.bookType,nav:window.skinSample(type),options:window.skinSample(type.options[0]),controls:selectors.map(window.skinSample),selected:suggestions.filter(x=>x.classList.contains('is-selected')).map(window.skinSample),panel:details&&window.skinSample(details.querySelector('.slb-library-book-tag-picker'))};
+      });
+      assert.equal(result.type,type);
+      assert.deepEqual(result.nav,[...p.slice(0,3),'light']);
+      assert.deepEqual(result.options.slice(0,2),p.slice(0,2));
+      const inner=theme==='blackberry'?['rgb(37, 61, 74)','rgb(225, 234, 240)','rgb(69, 99, 113)','dark']:theme==='antique'?['rgb(41, 63, 73)','rgb(230, 237, 240)','rgb(83, 105, 114)','dark']:[...p.slice(0,3),'light'];
+      assert.ok(result.panel,theme+' '+type);
+      assert.deepEqual(result.panel,inner,theme+' '+type);
+      for(const c of result.controls)assert.deepEqual(c,inner,theme+' '+type);
+      assert.ok(result.selected.length>0,theme+' '+type);
+      for(const c of result.selected)assert.notEqual(c[0],inner[0],theme+' '+type);
+     }
+    }
    }finally{await page.close();}
   }
  }finally{await browser.close();}

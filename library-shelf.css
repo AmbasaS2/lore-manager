@@ -7490,47 +7490,131 @@
     font-size: 1em;
 }
 
-/* Keep this native shelf filter independent of SillyTavern's select skin.
-   Only its own colors change; existing layout and tag behavior stay intact. */
-#slb-library-overlay {
+/* Theme-owned classification controls. Outer shelves/navigation stay light;
+   dark reader frames override the same tokens locally. No host theme leaks. */
+#slb-library-overlay,
+#slb-library-overlay[data-library-theme="antique"] {
     --slb-tag-select-bg: #fffdfa;
     --slb-tag-select-ink: #38322b;
     --slb-tag-select-border: #d7cfc5;
     --slb-tag-select-scheme: light;
+    --slb-filter-active-bg: #38322b;
+    --slb-filter-active-ink: #fffdfa;
+    --slb-filter-active-border: #38322b;
 }
 #slb-library-overlay[data-library-theme="mac"] {
     --slb-tag-select-bg: #f5f7fa;
     --slb-tag-select-ink: #303d4c;
     --slb-tag-select-border: #cbd5e1;
     --slb-tag-select-scheme: light;
+    --slb-filter-active-bg: #dce8f5;
+    --slb-filter-active-ink: #335b83;
+    --slb-filter-active-border: #b4c8de;
 }
 #slb-library-overlay[data-library-theme="blackberry"] {
-    --slb-tag-select-bg: #253d4a;
-    --slb-tag-select-ink: #e1eaf0;
-    --slb-tag-select-border: #456371;
-    --slb-tag-select-scheme: dark;
+    --slb-tag-select-bg: #f0f5f5;
+    --slb-tag-select-ink: #34474e;
+    --slb-tag-select-border: #bccdd1;
+    --slb-tag-select-scheme: light;
+    --slb-filter-active-bg: #c6d6da;
+    --slb-filter-active-ink: #25363e;
+    --slb-filter-active-border: #9aafb6;
 }
 #slb-library-overlay[data-library-theme="ebook"] {
     --slb-tag-select-bg: #f4f5ef;
     --slb-tag-select-ink: #303533;
     --slb-tag-select-border: #c7ccc4;
     --slb-tag-select-scheme: light;
+    --slb-filter-active-bg: #d9dfd6;
+    --slb-filter-active-ink: #303b32;
+    --slb-filter-active-border: #aab6a7;
 }
-#slb-library-overlay[data-library-theme="antique"] {
-    --slb-tag-select-bg: #fffdfa;
-    --slb-tag-select-ink: #38322b;
-    --slb-tag-select-border: #d7cfc5;
-    --slb-tag-select-scheme: light;
+#slb-library-overlay .slb-library-reader-frame.slb-library-reader-blackberry {
+    --slb-tag-select-bg: #253d4a;
+    --slb-tag-select-ink: #e1eaf0;
+    --slb-tag-select-border: #456371;
+    --slb-tag-select-scheme: dark;
+    --slb-filter-active-bg: #456371;
+    --slb-filter-active-ink: #f5fafb;
+    --slb-filter-active-border: #78949e;
 }
-#slb-library-overlay #slb-library-shelf-tag-select {
+#slb-library-overlay .slb-library-reader-frame.slb-library-reader-classic {
+    --slb-tag-select-bg: #293f49;
+    --slb-tag-select-ink: #e6edf0;
+    --slb-tag-select-border: #536972;
+    --slb-tag-select-scheme: dark;
+    --slb-filter-active-bg: #49626d;
+    --slb-filter-active-ink: #f1f5f6;
+    --slb-filter-active-border: #78939d;
+}
+/* Keep unselected shelf filters and the native tag picker visually identical.
+   Use the existing active class; no additional state or event machinery. */
+#slb-library-overlay[data-library-theme] .slb-library-body[data-type="books"] .slb-library-tagbar button.slb-library-tag-tab,
+#slb-library-overlay :is(#slb-library-shelf-tag-select,#slb-library-book-type),
+#slb-library-overlay[data-library-theme] .slb-library-settings-panel select:is(.slb-library-theme-select,.slb-library-shelf-rows-select,.slb-library-memory-view-select),
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame select:is(.slb-library-page-size-select,.slb-library-order-select),
+#slb-library-overlay .slb-library-record-index select,
+#slb-library-overlay .slb-library-book-meta-summary,
+#slb-library-overlay .slb-library-book-tag-picker,
+#slb-library-overlay #slb-library-book-tag-input,
+#slb-library-overlay .slb-library-book-tag-picker button:is(.slb-library-book-tag-suggestion,.slb-library-book-favorite) {
     background: var(--slb-tag-select-bg) !important;
     color: var(--slb-tag-select-ink) !important;
     border-color: var(--slb-tag-select-border) !important;
     color-scheme: var(--slb-tag-select-scheme) !important;
 }
-#slb-library-overlay #slb-library-shelf-tag-select option {
+#slb-library-overlay :is(#slb-library-shelf-tag-select,#slb-library-book-type) option,
+#slb-library-overlay .slb-library-settings-panel select option,
+#slb-library-overlay select:is(.slb-library-page-size-select,.slb-library-order-select) option,
+#slb-library-overlay .slb-library-record-index select option {
     background: var(--slb-tag-select-bg) !important;
     color: var(--slb-tag-select-ink) !important;
+    color-scheme: var(--slb-tag-select-scheme) !important;
+}
+#slb-library-overlay[data-library-theme] .slb-library-body[data-type="books"] .slb-library-tagbar button.slb-library-tag-tab.is-active,
+#slb-library-overlay button.slb-library-active-tag,
+#slb-library-overlay .slb-library-book-tag-picker button:is(.slb-library-book-tag-suggestion.is-selected,.slb-library-book-tag-save,.slb-library-book-favorite[aria-pressed="true"]) {
+    background: var(--slb-filter-active-bg) !important;
+    color: var(--slb-filter-active-ink) !important;
+    border-color: var(--slb-filter-active-border) !important;
+    box-shadow: none !important;
+}
+#slb-library-overlay .slb-library-book-meta :is(.slb-library-tag-chip,.slb-library-no-tags) {
+    background: var(--slb-filter-active-bg) !important;
+    color: var(--slb-filter-active-ink) !important;
+}
+#slb-library-overlay .slb-library-navigation .slb-library-type-arrows {
+    color: var(--slb-tag-select-ink) !important;
+}
+/* Native control arrow and text must fit even with a narrow floating window.
+   Only wrap the toolbar if the available width actually requires it. */
+#slb-library-overlay #slb-library-shelf-tag-select {
+    appearance: auto !important;
+    -webkit-appearance: auto !important;
+    flex: 0 1 78px !important;
+    width: 78px !important;
+    min-width: max(68px, 6em) !important;
+    max-width: 100% !important;
+    padding: 3px 5px !important;
+}
+#slb-library-overlay .slb-library-body[data-type="books"] .slb-library-shelf-toolbar,
+#slb-library-overlay .slb-library-body[data-type="books"] .slb-library-shelf-toolbar .slb-library-tagbar {
+    flex-wrap: wrap;
+}
+#slb-library-overlay .slb-library-body[data-type="books"] .slb-library-shelf-toolbar .slb-library-tagbar button.slb-library-tag-tab {
+    flex: 0 0 auto;
+    font-weight: 550;
+    white-space: nowrap;
+}
+/* Empty filtered results inherit the LIGHT device-screen palette, not the
+   antique shelf's cream ink; let the complete message wrap. */
+#slb-library-overlay .slb-library-digital-bookshelf .slb-library-shelf-empty {
+    min-width: 0;
+    max-width: 100%;
+    margin: 0;
+    color: var(--slb-tag-select-ink) !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
 }
 
 /* The launcher size lives in the library's own gear panel, not ST settings. */
