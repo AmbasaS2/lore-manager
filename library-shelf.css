@@ -7526,3 +7526,53 @@
     background: var(--slb-tag-select-bg) !important;
     color: var(--slb-tag-select-ink) !important;
 }
+
+/* The launcher size lives in the library's own gear panel, not ST settings. */
+#slb-library-overlay .slb-library-top > .slb-library-settings-panel {
+    max-height: min(330px, calc(100dvh - 82px));
+    overflow-y: auto;
+}
+#slb-library-overlay .slb-library-settings-panel .slb-library-launcher-level-setting {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(96px, 132px);
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    margin: 0 0 9px;
+    padding: 0 0 9px;
+    border-bottom: 1px solid var(--ll-line);
+    font-size: 11px !important;
+    color: var(--ll-ink);
+    line-height: 1.3;
+}
+#slb-library-overlay .slb-library-launcher-level-control {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 1.6em;
+    align-items: center;
+    gap: 1px 5px;
+    min-width: 0;
+}
+#slb-library-overlay #slb-library-launcher-level {
+    appearance: auto !important;
+    accent-color: var(--ll-brass);
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 18px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+#slb-library-overlay .slb-library-launcher-level-value {
+    text-align: right;
+    color: var(--ll-ink);
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+}
+#slb-library-overlay .slb-library-launcher-level-ticks {
+    grid-column: 1;
+    display: flex;
+    justify-content: space-between;
+    padding: 0 5px;
+    font-size: 9px;
+    line-height: 1;
+    color: var(--ll-muted);
+}

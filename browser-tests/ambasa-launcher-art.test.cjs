@@ -91,39 +91,58 @@ test('Chromium: all four actual SVG launchers at phone and desktop widths, with 
  }finally{await browser.close();}
 });
 
-test('Chromium: actual advanced settings renders a usable native size slider at both widths', async()=>{
- const index=readFileSync(join(root,'index.js'),'utf8');
- const source=index.match(/^function createAIBar\([^]*?^}/m)?.[0];
- assert.ok(source,'actual settings function');
- const unit=readFileSync(join(root,'tests/ambasa-settings-panel.test.cjs'),'utf8');
- const stubs=unit.match(/const stubs = `([^]*?)`;/)?.[1];
- assert.ok(stubs,'same isolated settings stubs as the unit test');
- const language=readFileSync(join(root,'lore-language.js'),'utf8').replace(/^export /gm,'');
- const settingsCSS=readFileSync(join(root,'style.css'),'utf8');
+test('Chromium: actual library gear panel exposes levels 1–7, saves on change, and restores the chosen size', async()=>{
  const browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH,args:['--no-sandbox']}: {})});
  try{
   for(const width of [320,900]){
-   const page=await browser.newPage({viewport:{width,height:900}});
+   const page=await browser.newPage({viewport:{width,height:740}});
    try{
-    await page.setContent('<!doctype html><html><body><div id="extensions_settings2"></div></body></html>');
-    await page.addStyleTag({content:'body{margin:8px;font:16px sans-serif}#extensions_settings2{width:100%;box-sizing:border-box}button,input,textarea,select{box-sizing:border-box;max-width:100%}'+settingsCSS});
-    await page.addScriptTag({content:library+'\n'+language+'\n'+stubs+'\n'+source+'\ncreateAIBar();document.querySelector("#slb-ai-tools .inline-drawer-content").style.display="block";window.getSizeState=()=>({saved:settings.libraryLauncherSize,saves,launcherPreview});'});
-    await page.locator('.slb-advanced-settings > summary').click();
-    const slider=page.locator('#slb-library-launcher-size');
-    const output=page.locator('#slb-library-launcher-size-value');
-    assert.ok(await slider.isVisible(),'slider visible in actual expanded advanced settings');
-    assert.ok(await output.isVisible(),'numeric value visible');
-    assert.equal(await slider.getAttribute('type'),'range');
-    assert.equal(await slider.inputValue(),'44');
-    const bounds=await slider.boundingBox();
-    assert.ok(bounds.width>=75&&bounds.height>0&&bounds.x>=0&&bounds.x+bounds.width<=width+1,JSON.stringify(bounds));
-    await slider.focus();
-    await slider.press('ArrowRight');
-    assert.equal(await slider.inputValue(),'45');
-    assert.equal(await output.textContent(),'45 px');
-    const state=await page.evaluate(()=>window.getSizeState());
-    assert.equal(state.saved,45);
-    assert.equal(state.saves,1);
+    await page.setContent('<!doctype html><html><body></body></html>');
+    await page.addStyleTag({content:css});
+    await page.addScriptTag({content:library});
+    for(const theme of ['mac','blackberry','ebook','antique']){
+     await page.evaluate(theme=>{
+      window.libraryFixture?.close();
+      window.iconSize=44;window.saves=0;window.bookReads=0;
+      window.libraryFixture=window.createStandaloneLibrary({
+       document,listBooks:()=>['Book'],linkedBooks:()=>new Set(['Book']),loadBook:async()=>{window.bookReads++;return {entries:{1:{uid:1,order:1,comment:'Record',content:'Saved content'}}};},
+       loadTranslations:async()=>{},translationFor:()=>({}),saveContent:async()=>{},saveTranslation:async()=>{},translateOne:async()=>{},openAdvanced:()=>{},
+       getType:()=> 'general',getTheme:()=>theme,getLauncherSize:()=>window.iconSize,setLauncherSize:async size=>{window.saves++;window.iconSize=size;},getLinkedOnly:()=>true,notify:()=>{}
+      });
+      window.libraryFixture.open();
+     },theme);
+     await page.locator('[data-action="settings"]').click();
+     const panel=page.locator('#slb-library-settings-panel');
+     const slider=panel.locator('#slb-library-launcher-level');
+     const output=panel.locator('output');
+     assert.ok(await panel.isVisible()&&await slider.isVisible()&&await output.isVisible(),theme);
+     assert.equal(await slider.getAttribute('type'),'range');
+     assert.equal(await slider.getAttribute('min'),'1');
+     assert.equal(await slider.getAttribute('max'),'7');
+     assert.equal(await slider.inputValue(),'3');
+     assert.equal(await output.textContent(),'3');
+     assert.deepEqual(await panel.locator('.slb-library-launcher-level-ticks span').allTextContents(),['1','2','3','4','5','6','7']);
+     const bounds=await slider.boundingBox(),pb=await panel.boundingBox();
+     assert.ok(bounds.width>=50&&bounds.height>0&&bounds.x>=pb.x&&bounds.x+bounds.width<=pb.x+pb.width&&bounds.y+bounds.height<=pb.y+pb.height,JSON.stringify({bounds,pb,theme,width}));
+     await slider.focus();
+     await slider.press('End');
+     await page.waitForFunction(()=>window.iconSize===80&&window.saves===1);
+     assert.equal(await output.textContent(),'7');
+     await page.locator('[data-action="settings"]').click();
+     await page.locator('[data-action="minimize"]').click();
+     assert.equal(Math.round((await page.locator('[data-action="restore"]').boundingBox()).width),80);
+     await page.locator('[data-action="restore"]').click();
+     await page.locator('[data-action="settings"]').click();
+     assert.equal(await slider.inputValue(),'7');
+     await slider.focus();await slider.press('Home');
+     await page.waitForFunction(()=>window.iconSize===28&&window.saves===2);
+     assert.equal(await output.textContent(),'1');
+     assert.equal(await page.evaluate(()=>window.bookReads),0);
+     await page.locator('[data-action="settings"]').click();
+     await page.locator('[data-action="minimize"]').click();
+     assert.equal(Math.round((await page.locator('[data-action="restore"]').boundingBox()).width),28);
+     await page.locator('[data-action="restore"]').click();
+    }
    }finally{await page.close();}
   }
  }finally{await browser.close();}

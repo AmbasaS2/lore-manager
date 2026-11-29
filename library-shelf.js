@@ -87,6 +87,18 @@ export function normalizeLibraryLauncherSize(value) {
     return Number.isFinite(number) ? Math.min(80, Math.max(28, Math.round(number))) : 44;
 }
 
+// Preserve the existing stored pixel preference; expose only seven size levels.
+const LAUNCHER_LEVEL_SIZES = Object.freeze([28, 36, 44, 53, 62, 71, 80]);
+function launcherLevelForSize(value) {
+    const size = normalizeLibraryLauncherSize(value);
+    return LAUNCHER_LEVEL_SIZES.reduce((best, next, i) =>
+        Math.abs(next - size) < Math.abs(LAUNCHER_LEVEL_SIZES[best - 1] - size) ? i + 1 : best, 1);
+}
+function launcherSizeForLevel(value) {
+    const level = Number(value);
+    return Number.isInteger(level) && level >= 1 && level <= 7 ? LAUNCHER_LEVEL_SIZES[level - 1] : null;
+}
+
 function dateLabel(title) {
     const found = String(title || '').match(/\b(?:19|20)\d{2}[./-](?:0?[1-9]|1[0-2])[./-](?:[0-2]?\d|3[01])\b/);
     return found ? found[0].replace(/[./]/g, '-') : '';
@@ -214,6 +226,7 @@ export function createStandaloneLibrary({
     getTheme = () => 'antique',
     setTheme = async () => {},
     getLauncherSize = () => 44,
+    setLauncherSize = async () => {},
     getWindowSize = () => null,
     setWindowSize = () => {},
     getWindowPosition = () => null,
@@ -559,6 +572,31 @@ export function createStandaloneLibrary({
             placeMinimizedLauncher(minimizedLauncherPosition.left, minimizedLauncherPosition.top);
         } else setLauncherVisualSize(launcher, launcherSize);
     }
+    function syncLauncherLevel(picker, level) {
+        picker.value = String(level);
+        const output = picker.parentElement.querySelector('output');
+        if (output) output.value = String(level);
+    }
+    async function commitLauncherLevel(picker) {
+        const next = launcherSizeForLevel(picker.value);
+        if (!isOpen() || picker.disabled || next === null) return;
+        const previous = normalizeLibraryLauncherSize(getLauncherSize());
+        syncLauncherLevel(picker, launcherLevelForSize(next));
+        updateLauncherSize(next);
+        if (next === previous) return;
+        picker.disabled = true;
+        try {
+            await setLauncherSize(next);
+        } catch (error) {
+            if (overlay?.querySelector('#slb-library-launcher-level') === picker) {
+                updateLauncherSize(previous);
+                syncLauncherLevel(picker, launcherLevelForSize(previous));
+            }
+            notifyStatus(uiText("저장 실패: ") + (error?.message || error), 'error');
+        } finally {
+            picker.disabled = false;
+        }
+    }
     function setMinimized(value) {
         if (!isOpen()) return;
         const next = Boolean(value);
@@ -896,6 +934,24 @@ export function createStandaloneLibrary({
         settingsPanel.hidden = true;
         settingsPanel.setAttribute('data-no-drag', '');
         const settingsHeading = element(doc, 'strong', 'slb-library-settings-title', uiText("로어북 서재 설정"));
+        const launcherLevelRow = element(doc, 'div', 'slb-library-launcher-level-setting');
+        const launcherLevelLabel = element(doc, 'label', '', uiText("서재 최소화 아이콘 크기"));
+        launcherLevelLabel.htmlFor = 'slb-library-launcher-level';
+        const launcherLevelControl = element(doc, 'div', 'slb-library-launcher-level-control');
+        const launcherLevel = element(doc, 'input');
+        launcherLevel.type = 'range';
+        launcherLevel.id = 'slb-library-launcher-level';
+        launcherLevel.min = '1';
+        launcherLevel.max = '7';
+        launcherLevel.step = '1';
+        const launcherLevelValue = element(doc, 'output', 'slb-library-launcher-level-value');
+        launcherLevelValue.setAttribute('for', launcherLevel.id);
+        launcherLevelControl.append(launcherLevel, launcherLevelValue);
+        const launcherLevelTicks = element(doc, 'div', 'slb-library-launcher-level-ticks');
+        launcherLevelTicks.setAttribute('aria-hidden', 'true');
+        for (let level = 1; level <= 7; level++) launcherLevelTicks.append(element(doc, 'span', '', String(level)));
+        launcherLevelControl.append(launcherLevelTicks);
+        launcherLevelRow.append(launcherLevelLabel, launcherLevelControl);
         const shelfRowsLabel = element(doc, 'label', 'slb-library-shelf-rows-setting');
         shelfRowsLabel.htmlFor = 'slb-library-shelf-rows';
         shelfRowsLabel.append(element(doc, 'span', '', uiText("서가 표시 줄 수")));
@@ -932,7 +988,7 @@ export function createStandaloneLibrary({
             uiText("연결된 로어북이 없으면 모든 책이 표시됩니다."));
         const resume = button(doc, 'slb-library-resume-search-action', uiText("이어 읽기"), 'resume-reading');
         resume.hidden = true;
-        settingsPanel.append(settingsHeading, appearance, shelfRowsLabel, memoryViewLabel, linkedLabel, linkedHint, resume);
+        settingsPanel.append(settingsHeading, appearance, launcherLevelRow, shelfRowsLabel, memoryViewLabel, linkedLabel, linkedHint, resume);
         navigation.append(navTop, navTools);
         const body = element(doc, 'main', 'slb-library-body');
         // Keep the structural footer hook for existing layouts without
@@ -989,6 +1045,10 @@ export function createStandaloneLibrary({
         const panel = overlay.querySelector('#slb-library-settings-panel');
         if (panel) {
             panel.hidden = !settingsOpen;
+            const launcherPicker = panel.querySelector('#slb-library-launcher-level');
+            if (settingsOpen && launcherPicker && !launcherPicker.disabled) {
+                syncLauncherLevel(launcherPicker, launcherLevelForSize(launcherSize));
+            }
             const memoryPicker = panel.querySelector('#slb-library-memory-view');
             if (memoryPicker && !appearanceSaving) memoryPicker.value = preferredMemoryView();
             const resume = panel.querySelector('[data-action="resume-reading"]');
@@ -3317,6 +3377,10 @@ export function createStandaloneLibrary({
         }
     }
     function onChange(event) {
+        if (event.target?.id === 'slb-library-launcher-level') {
+            void commitLauncherLevel(event.target);
+            return;
+        }
         if (event.target?.id === 'slb-library-shelf-tag-select') {
             const chosen = event.target.value;
             if (chosen.startsWith('tag:')) {
@@ -3385,6 +3449,15 @@ export function createStandaloneLibrary({
         renderBook();
     }
     function onInput(event) {
+        if (event.target?.id === 'slb-library-launcher-level') {
+            const picker = event.target;
+            const size = launcherSizeForLevel(picker.value);
+            if (!picker.disabled && size !== null) {
+                syncLauncherLevel(picker, launcherLevelForSize(size));
+                updateLauncherSize(size);
+            }
+            return;
+        }
         if (event.target?.id === 'slb-library-shelf-search') {
             // Draft text only; no fetch, filter, sort or render while typing.
             shelfQuery = event.target.value;
