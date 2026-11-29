@@ -550,11 +550,11 @@ export function createStandaloneLibrary({
     }
     // Read the saved preference only when opening or explicitly changing it.
     // CSS selects a static theme asset; never re-render a reader or add a listener.
-    function updateLauncherSize() {
+    function updateLauncherSize(previewSize) {
         if (!isOpen()) return;
         const launcher = overlay.querySelector('.slb-library-minimized-launcher');
         if (!launcher) return;
-        launcherSize = normalizeLibraryLauncherSize(getLauncherSize());
+        launcherSize = normalizeLibraryLauncherSize(previewSize ?? getLauncherSize());
         if (minimized && minimizedLauncherPosition) {
             placeMinimizedLauncher(minimizedLauncherPosition.left, minimizedLauncherPosition.top);
         } else setLauncherVisualSize(launcher, launcherSize);
