@@ -1,3 +1,4 @@
+import { loreLanguageName } from './lore-language.js';
 import { checkLoreTranslation, restoreLoreBoundaryWhitespace } from './lore-translation.js';
 
 const FIELDS = ['content', 'comment', 'key', 'keysecondary'];
@@ -18,7 +19,7 @@ export function buildLoreFieldBatchPrompt({sources,fields,targetLanguage='ko',in
     // never become an extra output field or replace the original body.
     const bodyContext = included.includes('content') ? '' : String(sources?.content ?? '').slice(0,850);
     const rules=included.map(field=>'- '+field+': '+FIELD_GUIDANCE[field]);
-    const target=targetLanguage==='en'?'English':'Korean';
+    const target=loreLanguageName(targetLanguage);
     return [
         'Translate the selected fields of ONE lorebook entry into natural '+target+'.',
         'All fields belong to the same item. Use the full body as shared context when selected; otherwise use the read-only reference, if present, to keep character names, tone, timeline, terminology, and interpretation consistent.',

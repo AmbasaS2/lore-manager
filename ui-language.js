@@ -97,7 +97,205 @@ const EXTRA_UI = Object.freeze({
     "Could not load lorebook for deletion."
   ]
 });
-const MESSAGES = Object.freeze({ ...SETTINGS_UI, ...LIBRARY_UI, ...EDITOR_UI, ...EXTRA_UI });
+const LANGUAGE_UI = Object.freeze({
+  "원문 언어": [
+    "Source language",
+    "原文言語",
+    "原文语言",
+    "原文語言",
+    "Idioma original"
+  ],
+  "번역 언어": [
+    "Translation language",
+    "翻訳言語",
+    "翻译语言",
+    "翻譯語言",
+    "Idioma de traducción"
+  ],
+  "언어 이름": [
+    "Language name",
+    "言語名",
+    "语言名称",
+    "語言名稱",
+    "Nombre del idioma"
+  ],
+  "언어 코드 (선택)": [
+    "Language code (optional)",
+    "言語コード（任意）",
+    "语言代码（可选）",
+    "語言代碼（選填）",
+    "Código de idioma (opcional)"
+  ],
+  "새 번역에 적용되며 기존 번역의 저장 언어는 유지됩니다.": [
+    "Applies to new translations; saved translations retain their language.",
+    "新しい翻訳に適用され、保存済み翻訳の言語は保持されます。",
+    "仅应用于新翻译，已保存的译文保留原语言。",
+    "僅套用至新翻譯，已儲存的譯文保留原語言。",
+    "Se aplica a nuevas traducciones; las guardadas conservan su idioma."
+  ],
+  "실리태번 설정 언어": [
+    "SillyTavern language",
+    "SillyTavern の設定言語",
+    "SillyTavern 设置语言",
+    "SillyTavern 設定語言",
+    "Idioma de SillyTavern"
+  ],
+  "직접 입력": [
+    "Custom",
+    "カスタム",
+    "自定义",
+    "自訂",
+    "Personalizado"
+  ],
+  "올바른 언어 이름과 코드를 입력하세요.": [
+    "Enter a valid language name and code.",
+    "有効な言語名とコードを入力してください。",
+    "请输入有效的语言名称和代码。",
+    "請輸入有效的語言名稱和代碼。",
+    "Introduce un nombre y código de idioma válidos."
+  ],
+  "서로 다른 두 언어를 선택하세요.": [
+    "Choose two different languages.",
+    "異なる2つの言語を選んでください。",
+    "请选择两种不同的语言。",
+    "請選擇兩種不同的語言。",
+    "Elige dos idiomas diferentes."
+  ],
+  "언어 배지로 방향을 전환하고, 언어 변경으로 설정한 언어를 적용할 수 있습니다.": [
+    "Tap language badges to reverse direction; use Change language to apply the configured pair.",
+    "言語バッジで方向を切り替え、言語変更で設定した言語を適用できます。",
+    "点击语言标签切换方向，使用更改语言应用所设语言。",
+    "點選語言標籤切換方向，使用變更語言套用所設語言。",
+    "Pulsa las etiquetas para invertir la dirección; usa Cambiar idioma para aplicar los idiomas configurados."
+  ],
+  "이 언어는 구글 번역에서 지원되지 않습니다. AI 연결 프로필을 사용하세요.": [
+    "This language is not supported by Google Translate. Use an AI connection profile.",
+    "Google 翻訳ではこの言語に対応していません。AI 接続プロファイルを使用してください。",
+    "Google 翻译不支持此语言，请使用 AI 连接配置。",
+    "Google 翻譯不支援此語言，請使用 AI 連線設定檔。",
+    "Google Translate no admite este idioma. Usa un perfil de conexión de IA."
+  ],
+  "언어 변경": [
+    "Change language",
+    "言語変更",
+    "更改语言",
+    "變更語言",
+    "Cambiar idioma"
+  ],
+  "이미 설정한 언어를 사용하고 있습니다.": [
+    "Already using the configured languages.",
+    "設定した言語をすでに使用しています。",
+    "已使用所设语言。",
+    "已使用所設語言。",
+    "Ya se utilizan los idiomas configurados."
+  ],
+  "번역 저장소가 준비된 뒤 다시 시도하세요.": [
+    "Retry when translation storage is ready.",
+    "翻訳ストレージの準備完了後に再試行してください。",
+    "请在翻译存储就绪后重试。",
+    "請在翻譯儲存空間就緒後重試。",
+    "Reintenta cuando el almacenamiento de traducciones esté listo."
+  ],
+  "원문이 비어 있어 기존 번역을 유지했습니다.": [
+    "The original is empty; the existing translation was kept.",
+    "原文が空のため、既存の翻訳を保持しました。",
+    "原文为空，已保留现有译文。",
+    "原文為空，已保留現有譯文。",
+    "El original está vacío; se conservó la traducción existente."
+  ],
+  "이 항목을 {0} → {1}로 번역할까요? 성공한 경우에만 기존 번역을 교체합니다.": [
+    "Translate this entry from {0} to {1}? The existing translation is replaced only on success.",
+    "この項目を {0} から {1} に翻訳しますか？成功した場合のみ既存の翻訳を置き換えます。",
+    "将此条目从 {0} 翻译为 {1} 吗？仅在成功后替换现有译文。",
+    "將此項目從 {0} 翻譯為 {1} 嗎？僅在成功後取代現有譯文。",
+    "¿Traducir esta entrada de {0} a {1}? La traducción existente solo se sustituye si se completa correctamente."
+  ],
+  "선택한 언어로 번역하는 중…": [
+    "Translating into the selected language…",
+    "選択した言語に翻訳中…",
+    "正在翻译为所选语言……",
+    "正在翻譯為所選語言……",
+    "Traduciendo al idioma seleccionado…"
+  ],
+  "일부 번역에 실패해 기존 번역을 유지했습니다.": [
+    "Some fields failed to translate; the existing translation was kept.",
+    "一部の翻訳に失敗したため、既存の翻訳を保持しました。",
+    "部分字段翻译失败，已保留现有译文。",
+    "部分欄位翻譯失敗，已保留現有譯文。",
+    "Algunos campos no se tradujeron; se conservó la traducción existente."
+  ],
+  "번역 중 내용이나 언어 방향이 변경되어 이전 결과를 적용하지 않았습니다.": [
+    "Content or language direction changed during translation; the outdated result was not applied.",
+    "翻訳中に内容または言語の方向が変わったため、以前の結果は適用していません。",
+    "翻译期间内容或语言方向已更改，未应用旧结果。",
+    "翻譯期間內容或語言方向已變更，未套用舊結果。",
+    "El contenido o la dirección cambió durante la traducción; no se aplicó el resultado obsoleto."
+  ],
+  "선택한 언어로 번역을 저장했습니다.": [
+    "Saved the translation in the selected language.",
+    "選択した言語で翻訳を保存しました。",
+    "已保存所选语言的译文。",
+    "已儲存所選語言的譯文。",
+    "Se guardó la traducción en el idioma seleccionado."
+  ],
+  "언어 방향 전환: 원문 {0} / 번역 {1}": [
+    "Reverse direction: original {0} / translation {1}",
+    "言語方向の切り替え：原文 {0} / 翻訳 {1}",
+    "切换语言方向：原文 {0} / 译文 {1}",
+    "切換語言方向：原文 {0} / 譯文 {1}",
+    "Invertir dirección: original {0} / traducción {1}"
+  ],
+  "{0} (입력 내용은 이동하지 않음)": [
+    "{0} (text stays in place)",
+    "{0}（入力内容は移動しません）",
+    "{0}（输入内容不移动）",
+    "{0}（輸入內容不移動）",
+    "{0} (el texto no se mueve)"
+  ],
+  "{0} 번역문 / 이 칸은 로어북 매니저에만 저장됩니다.": [
+    "{0} translation / saved only in Lorebook Manager.",
+    "{0} 翻訳文 / ロアブックマネージャーのみに保存されます。",
+    "{0} 译文 / 仅保存在世界书管理器中。",
+    "{0} 譯文 / 僅儲存於世界書管理器中。",
+    "Traducción {0} / solo se guarda en el gestor de lorebooks."
+  ],
+  "{0}로 번역": [
+    "Translate to {0}",
+    "{0} に翻訳",
+    "翻译为 {0}",
+    "翻譯為 {0}",
+    "Traducir a {0}"
+  ],
+  "위 {0} 원문을 아래 {1} 번역으로 변환": [
+    "Translate the {0} original above into the {1} translation below",
+    "上の {0} 原文を下の {1} 翻訳に変換",
+    "将上方 {0} 原文翻译为下方 {1} 译文",
+    "將上方 {0} 原文翻譯為下方 {1} 譯文",
+    "Traducir el original {0} de arriba a {1} abajo"
+  ],
+  "{0} 원문으로 번역": [
+    "Translate into {0} original",
+    "{0} の原文に翻訳",
+    "翻译为 {0} 原文",
+    "翻譯為 {0} 原文",
+    "Traducir al original {0}"
+  ],
+  "아래 {0} 번역을 위 {1} 원문에 반영": [
+    "Apply the {0} translation below to the {1} original above",
+    "下の {0} 翻訳を上の {1} 原文に反映",
+    "将下方 {0} 译文应用至上方 {1} 原文",
+    "將下方 {0} 譯文套用至上方 {1} 原文",
+    "Aplicar la traducción {0} de abajo al original {1} de arriba"
+  ],
+  "방향 변경됨: 원문 {0} / 번역 {1}. 입력 내용은 그대로 유지했습니다.": [
+    "Direction changed: original {0} / translation {1}. Text stays in place.",
+    "方向変更：原文 {0} / 翻訳 {1}。入力内容は保持しました。",
+    "方向已更改：原文 {0} / 译文 {1}。输入内容保持不变。",
+    "方向已變更：原文 {0} / 譯文 {1}。輸入內容保持不變。",
+    "Dirección cambiada: original {0} / traducción {1}. Se conserva el texto."
+  ]
+});
+const MESSAGES = Object.freeze({ ...SETTINGS_UI, ...LIBRARY_UI, ...EDITOR_UI, ...EXTRA_UI, ...LANGUAGE_UI });
 let localeProvider = () => 'ko'; // isolated library tests retain the original Korean UI
 export function configureUiLocale(provider) { if (typeof provider === 'function') localeProvider = provider; }
 export function resolveUiLocale(locale) {

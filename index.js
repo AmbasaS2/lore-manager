@@ -1,5 +1,6 @@
 import { getCurrentLocale } from '../../../i18n.js';
 import { configureUiLocale, uiText, uiHtml } from './ui-language.js';
+import { normalizeLoreLanguage, loreLanguageName, loreLanguageBadge, loreGoogleLanguageCode, resolveConfiguredLorePair, bindLoreLanguageSettings } from './lore-language.js';
 import {
     eventSource,
     event_types,
@@ -42,7 +43,7 @@ function slothToastTitle(detail = '') {
 
 const EXTENSION_NAME = 'simple-lorebook';
 const translationFallbackLookup = createTranslationFallbackLookup();
-const VERSION = '1.4.85-ambasa.94';
+const VERSION = '1.4.85-ambasa.95';
 const entryBulkEditor = createLorebookBulkEditor({
     getBook: currentBookName,
     getRows: renderedEntries,
@@ -117,6 +118,8 @@ const DEFAULT_ENTRY_LANGUAGE_PAIR = Object.freeze({
 const DEFAULT_SETTINGS = Object.freeze({
     profileId: '',
     translationProvider: 'profile',
+    defaultSourceLanguage: ENTRY_LANGUAGE_ENGLISH,
+    defaultTranslationLanguage: ENTRY_LANGUAGE_KOREAN,
     translationPrompt: '',
     translateContent: true,
     translateTitle: false,
@@ -201,8 +204,15 @@ function refreshTranslationFromLoadedBook(book, schedule = true) {
         syncMetadataTranslations(entry);
         const ui = entry.querySelector('.world_entry_edit')?.slbTranslationUI;
         if (!ui || ui.book !== book || ui.flags.translating || ui.flags.writingTranslation) continue;
+        if (ui.translation.value.trim()) continue;
+        const pair = getEntryLanguagePair(book, ui.uid);
+        if (ui.sourceLanguage !== pair.sourceLanguage || ui.translationLanguage !== pair.translationLanguage) {
+            ui.sourceLanguage = pair.sourceLanguage;
+            ui.translationLanguage = pair.translationLanguage;
+            updateEntryLanguageUI(ui);
+        }
         const saved = findTranslationRecord(book, ui.uid, ui.source.value, ui.translationLanguage);
-        if (saved && !ui.translation.value.trim()) {
+        if (saved) {
             ui.translation.value = saved.text || '';
             ui.reflectionBaseline = getTranslationReflectionBaseline(saved, ui.source.value, ui.translationLanguage);
             ui.status.textContent = uiText("저장된 번역을 불러왔습니다.");
@@ -223,10 +233,7 @@ function saveBookTranslations(book) {
     translationFiles.scheduleSave(book);
     standaloneLibrary?.invalidateTranslationSearch(book);
 }
-const GOOGLE_LANGUAGE_CODES = Object.freeze({
-    [ENTRY_LANGUAGE_KOREAN]: 'ko',
-    [ENTRY_LANGUAGE_ENGLISH]: 'en',
-});
+
 
 const state = {
     managerMode: MANAGER_MODE_STANDARD,
@@ -1209,9 +1216,7 @@ function translationKey(book, uid) {
 }
 
 function normalizeEntryLanguage(language) {
-    if (language === ENTRY_LANGUAGE_KOREAN) return ENTRY_LANGUAGE_KOREAN;
-    if (language === ENTRY_LANGUAGE_ENGLISH) return ENTRY_LANGUAGE_ENGLISH;
-    return null;
+    return normalizeLoreLanguage(language);
 }
 
 function oppositeEntryLanguage(language) {
@@ -1221,7 +1226,7 @@ function oppositeEntryLanguage(language) {
 }
 
 function entryLanguageBadge(language) {
-    return language === ENTRY_LANGUAGE_KOREAN ? 'KO' : 'EN';
+    return loreLanguageBadge(language);
 }
 
 function getEntryLanguagePair(book, uid) {
@@ -1250,7 +1255,7 @@ function getEntryLanguagePair(book, uid) {
         };
     }
 
-    return { ...DEFAULT_ENTRY_LANGUAGE_PAIR };
+    return resolveConfiguredLorePair(settings, typeof getCurrentLocale === 'function' ? getCurrentLocale() : 'en');
 }
 
 function saveEntryLanguagePair(book, uid, sourceLanguage, translationLanguage) {
@@ -1934,7 +1939,8 @@ async function runQueuedGoogleTranslation(text, lang, onProgress, signal = null)
 }
 
 function googleTranslate(text, targetLanguage, onProgress = null, signal = null) {
-    const lang = GOOGLE_LANGUAGE_CODES[normalizeEntryLanguage(targetLanguage)] || 'ko';
+    const lang = loreGoogleLanguageCode(targetLanguage);
+    if (!lang) throw new Error(uiText("이 언어는 구글 번역에서 지원되지 않습니다. AI 연결 프로필을 사용하세요."));
     return googleTranslateToLanguage(text, lang, onProgress, signal);
 }
 
@@ -2157,10 +2163,7 @@ async function reflectTranslationSegmentInSource({
     if (editedTranslationSegments.every(segment => !segment.trim())) return [...editedTranslationSegments];
 
     if (getSettings().translationProvider === 'google') {
-        const revised = await googleTranslateToLanguage(
-            editedTranslationSegments.join('\n'),
-            GOOGLE_LANGUAGE_CODES[normalizedSourceLanguage],
-        );
+        const revised = await googleTranslate(editedTranslationSegments.join('\n'), normalizedSourceLanguage);
         const revisedSegments = splitReflectionDocument(revised).segments;
         if (revisedSegments.length !== expectedSegments) {
             throw new Error(`구글 번역이 수정 구간을 ${expectedSegments}줄 형식으로 반환하지 않았습니다.`);
@@ -2169,8 +2172,8 @@ async function reflectTranslationSegmentInSource({
     }
 
     const prompt = [
-        `The user edited ${normalizedTranslationLanguage} translation lines from a lorebook entry.`,
-        `Return a replacement in ${normalizedSourceLanguage} for ONLY the corresponding source lines.`,
+        `The user edited ${loreLanguageName(normalizedTranslationLanguage)} translation lines from a lorebook entry.`,
+        `Return a replacement in ${loreLanguageName(normalizedSourceLanguage)} for ONLY the corresponding source lines.`,
         'Do not rewrite, summarize, or return the read-only neighboring context.',
         'Within the source segment, keep wording identical wherever the edited translation did not change its meaning.',
         'If the current source segment is empty, translate the newly added lines into the same source language and style as the context.',
@@ -3446,6 +3449,19 @@ function createAIBar() {
                 <details class="slb-settings-card slb-translation-settings" open>
                     <summary><span><i class="fa-solid fa-language" aria-hidden="true"></i> ${uiHtml("번역 설정")}</span><small>${uiHtml("방식 · 지시문")}</small></summary>
                     <div class="slb-settings-card-body">
+                        <div class="slb-language-settings">
+                            <label class="slb-field"><small>${uiHtml("원문 언어")}</small><select id="slb-source-language" class="text_pole"></select></label>
+                            <label class="slb-field"><small>${uiHtml("번역 언어")}</small><select id="slb-target-language" class="text_pole"></select></label>
+                            <div id="slb-source-custom" class="slb-language-custom" hidden>
+                                <label class="slb-field"><small>${uiHtml("언어 이름")}</small><input id="slb-source-custom-name" class="text_pole" maxlength="80"></label>
+                                <label class="slb-field"><small>${uiHtml("언어 코드 (선택)")}</small><input id="slb-source-custom-code" class="text_pole" maxlength="35" placeholder="en"></label>
+                            </div>
+                            <div id="slb-target-custom" class="slb-language-custom" hidden>
+                                <label class="slb-field"><small>${uiHtml("언어 이름")}</small><input id="slb-target-custom-name" class="text_pole" maxlength="80"></label>
+                                <label class="slb-field"><small>${uiHtml("언어 코드 (선택)")}</small><input id="slb-target-custom-code" class="text_pole" maxlength="35" placeholder="ja"></label>
+                            </div>
+                            <small class="slb-language-help">${uiHtml("새 번역에 적용되며 기존 번역의 저장 언어는 유지됩니다.")}</small>
+                        </div>
                         <div class="slb-ai-fields">
                     <label class="slb-field slb-provider-field"><small>${uiHtml("번역 방식")}</small><select id="slb-provider" class="text_pole">
                         <option value="profile">${uiHtml("AI 전용 연결 프로필")}</option>
@@ -3470,7 +3486,7 @@ function createAIBar() {
                 <label class="slb-field slb-prompt-field"><small>${uiHtml("AI 번역 추가 지시 (선택)")}</small>
                     <textarea id="slb-translate-prompt" class="text_pole" rows="3" placeholder="${uiHtml("문체, 고유명사, 용어 통일 규칙 등 추가 번역 지시문을 입력하세요. (AI 번역 전용)")}"></textarea>
                     <span class="slb-prompt-meta">
-                        <small class="slb-ai-note">${uiHtml("언어 방향은 항목의 EN/KO 버튼에서 변경합니다.")}</small>
+                        <small class="slb-ai-note">${uiHtml("언어 배지로 방향을 전환하고, 언어 변경으로 설정한 언어를 적용할 수 있습니다.")}</small>
                         <small id="slb-ai-status">${uiHtml("확장 탭에서 번역 방식을 설정해주세요.")}</small>
                     </span>
                 </label>
@@ -3579,6 +3595,12 @@ function createAIBar() {
             saveSettings();
         });
     }
+    bindLoreLanguageSettings(bar, settings, {
+        locale: typeof getCurrentLocale === 'function' ? getCurrentLocale() : 'en',
+        labels: { auto: uiText("실리태번 설정 언어"), custom: uiText("직접 입력"), invalid: uiText("올바른 언어 이름과 코드를 입력하세요."), same: uiText("서로 다른 두 언어를 선택하세요.") },
+        onSave: () => { saveSettings(); refreshUnassignedEntryLanguages(); },
+        onError: message => notify(message, 'warning'),
+    });
     const provider = document.getElementById('slb-provider');
     const hideSource = document.getElementById('slb-hide-translated-source');
     hideSource.checked = settings.hideOriginalWhenTranslated;
@@ -3810,7 +3832,7 @@ function createAIBar() {
         button.disabled = true;
         try {
             if (getSettings().translationProvider === 'google') {
-                const sample = await googleTranslate('Hello, world.', ENTRY_LANGUAGE_KOREAN);
+                const sample = await googleTranslate('Hello, world.', resolveConfiguredLorePair(getSettings(), getCurrentLocale()).translationLanguage);
                 if (!sample.trim()) throw new Error('구글 번역 응답이 비어 있습니다.');
                 notify(`구글 번역 연결 성공 · 예시: ${sample.trim().slice(0, 40)}`, 'success');
             } else {
@@ -7043,31 +7065,117 @@ function updateEntryLanguageUI(ui) {
     const translationBadge = entryLanguageBadge(ui.translationLanguage);
     const nextSourceBadge = translationBadge;
     const nextTranslationBadge = sourceBadge;
-    const switchLabel = `언어 방향 전환: 원문 ${nextSourceBadge} · 번역 ${nextTranslationBadge}`;
+    const switchLabel = uiText("언어 방향 전환: 원문 {0} / 번역 {1}", nextSourceBadge, nextTranslationBadge);
 
     ui.sourceLanguageButton.textContent = sourceBadge;
     ui.translationLanguageButton.textContent = translationBadge;
     for (const button of [ui.sourceLanguageButton, ui.translationLanguageButton]) {
-        button.title = `${switchLabel} (입력 내용은 이동하지 않음)`;
+        button.title = uiText("{0} (입력 내용은 이동하지 않음)", switchLabel);
         button.setAttribute('aria-label', switchLabel);
     }
     ui.sourceLanguageButton.dataset.language = ui.sourceLanguage;
     ui.translationLanguageButton.dataset.language = ui.translationLanguage;
     ui.source.dataset.slbLanguage = sourceBadge;
     ui.translation.dataset.slbLanguage = translationBadge;
-    ui.translation.placeholder = `${translationBadge} 번역문 · 이 칸은 로어북 매니저에만 저장됩니다.`;
+    ui.translation.placeholder = uiText("{0} 번역문 / 이 칸은 로어북 매니저에만 저장됩니다.", translationBadge);
     setMenuButtonLabel(
         ui.retranslateButton,
-        `${translationBadge}로 번역`,
-        `위 ${sourceBadge} 원문을 아래 ${translationBadge} 번역으로 변환`,
+        uiText("{0}로 번역", translationBadge),
+        uiText("위 {0} 원문을 아래 {1} 번역으로 변환", sourceBadge, translationBadge),
     );
     setMenuButtonLabel(
         ui.applyButton,
-        `${sourceBadge} 원문으로 번역`,
-        `아래 ${translationBadge} 번역을 위 ${sourceBadge} 원문에 반영`,
+        uiText("{0} 원문으로 번역", sourceBadge),
+        uiText("아래 {0} 번역을 위 {1} 원문에 반영", translationBadge, sourceBadge),
     );
     ui.entry.dataset.slbSourceLanguage = sourceBadge;
     ui.entry.dataset.slbTranslationLanguage = translationBadge;
+}
+
+// Apply global choices only to open, unsaved entries after an explicit settings
+// change. Existing records/pairs and their text remain exactly where they are.
+function refreshUnassignedEntryLanguages() {
+    const settings = getSettings();
+    if (settings.managerMode === 'native') return;
+    for (const entry of renderedEntries()) {
+        const ui = entry.querySelector('.world_entry_edit')?.slbTranslationUI;
+        if (!ui || ui.flags.translating || ui.translation.value.trim()) continue;
+        const key = translationKey(ui.book, ui.uid);
+        if (settings.translations[key] || settings.entryLanguagePairs[key]
+            || !translationFiles.isBookReady(ui.book)) continue;
+        const pair = getEntryLanguagePair(ui.book, ui.uid);
+        if (ui.sourceLanguage === pair.sourceLanguage && ui.translationLanguage === pair.translationLanguage) continue;
+        Object.assign(ui, pair);
+        updateEntryLanguageUI(ui);
+    }
+}
+
+async function translateEntryWithConfiguredLanguages(ui) {
+    if (ui.flags.deleted || ui.flags.translating || state.bulkTranslation?.book === ui.book) return;
+    const pair = resolveConfiguredLorePair(getSettings(), typeof getCurrentLocale === 'function' ? getCurrentLocale() : 'en');
+    if (ui.sourceLanguage === pair.sourceLanguage && ui.translationLanguage === pair.translationLanguage) {
+        ui.status.textContent = uiText("이미 설정한 언어를 사용하고 있습니다.");
+        return;
+    }
+    if (!canTranslate()) { notify(uiText("확장 탭에서 번역 방식을 설정해주세요."), 'warning'); return; }
+    if (!translationFiles.isBookReady(ui.book)) { notify(uiText("번역 저장소가 준비된 뒤 다시 시도하세요."), 'warning'); return; }
+    const previous = getSettings().translations[translationKey(ui.book, ui.uid)];
+    const oldPair = {sourceLanguage:ui.sourceLanguage,translationLanguage:ui.translationLanguage};
+    const oldText = ui.translation.value;
+    const sources = getEntryTranslationSources(entryData(ui.uid), ui);
+    // A target-language change must replace existing translated fields together,
+    // never discard an old body merely because only title/keywords were selected.
+    const fields = [...new Set([...selectedTranslationFields(),
+        ...(oldText.trim() || previous?.text?.trim() ? ['content'] : []),
+        ...Object.keys(previous?.fields || {}).filter(field=>['comment','key','keysecondary'].includes(field))
+    ])].filter(field=>sources[field]?.trim());
+    if (!fields.length || (oldText.trim() && !sources.content.trim())) {
+        notify(uiText("원문이 비어 있어 기존 번역을 유지했습니다."), 'warning'); return;
+    }
+    const confirmation = await Popup.show.confirm(
+        uiText("언어 변경"),
+        uiHtml("이 항목을 {0} → {1}로 번역할까요? 성공한 경우에만 기존 번역을 교체합니다.", loreLanguageName(pair.sourceLanguage), loreLanguageName(pair.translationLanguage)),
+    );
+    if (confirmation !== POPUP_RESULT.AFFIRMATIVE || ui.flags.translating || ui.flags.deleted
+        || ui.sourceLanguage !== oldPair.sourceLanguage || ui.translationLanguage !== oldPair.translationLanguage
+        || ui.translation.value !== oldText || getSettings().translations[translationKey(ui.book,ui.uid)] !== previous
+        || fields.some(field=>getEntryTranslationSources(entryData(ui.uid),ui)[field]!==sources[field])) return;
+    const timerKey = `${ui.book}:${ui.uid}`;
+    clearTimeout(state.sourceTimers.get(timerKey)); state.sourceTimers.delete(timerKey);
+    clearTimeout(state.translationTimers.get(timerKey)); state.translationTimers.delete(timerKey);
+    ui.flags.translating = true;
+    setEntryBusy(ui,true,uiText("선택한 언어로 번역하는 중…"));
+    try {
+        const results = await translateLoreFieldsForEntry(sources, fields, pair.translationLanguage);
+        if (fields.some(field=>typeof results?.[field]!=='string'||!results[field].trim()))
+            throw new Error(uiText("일부 번역에 실패해 기존 번역을 유지했습니다."));
+        if (ui.flags.deleted || !ui.root.isConnected || currentBookName() !== ui.book
+            || ui.sourceLanguage !== oldPair.sourceLanguage || ui.translationLanguage !== oldPair.translationLanguage
+            || ui.translation.value !== oldText || getSettings().translations[translationKey(ui.book,ui.uid)] !== previous
+            || fields.some(field=>getEntryTranslationSources(entryData(ui.uid),ui)[field]!==sources[field]))
+            throw new Error(uiText("번역 중 내용이나 언어 방향이 변경되어 이전 결과를 적용하지 않았습니다."));
+        if (results.content !== undefined) {
+            saveTranslationRecord(ui.book,ui.uid,sources.content,results.content,{...pair,markSynced:true});
+        }
+        saveMetadataTranslations(ui.book,ui.uid,pair,sources,results);
+        Object.assign(ui,pair);
+        if (results.content !== undefined) {
+            ui.flags.writingTranslation=true;
+            ui.translation.value=results.content;
+            ui.flags.writingTranslation=false;
+            ui.reflectionBaseline={text:results.content,sourceHash:hashText(sources.content),sourceText:sources.content};
+        }
+        updateEntryLanguageUI(ui);
+        syncSourceVisibility(ui);
+        syncMetadataTranslations(ui.entry);
+        ui.status.textContent=uiText("선택한 언어로 번역을 저장했습니다.");
+    } catch(error) {
+        ui.status.textContent=error.message||uiText("번역에 실패했습니다.");
+        notify(ui.status.textContent,'error');
+    } finally {
+        ui.flags.translating=false;
+        setEntryBusy(ui,false);
+    }
 }
 
 function toggleEntryLanguageDirection(ui) {
@@ -7093,7 +7201,7 @@ function toggleEntryLanguageDirection(ui) {
     updateEntryLanguageUI(ui);
     syncMetadataTranslations(ui.entry);
     if (ui.translation.value) savePendingTranslation(ui, ui.translation.value);
-    ui.status.textContent = `방향 변경됨 · 원문 ${entryLanguageBadge(ui.sourceLanguage)} / 번역 ${entryLanguageBadge(ui.translationLanguage)} · 입력 내용은 그대로 유지했습니다.`;
+    ui.status.textContent = uiText("방향 변경됨: 원문 {0} / 번역 {1}. 입력 내용은 그대로 유지했습니다.", entryLanguageBadge(ui.sourceLanguage), entryLanguageBadge(ui.translationLanguage));
 }
 
 function createTab(name, label, description = '') {
@@ -7452,10 +7560,13 @@ function enhanceEntry(entry) {
     const translationPane = createElement('div', 'slb-translation-pane');
     const retranslate = createMenuButton('fa-solid fa-arrows-rotate', uiText("번역"), uiText("현재 원문 번역"));
     const translationAI = createMenuButton('fa-solid fa-wand-magic-sparkles', uiText("AI로 수정"), uiText("선택한 번역문만 AI로 수정"));
+    const changeLanguage = createMenuButton('fa-solid fa-language', '', uiText("언어 변경"));
+    changeLanguage.classList.add('slb-change-language');
+    changeLanguage.setAttribute('aria-label', uiText("언어 변경"));
     const translationHeader = buildEditorHeader(
         uiText("번역"),
         entryLanguageBadge(languagePair.translationLanguage),
-        [retranslate, translationAI],
+        [retranslate, translationAI, changeLanguage],
         'translation',
     );
     const translationLanguageButton = translationHeader.querySelector('.slb-lang-badge');
@@ -7880,6 +7991,7 @@ function enhanceEntry(entry) {
     applyButton.addEventListener('click', () => reflectEntryTranslation(ui, { manual: true }));
     sourceLanguageButton.addEventListener('click', () => toggleEntryLanguageDirection(ui));
     translationLanguageButton.addEventListener('click', () => toggleEntryLanguageDirection(ui));
+    changeLanguage.addEventListener('click', () => void translateEntryWithConfiguredLanguages(ui));
     // 버튼에 포커스가 이동하기 전에 모바일/데스크톱 선택 범위를 보관한다.
     sourceAI.addEventListener('pointerdown', () => {
         ui.sourceAISelection = { start: source.selectionStart, end: source.selectionEnd };
