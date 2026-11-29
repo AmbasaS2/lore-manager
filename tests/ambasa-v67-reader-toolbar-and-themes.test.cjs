@@ -149,7 +149,7 @@ test('four theme options have requested order, default Mac fallback, and user-ch
     }finally{f.dom.window.close()}
 });
 
-test('CSS enforces narrow single-row pager, 330px fallback and shadowless theme-variable mini launcher',()=>{
+test('CSS enforces narrow single-row pager, 330px fallback and shadowless theme-specific illustrated launcher',()=>{
     const part=css.slice(css.lastIndexOf('/* ambasa.67'));
     assert.ok(part.length>3000,'v67 scoped CSS exists');
     assert.match(part, /@container \(max-width: 330px\)/);
@@ -157,7 +157,11 @@ test('CSS enforces narrow single-row pager, 330px fallback and shadowless theme-
     assert.match(part, /select\.slb-library-order-select\s*\{[^}]*width: 81px !important/s);
     assert.match(part, /select\.slb-library-page-size-select\s*\{[^}]*width: 50px !important/s);
     assert.match(part, /slb-library-diary-toc\[hidden\]\s*\{[^}]*display: none !important/s);
-    assert.match(part, /button\.slb-library-minimized-launcher\s*\{[^}]*background: var\(--ll-paper-light\) !important;[^}]*border: 1px solid var\(--ll-line\) !important;[^}]*color: var\(--ll-ink\) !important;[^}]*box-shadow: none !important/s);
+    assert.match(part, /button\.slb-library-minimized-launcher:active\s*\{[^}]*background: transparent var\(--slb-launcher-art, url\('\.\/assets\/launcher\/mac\.svg'\)\) center \/ contain no-repeat !important;[^}]*border: 0 !important;[^}]*box-shadow: none !important/s);
+    for (const theme of ['blackberry', 'ebook', 'antique']) {
+        assert.ok(part.includes('data-library-theme="' + theme + '"] button.slb-library-minimized-launcher'));
+        assert.ok(part.includes("--slb-launcher-art: url('./assets/launcher/" + theme + ".svg')"));
+    }
     assert.match(part, /slb-library-top > \.slb-library-settings-panel\s*\{[^}]*z-index: 60 !important/s);
     assert.match(part, /#slb-library-book-type\s*\{[^}]*width: 82px !important/s);
     assert.doesNotMatch(part, /font-family|MutationObserver|ResizeObserver|setInterval|setTimeout/);

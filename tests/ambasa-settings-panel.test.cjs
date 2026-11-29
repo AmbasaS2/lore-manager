@@ -115,7 +115,7 @@ test('settings cards preserve controls and user data; connected filter is manage
         assert.equal(w.getCounters().settings.showBulkEditToolbar,false);
         assert.equal(w.getCounters().bulkResets,1,
             'turning the button off must first disarm any active bulk selection');
-        assert.equal(w.getCounters().saves,3,'display change is immediately saved');
+        assert.equal(w.getCounters().saves,4,'each display change and the size preference are immediately saved');
         const backup=root.querySelector('.slb-backup-settings');
         backup.open=true;
         backup.dispatchEvent(new w.Event('toggle'));
