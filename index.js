@@ -33,7 +33,7 @@ import { planLoreEntryGroups, translateLoreEntryGroup } from './lore-entry-batch
 import { compactNativeSort, enableNativeEntryDrag } from './native-controls.js';
 import { prepareFirstNativePageHeaders } from './native-page-fastpath.js';
 import { attachNativePageCache } from './native-page-cache.js';
-import { createStandaloneLibrary, LIBRARY_BOOK_TYPES, canonicalLibraryBookNames, normalizeLibraryLauncherSize } from './library-shelf.js';
+import { createStandaloneLibrary, LIBRARY_BOOK_TYPES, canonicalLibraryBookNames } from './library-shelf.js';
 
 configureUiLocale(getCurrentLocale);
 function slothToastTitle(detail = '') {
@@ -3519,13 +3519,6 @@ function createAIBar() {
                         <fieldset class="slb-library-settings">
                             <legend>${uiHtml("독립 로어북 매니저 · 서재")}</legend>
                             <button type="button" id="slb-open-library" class="menu_button"><i class="fa-solid fa-book-open"></i> ${uiHtml("독립 서재 열기")}</button>
-                            <div class="slb-launcher-size-field">
-                                <label for="slb-library-launcher-size">${uiHtml("서재 최소화 아이콘 크기 (px)")}</label>
-                                <div class="slb-launcher-size-control">
-                                    <input type="range" id="slb-library-launcher-size" min="28" max="80" step="1">
-                                    <output id="slb-library-launcher-size-value" for="slb-library-launcher-size">44 px</output>
-                                </div>
-                            </div>
                             <small>${uiHtml("로어북별로 일반·기억·세계관·인물록을 선택할 수 있습니다. 이 선택은 원본 로어북과 AI 발동에 영향을 주지 않습니다.")}</small>
                         </fieldset>
                         <div class="slb-linked-world-setting">
@@ -3669,38 +3662,6 @@ function createAIBar() {
     };
     syncManagerModeControls();
     document.getElementById('slb-open-library')?.addEventListener('click', () => void openStandaloneLibrary());
-    const launcherSizeInput = document.getElementById('slb-library-launcher-size');
-    const launcherSizeOutput = document.getElementById('slb-library-launcher-size-value');
-    const showLauncherSize = size => { launcherSizeOutput.value = size + ' px'; };
-    const initialLauncherSize = normalizeLibraryLauncherSize(settings.libraryLauncherSize);
-    launcherSizeInput.value = String(initialLauncherSize);
-    showLauncherSize(initialLauncherSize);
-    // Preview the existing button only on direct input; persist only on change.
-    // No reader render, observer, polling or per-input settings save.
-    launcherSizeInput.addEventListener('input', () => {
-        const size = normalizeLibraryLauncherSize(launcherSizeInput.value);
-        showLauncherSize(size);
-        standaloneLibrary?.updateLauncherSize(size);
-    });
-    launcherSizeInput.addEventListener('change', async () => {
-        const current = getSettings();
-        const previous = normalizeLibraryLauncherSize(current.libraryLauncherSize);
-        const next = normalizeLibraryLauncherSize(launcherSizeInput.value);
-        launcherSizeInput.value = String(next);
-        showLauncherSize(next);
-        if (previous === next) return;
-        current.libraryLauncherSize = next;
-        launcherSizeInput.disabled = true;
-        standaloneLibrary?.updateLauncherSize();
-        try { await saveSettings(); }
-        catch (error) {
-            current.libraryLauncherSize = previous;
-            launcherSizeInput.value = String(previous);
-            showLauncherSize(previous);
-            standaloneLibrary?.updateLauncherSize();
-            notify(uiText("저장 실패: ") + (error?.message || error), 'error');
-        } finally { launcherSizeInput.disabled = false; }
-    });
     managerModeControls.forEach(input => input.addEventListener('change', () => {
         if (!input.checked) return;
         applyManagerMode(input.value, { persist: true, announce: true });
@@ -10265,6 +10226,14 @@ function initStandaloneLibrary() {
             try { await saveSettings(); } catch (error) { settings.libraryTheme = previous; throw error; }
         },
         getLauncherSize: () => getSettings().libraryLauncherSize,
+        setLauncherSize: async size => {
+            const settings = getSettings(), previous = settings.libraryLauncherSize;
+            settings.libraryLauncherSize = size;
+            try { await saveSettings(); } catch (error) {
+                settings.libraryLauncherSize = previous;
+                throw error;
+            }
+        },
         getWindowSize: narrow => {
             const value = getSettings().libraryWindowSizes[narrow ? 'narrow' : 'wide'];
             return value && Number.isFinite(value.width) && value.width > 0
