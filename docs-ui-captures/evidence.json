@@ -1,0 +1,186 @@
+{
+  "source": "6855fc3e9a49d97076d11d57d78b4f37110ed395",
+  "version": "1.4.85-ambasa.93",
+  "syntheticRecords": true,
+  "actualExtensionUI": true,
+  "cases": [
+    {
+      "name": "library",
+      "geometry": {
+        "width": 456,
+        "scrollWidth": 456,
+        "height": 848,
+        "scrollHeight": 848
+      }
+    },
+    {
+      "name": "library-settings",
+      "geometry": {
+        "width": 456,
+        "scrollWidth": 456,
+        "height": 848,
+        "scrollHeight": 848
+      }
+    },
+    {
+      "name": "reading-general",
+      "geometry": {
+        "width": 456,
+        "scrollWidth": 456,
+        "height": 848,
+        "scrollHeight": 848
+      }
+    },
+    {
+      "name": "reading-memory",
+      "geometry": {
+        "width": 456,
+        "scrollWidth": 456,
+        "height": 848,
+        "scrollHeight": 848
+      }
+    },
+    {
+      "name": "reading-world",
+      "geometry": {
+        "width": 456,
+        "scrollWidth": 456,
+        "height": 848,
+        "scrollHeight": 848
+      }
+    },
+    {
+      "name": "reading-people",
+      "geometry": {
+        "width": 456,
+        "scrollWidth": 456,
+        "height": 848,
+        "scrollHeight": 848
+      }
+    },
+    {
+      "name": "memory-timeline",
+      "geometry": {
+        "width": 456,
+        "scrollWidth": 456,
+        "height": 848,
+        "scrollHeight": 848
+      }
+    },
+    {
+      "name": "memory-continuous",
+      "geometry": {
+        "width": 456,
+        "scrollWidth": 456,
+        "height": 848,
+        "scrollHeight": 848
+      }
+    },
+    {
+      "name": "memory-page",
+      "geometry": {
+        "width": 456,
+        "scrollWidth": 456,
+        "height": 848,
+        "scrollHeight": 848
+      }
+    },
+    {
+      "name": "library-reader",
+      "geometry": {
+        "width": 456,
+        "scrollWidth": 456,
+        "height": 848,
+        "scrollHeight": 848
+      }
+    },
+    {
+      "name": "shelf-mac",
+      "geometry": {
+        "width": 456,
+        "scrollWidth": 456,
+        "height": 848,
+        "scrollHeight": 848
+      }
+    },
+    {
+      "name": "theme-mac",
+      "geometry": {
+        "width": 456,
+        "scrollWidth": 456,
+        "height": 848,
+        "scrollHeight": 848
+      }
+    },
+    {
+      "name": "shelf-blackberry",
+      "geometry": {
+        "width": 456,
+        "scrollWidth": 456,
+        "height": 848,
+        "scrollHeight": 848
+      }
+    },
+    {
+      "name": "theme-blackberry",
+      "geometry": {
+        "width": 456,
+        "scrollWidth": 456,
+        "height": 848,
+        "scrollHeight": 848
+      }
+    },
+    {
+      "name": "shelf-ebook",
+      "geometry": {
+        "width": 456,
+        "scrollWidth": 456,
+        "height": 848,
+        "scrollHeight": 848
+      }
+    },
+    {
+      "name": "theme-ebook",
+      "geometry": {
+        "width": 456,
+        "scrollWidth": 456,
+        "height": 848,
+        "scrollHeight": 848
+      }
+    },
+    {
+      "name": "shelf-antique",
+      "geometry": {
+        "width": 456,
+        "scrollWidth": 456,
+        "height": 848,
+        "scrollHeight": 848
+      }
+    },
+    {
+      "name": "theme-antique",
+      "geometry": {
+        "width": 456,
+        "scrollWidth": 456,
+        "height": 848,
+        "scrollHeight": 848
+      }
+    },
+    {
+      "name": "translation-settings",
+      "geometry": {
+        "width": 438,
+        "scrollWidth": 438,
+        "height": 725
+      }
+    },
+    {
+      "name": "integrated-display",
+      "geometry": {
+        "width": 438,
+        "scrollWidth": 438,
+        "height": 583
+      }
+    }
+  ]
+}
