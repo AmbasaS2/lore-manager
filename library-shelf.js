@@ -1364,8 +1364,8 @@ export function createStandaloneLibrary({
             width + (event.key === 'ArrowRight' ? step : event.key === 'ArrowLeft' ? -step : 0),
             height + (event.key === 'ArrowDown' ? step : event.key === 'ArrowUp' ? -step : 0),
             centerX, centerY);
-        rememberWindowSize();
         rememberLibrarySession();
+        rememberWindowSize();
         refreshAfterResize();
     }
     // This editor is mounted only when a user explicitly opens a cover
