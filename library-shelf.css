@@ -5800,6 +5800,8 @@
     font-size: 11px !important;
 }
 #slb-library-overlay .slb-library-reader-bookline {
+    position: relative;
+    z-index: 15;
     display: flex;
     align-items: center;
     flex-wrap: wrap;
@@ -5823,8 +5825,8 @@
     letter-spacing: normal;
 }
 #slb-library-overlay .slb-library-reader-book-tags {
-    position: relative;
-    z-index: 15;
+    position: static;
+    z-index: auto;
     display: flex;
     flex: 0 1 auto;
     min-width: 0;
@@ -5868,14 +5870,35 @@
     padding: 2px 5px;
     font-size: 10px !important;
 }
+/* Anchor the disclosure to the complete book header, not the narrow tag
+   trigger. Its border box can never exceed that header, even if the title
+   wraps or a desktop floating window is narrowed. Keep the native details
+   node, reader scroll containers and palette inheritance intact. */
 #slb-library-overlay .slb-library-reader-book-tags .slb-library-book-tag-picker {
     z-index: 60;
     position: absolute;
     top: calc(100% + 4px);
     right: 0;
     left: auto;
-    width: min(300px, calc(100cqw - 42px));
-    max-width: min(300px, calc(100vw - 42px));
+    box-sizing: border-box;
+    width: min(300px, 100%);
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: hidden;
+}
+#slb-library-overlay .slb-library-reader-book-tags .slb-library-book-tag-picker .slb-library-book-tag-field {
+    flex-wrap: wrap;
+}
+#slb-library-overlay .slb-library-reader-book-tags .slb-library-book-tag-picker .slb-library-book-tag-field input {
+    flex: 1 1 100px;
+    min-width: min(100%, 100px);
+    max-width: 100%;
+    width: auto;
+}
+#slb-library-overlay .slb-library-reader-book-tags .slb-library-book-tag-picker button {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 #slb-library-overlay .slb-library-reader-classic .slb-library-classic-banner {
     margin: 0 0 6px;
@@ -5930,16 +5953,6 @@
     }
     #slb-library-overlay .slb-library-reader-bookline {
         gap: 4px;
-    }
-}
-
-/* On extra-narrow reader windows the title often wraps before the tag. Let
-   the tag editor grow rightward from its own anchor, not off the left edge. */
-@container (max-width: 400px) {
-    #slb-library-overlay .slb-library-reader-book-tags .slb-library-book-tag-picker {
-        left: 0;
-        right: auto;
-        width: min(290px, calc(100cqw - 46px));
     }
 }
 
