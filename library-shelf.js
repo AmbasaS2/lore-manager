@@ -913,8 +913,7 @@ export function createStandaloneLibrary({
         const top = element(doc, 'header', 'slb-library-top');
         top.addEventListener('pointerdown', beginHeaderDrag);
         const heading = element(doc, 'div', 'slb-library-heading');
-        heading.append(element(doc, 'span', 'slb-library-crest', '✦'),
-            element(doc, 'h2', '', 'THE LORE LIBRARY'));
+        heading.append(element(doc, 'h2', '', 'THE LORE LIBRARY'));
         heading.querySelector('h2').id = 'slb-library-title';
         const headerActions = element(doc, 'div', 'slb-library-header-actions');
         const settingsButton = button(doc, 'slb-library-settings-button', '', 'settings');

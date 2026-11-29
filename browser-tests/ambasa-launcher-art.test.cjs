@@ -60,6 +60,9 @@ test('Chromium: all four actual SVG launchers at phone and desktop widths, with 
       return {samples,tag};
      },theme);
      await prepared;
+     assert.equal(await page.locator('.slb-library-heading').locator('h2').textContent(),'THE LORE LIBRARY');
+     assert.equal(await page.locator('.slb-library-heading').locator('.slb-library-crest').count(),0);
+     assert.equal(await page.locator('.slb-library-heading > :first-child').evaluate(el=>el.tagName),'H2');
      assert.equal(await page.locator('[data-action="restore"]').isVisible(),false);
      assert.equal(tags.tag,'tag:Tag');
      const palette=palettes[theme];
