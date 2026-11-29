@@ -4499,16 +4499,28 @@
 #slb-ai-tools .slb-language-help { grid-column:1/-1; opacity:.72; }
 #WorldInfo.slb-active .slb-change-language { flex:0 0 auto; }
 
-/* Compact, theme-owned size field for the floating library icon. */
+/* Native range slider; no custom drag machinery or layout outside settings. */
 #slb-ai-tools .slb-library-settings .slb-launcher-size-field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    min-width: 0;
+}
+#slb-ai-tools .slb-library-settings .slb-launcher-size-control {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: 8px;
     min-width: 0;
 }
-#slb-ai-tools .slb-library-settings .slb-launcher-size-field .text_pole {
-    flex: 0 0 5.5em;
-    width: 5.5em;
+#slb-ai-tools .slb-library-settings .slb-launcher-size-control input[type="range"] {
+    flex: 1 1 0;
+    width: 100%;
     min-width: 0;
+    margin: 0;
+}
+#slb-ai-tools .slb-library-settings .slb-launcher-size-control output {
+    flex: 0 0 5ch;
+    text-align: end;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
 }
