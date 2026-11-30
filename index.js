@@ -45,7 +45,7 @@ function slothToastTitle(detail = '') {
 
 const EXTENSION_NAME = 'simple-lorebook';
 const translationFallbackLookup = createTranslationFallbackLookup();
-const VERSION = '1.4.85-ambasa.103';
+const VERSION = '1.4.85-ambasa.104';
 const verifiedWorldSaver = createVerifiedWorldSaver({
     read: readServerLorebookForSave,
     list: readServerLorebookNamesForSave,
@@ -74,7 +74,7 @@ const entryBulkEditor = createLorebookBulkEditor({
     onDelete: deleteSelectedEntries,
     onError(error) {
         console.error('🦥 Lorebook Manager', '[로어북 매니저] 선택 항목 변경 실패', error);
-        notify(error.message || uiText("선택 항목 변경에 실패했습니다. 설정을 확인하고 다시 시도해주세요."), 'error');
+        notify(error.message ? uiText("오류 상세: {0}", uiText(error.message)) : uiText("선택 항목 변경에 실패했습니다. 설정을 확인하고 다시 시도해주세요."), 'error');
     },
 });
 const nativeConnectionFilterLists = new WeakMap();
@@ -175,7 +175,7 @@ const translationFiles = createLoreTranslationStorage({
         const response = await fetch('/api/settings/get', {
             method:'POST', headers:getRequestHeaders(), body:'{}', cache:'no-store',
         });
-        if (!response.ok) throw new Error('설정 파일 확인 요청 실패 ('+response.status+')');
+        if (!response.ok) throw new Error(uiText("설정 파일 확인 요청 실패 ({0})", response.status));
         const saved=await response.json();
         const document=JSON.parse(saved.settings);
         return document?.extension_settings?.[EXTENSION_NAME] || {};
@@ -186,7 +186,7 @@ const translationFiles = createLoreTranslationStorage({
     },
     onError(error) {
         console.warn('🦥 Lorebook Manager', '[로어북 매니저] 번역 서버 파일 저장/이전 실패', error);
-        notify(error?.message || uiText("번역 저장소에 접근할 수 없습니다. 번역 기록은 메모리에 유지됩니다."), 'error');
+        notify(error?.message ? uiText("오류 상세: {0}", uiText(error?.message)) : uiText("번역 저장소에 접근할 수 없습니다. 번역 기록은 메모리에 유지됩니다."), 'error');
     },
 });
 const pendingTranslationFallbackBooks = new Set();
@@ -741,7 +741,7 @@ async function rebindSavedWorldEditor(book, data) {
         });
     } catch (error) {
         console.warn('🦥 Lorebook Manager', '[로어북 매니저] Native editor reload failed', error);
-        notify('저장된 로어북을 기본 편집기에 다시 연결하지 못했습니다. 편집하기 전에 로어북을 다시 열어주세요.', 'warning');
+        notify(uiText("저장된 로어북을 기본 편집기에 다시 연결하지 못했습니다. 편집하기 전에 로어북을 다시 열어주세요."), 'warning');
         return false;
     }
 }
@@ -1346,12 +1346,12 @@ function getAIRequestErrorMessage(error) {
 
     const genericMessages = new Set(['API request failed', 'Response not OK']);
     const specific = [...messages].reverse().find(message => !genericMessages.has(message));
-    if (specific) return `API 요청 실패 · ${specific}`;
+    if (specific) return uiText("API 요청 실패 · {0}", specific);
 
     if (messages.includes('Response not OK')) {
-        return 'API 서버가 요청을 거부했습니다. 연결 프로필의 API 키·모델·사용량 제한을 확인해주세요.';
+        return uiText("API 서버가 요청을 거부했습니다. 연결 프로필의 API 키·모델·사용량 제한을 확인해주세요.");
     }
-    return messages[0] || 'API 요청에 실패했습니다.';
+    return uiText("API 요청에 실패했습니다.");
 }
 
 function findTranslationRecord(book, uid, source, translationLanguage) {
@@ -1910,7 +1910,7 @@ async function requestGoogleTranslationChunk(text, lang, signal = null) {
                 body: JSON.stringify({ text: masked, lang }),
                 signal,
             });
-            if (!response.ok) throw new Error(`구글 번역 서버 응답 오류 (${response.status})`);
+            if (!response.ok) throw new Error(uiText("구글 번역 서버 응답 오류 ({0})", response.status));
             const translated = await response.text();
             throwIfTranslationCancelled(signal);
             if (!translated.trim()) throw new Error('구글 번역 응답이 비어 있습니다.');
@@ -3056,26 +3056,26 @@ function setBulkExportButtonBusy(button, busy) {
 function reportBulkExportResult(result) {
     if (result.failures.length) {
         const failedNames = result.failures.map(item => item.book).join(', ');
-        toastr.warning(`${result.exported}개는 내보냈지만 ${result.failures.length}개는 실패했습니다: ${failedNames}`, slothToastTitle(uiText("로어북 내보내기")));
+        toastr.warning(uiText("{0}개는 내보냈지만 {1}개는 실패했습니다: {2}", result.exported, result.failures.length, failedNames), slothToastTitle(uiText("로어북 내보내기")));
         return;
     }
-    toastr.success(`${result.exported}개 로어북을 ZIP으로 내보냈습니다.`, slothToastTitle(uiText("로어북 내보내기")));
+    toastr.success(uiText("{0}개 로어북을 ZIP으로 내보냈습니다.", result.exported), slothToastTitle(uiText("로어북 내보내기")));
 }
 
 async function exportAllLorebooks(button) {
     if (button?.dataset.slbBusy === 'true') return;
     const names = availableLorebookNames();
     if (!names.length) {
-        toastr.warning('내보낼 로어북이 없습니다.', slothToastTitle(uiText("로어북 내보내기")));
+        toastr.warning(uiText("내보낼 로어북이 없습니다."), slothToastTitle(uiText("로어북 내보내기")));
         return;
     }
     setBulkExportButtonBusy(button, true);
-    toastr.info(`${names.length}개 로어북을 준비하고 있습니다.`, slothToastTitle(uiText("전체 로어북 내보내기")));
+    toastr.info(uiText("{0}개 로어북을 준비하고 있습니다.", names.length), slothToastTitle(uiText("전체 로어북 내보내기")));
     try {
         const result = await exportLorebooksAsZip(names);
         reportBulkExportResult(result);
     } catch (error) {
-        toastr.error(error.message || '전체 로어북 내보내기에 실패했습니다.', slothToastTitle(uiText("로어북 내보내기")));
+        toastr.error(error.message ? uiText("오류 상세: {0}", uiText(error.message)) : uiText("전체 로어북 내보내기에 실패했습니다."), slothToastTitle(uiText("로어북 내보내기")));
     } finally {
         setBulkExportButtonBusy(button, false);
     }
@@ -3085,7 +3085,7 @@ function showLorebookExportSelection() {
     document.getElementById('slb-lorebook-export-modal')?.remove();
     const names = availableLorebookNames();
     if (!names.length) {
-        toastr.warning('선택할 로어북이 없습니다.', slothToastTitle(uiText("로어북 내보내기")));
+        toastr.warning(uiText("선택할 로어북이 없습니다."), slothToastTitle(uiText("로어북 내보내기")));
         return;
     }
 
@@ -3174,12 +3174,12 @@ function showLorebookExportSelection() {
         clearButton.disabled = true;
         try {
             const result = await exportLorebooksAsZip(selected, (done, total) => {
-                status.textContent = `로어북 준비 중 · ${done} / ${total}`;
+                status.textContent = uiText("로어북 준비 중 · {0} / {1}", done, total);
             });
             reportBulkExportResult(result);
             close();
         } catch (error) {
-            status.textContent = error.message || uiText("선택한 로어북 내보내기에 실패했습니다.");
+            status.textContent = error.message ? uiText("오류 상세: {0}", uiText(error.message)) : uiText("선택한 로어북 내보내기에 실패했습니다.");
             toastr.error(status.textContent, slothToastTitle(uiText("로어북 내보내기")));
             setBulkExportButtonBusy(exportButton, false);
             closeButton.disabled = false;
@@ -3287,7 +3287,7 @@ async function restoreLorebookBackup(id, mode) {
     if (mode !== 'current' && !selectLorebookByName(targetBook)) scheduleEnhance();
     scheduleTokenSummary(null, 50);
     renderBackupList();
-    notify(`“${targetBook}” 로어북을 복원했습니다.`, 'success');
+    notify(uiText("“{0}” 로어북을 복원했습니다.", targetBook), 'success');
     return true;
     });
 }
@@ -3360,13 +3360,13 @@ function createBackupRecordRow(record) {
     currentButton.addEventListener('click', async () => {
         currentButton.disabled = true;
         try { await restoreLorebookBackup(record.id, 'current'); }
-        catch (error) { notify(error.message || uiText("백업 복원에 실패했습니다."), 'error'); }
+        catch (error) { notify(error.message ? uiText("오류 상세: {0}", uiText(error.message)) : uiText("백업 복원에 실패했습니다."), 'error'); }
         finally { currentButton.disabled = false; }
     });
     copyButton.addEventListener('click', async () => {
         copyButton.disabled = true;
         try { await restoreLorebookBackup(record.id, 'copy'); }
-        catch (error) { notify(error.message || uiText("새 로어북 복원에 실패했습니다."), 'error'); }
+        catch (error) { notify(error.message ? uiText("오류 상세: {0}", uiText(error.message)) : uiText("새 로어북 복원에 실패했습니다."), 'error'); }
         finally { copyButton.disabled = false; }
     });
     exportButton.addEventListener('click', async () => {
@@ -3381,7 +3381,7 @@ function createBackupRecordRow(record) {
             downloadJsonFile(safeBackupFilename(record.book) + '-' + stamp + '.json',
                 backupExportEnvelope([fullRecord]));
         } catch (error) {
-            notify(error.message || uiText("개별 백업 내보내기에 실패했습니다."), 'error');
+            notify(error.message ? uiText("오류 상세: {0}", uiText(error.message)) : uiText("개별 백업 내보내기에 실패했습니다."), 'error');
         } finally {
             exportButton.disabled = false;
         }
@@ -3393,7 +3393,7 @@ function createBackupRecordRow(record) {
             await deleteLorebookBackup(record.id);
             await renderBackupList();
         } catch (error) {
-            notify(error.message || uiText("백업 삭제에 실패했습니다."), 'error');
+            notify(error.message ? uiText("오류 상세: {0}", uiText(error.message)) : uiText("백업 삭제에 실패했습니다."), 'error');
         } finally {
             deleteButton.disabled = false;
         }
@@ -3459,7 +3459,7 @@ async function renderBackupList() {
     } catch (error) {
         if (runId !== state.backupRenderRunId || !list.isConnected || !section.open) return;
         if (count) count.textContent = uiText("오류");
-        list.replaceChildren(createElement('small', 'slb-backup-empty', error.message || uiText("백업 목록을 불러오지 못했습니다.")));
+        list.replaceChildren(createElement('small', 'slb-backup-empty', error.message ? uiText("오류 상세: {0}", uiText(error.message)) : uiText("백업 목록을 불러오지 못했습니다.")));
     }
 }
 
@@ -3741,7 +3741,7 @@ function createAIBar() {
         outputTokens.value = String(value);
         settings.aiOutputTokens = value;
         saveSettingsDebounced();
-        notify(`AI 출력 토큰을 ${value.toLocaleString()}으로 저장했습니다.`);
+        notify(uiText("AI 출력 토큰을 {0}으로 저장했습니다.", value.toLocaleString()));
     });
     autoBackupEnabled.addEventListener('change', () => {
         settings.autoBackupEnabled = autoBackupEnabled.checked;
@@ -3761,7 +3761,7 @@ function createAIBar() {
             const result = await createLorebookBackup(currentBookName(), { reason: 'manual', force: true });
             if (result.status === 'created') notify(uiText("현재 로어북을 백업했습니다."), 'success');
         } catch (error) {
-            notify(error.message || uiText("로어북 백업에 실패했습니다."), 'error');
+            notify(error.message ? uiText("오류 상세: {0}", uiText(error.message)) : uiText("로어북 백업에 실패했습니다."), 'error');
         } finally {
             button.disabled = false;
         }
@@ -3774,9 +3774,9 @@ function createAIBar() {
             if (!records.length) throw new Error('내보낼 로어북 백업이 없습니다.');
             const date = new Date().toISOString().slice(0, 10);
             downloadJsonFile(`lorebook-backups-${date}.json`, backupExportEnvelope(records));
-            notify(`${records.length}개 로어북 백업을 내보냈습니다.`, 'success');
+            notify(uiText("{0}개 로어북 백업을 내보냈습니다.", records.length), 'success');
         } catch (error) {
-            notify(error.message || uiText("전체 백업 내보내기에 실패했습니다."), 'error');
+            notify(error.message ? uiText("오류 상세: {0}", uiText(error.message)) : uiText("전체 백업 내보내기에 실패했습니다."), 'error');
         } finally {
             button.disabled = false;
         }
@@ -3790,9 +3790,9 @@ function createAIBar() {
         backupImport.disabled = true;
         try {
             const count = await importLorebookBackupFile(file);
-            notify(`${count}개 로어북 백업을 가져왔습니다.`, 'success');
+            notify(uiText("{0}개 로어북 백업을 가져왔습니다.", count), 'success');
         } catch (error) {
-            notify(error.message || uiText("백업 파일 가져오기에 실패했습니다."), 'error');
+            notify(error.message ? uiText("오류 상세: {0}", uiText(error.message)) : uiText("백업 파일 가져오기에 실패했습니다."), 'error');
         } finally {
             backupImportFile.value = '';
             backupImport.disabled = false;
@@ -3810,7 +3810,7 @@ function createAIBar() {
             await clearTranslationStorage();
             notify(uiText("저장된 번역본을 모두 초기화했습니다."), 'success');
         } catch (error) {
-            notify(error.message || uiText("번역본 초기화에 실패했습니다."), 'error');
+            notify(error.message ? uiText("오류 상세: {0}", uiText(error.message)) : uiText("번역본 초기화에 실패했습니다."), 'error');
         } finally {
             button.disabled = false;
         }
@@ -3832,9 +3832,9 @@ function createAIBar() {
             clearAllAutomaticBackupSchedules();
             await clearAllLorebookBackups();
             await renderBackupList();
-            notify(existing.length + '개 로어북 백업을 삭제했습니다.', 'success');
+            notify(uiText("{0}개 로어북 백업을 삭제했습니다.", existing.length), 'success');
         } catch (error) {
-            notify(error.message || uiText("백업 초기화에 실패했습니다."), 'error');
+            notify(error.message ? uiText("오류 상세: {0}", uiText(error.message)) : uiText("백업 초기화에 실패했습니다."), 'error');
         } finally {
             state.backupClearRequestInProgress = false;
             buttons.forEach(button => { button.disabled = false; });
@@ -3849,13 +3849,13 @@ function createAIBar() {
         button.disabled = true;
         try {
             await resetExtensionStorage({ refreshUI: true });
-            toastr.success('로어북 매니저 데이터를 모두 초기화했습니다. 화면을 새로고침합니다.', slothToastTitle());
+            toastr.success(uiText("로어북 매니저 데이터를 모두 초기화했습니다. 화면을 새로고침합니다."), slothToastTitle());
             setTimeout(() => location.reload(), 450);
         } catch (error) {
             state.extensionDataCleaning = false;
             state.backupRestoreInProgress = false;
             button.disabled = false;
-            notify(error.message || uiText("전체 데이터 초기화에 실패했습니다."), 'error');
+            notify(error.message ? uiText("오류 상세: {0}", uiText(error.message)) : uiText("전체 데이터 초기화에 실패했습니다."), 'error');
         }
     });
     document.getElementById('slb-test-profile').addEventListener('click', async event => {
@@ -3865,7 +3865,7 @@ function createAIBar() {
             if (getSettings().translationProvider === 'google') {
                 const sample = await googleTranslate('Hello, world.', resolveConfiguredLorePair(getSettings(), getCurrentLocale()).translationLanguage);
                 if (!sample.trim()) throw new Error('구글 번역 응답이 비어 있습니다.');
-                notify(`구글 번역 연결 성공 · 예시: ${sample.trim().slice(0, 40)}`, 'success');
+                notify(uiText("구글 번역 연결 성공 · 예시: {0}", sample.trim().slice(0, 40)), 'success');
             } else {
                 // 실제 번역과 같은 출력 토큰 설정을 사용한다. 최신 사고형 모델은
                 // 16토큰 테스트 요청 자체를 잘못된 요청으로 거부할 수 있다.
@@ -3874,7 +3874,7 @@ function createAIBar() {
                 notify(uiText("전용 프로필 연결 성공 · 메인 연결 프로필은 변경되지 않았습니다."), 'success');
             }
         } catch (error) {
-            notify(error.message || uiText("연결 테스트에 실패했습니다."), 'error');
+            notify(error.message ? uiText("오류 상세: {0}", uiText(error.message)) : uiText("연결 테스트에 실패했습니다."), 'error');
         } finally {
             button.disabled = false;
         }
@@ -4115,7 +4115,7 @@ async function translateMultipleLorebooks(books, mode = 'missing') {
             if (job.cancelled || state.bulkTranslation !== job) return;
             job.book = book;
             job.multiIndex = index + 1;
-            updateBulkTranslationStatus('[' + job.multiIndex + '/' + job.multiTotal + '] ' + book + ' · 준비 중…');
+            updateBulkTranslationStatus(uiText("[{0}/{1}] {2} · 준비 중…", job.multiIndex, job.multiTotal, book));
             const result = await translateCurrentLorebook(mode, null, book, job);
             if (job.cancelled || state.bulkTranslation !== job) return;
             if (result) {
@@ -4129,8 +4129,7 @@ async function translateMultipleLorebooks(books, mode = 'missing') {
             }
         }
         if (job.cancelled || state.bulkTranslation !== job) return;
-        const summary = selectedBooks.length + '개 로어북 번역 완료 · 성공 '
-            + sum.succeeded + '개, 부분 성공 ' + sum.partial + '개, 실패 ' + sum.failed + '개, 건너뜀 ' + sum.skipped + '개';
+        const summary = uiText("{0}개 로어북 번역 완료 · 성공 {1}개, 부분 성공 {2}개, 실패 {3}개, 건너뜀 {4}개", selectedBooks.length, sum.succeeded, sum.partial, sum.failed, sum.skipped);
         updateBulkTranslationStatus(summary);
         notify(summary, sum.failed || sum.partial ? 'warning' : 'success', true);
         return sum;
@@ -4443,7 +4442,7 @@ async function deleteSelectedEntries(selection) {
     await translationFiles.flushBook(selection.book);
     // WORLDINFO_UPDATED and the verified native rebind own the new rows.
     // A second filter redraw can reuse the obsolete native data object.
-    notify(`선택한 ${uids.length}개 항목을 삭제했습니다.`, 'success');
+    notify(uiText("선택한 {0}개 항목을 삭제했습니다.", uids.length), 'success');
     });
 }
 
@@ -4476,7 +4475,7 @@ async function translateCurrentLorebook(mode = 'all', selection = null, selected
         abortController: new AbortController(),
     };
     if (!sharedJob) state.bulkTranslation = job;
-    updateBulkTranslationStatus('로어북 항목을 불러오는 중…');
+    updateBulkTranslationStatus(uiText("로어북 항목을 불러오는 중…"));
     let succeeded = 0;
     let partial = 0;
     let failed = 0;
@@ -4491,9 +4490,9 @@ async function translateCurrentLorebook(mode = 'all', selection = null, selected
             .filter(entry => !job.uids || job.uids.has(String(entry.uid)))
             .filter(entry => selectedTranslationFields().some(field => getEntryTranslationSources(entry)[field].trim()))
             .filter(entry => mode !== 'missing' || !hasEntryTranslation(book, entry));
-        const jobLabel = mode === 'selected' ? '선택 항목 번역' : mode === 'missing' ? '번역 안 된 항목만 번역' : '전체 번역';
+        const jobLabel = mode === 'selected' ? uiText("선택 항목 번역") : mode === 'missing' ? uiText("번역 안 된 항목만 번역") : uiText("전체 번역");
         if (!entries.length) {
-            updateBulkTranslationStatus(mode === 'missing' ? '번역할 미번역 항목이 없습니다.' : '번역할 항목이 없습니다.');
+            updateBulkTranslationStatus(mode === 'missing' ? uiText("번역할 미번역 항목이 없습니다.") : uiText("번역할 항목이 없습니다."));
             return {succeeded: 0, partial: 0, failed: 0, skipped: 0};
         }
         // Each worker keeps its own UID and content snapshot. A completed result
@@ -4502,7 +4501,7 @@ async function translateCurrentLorebook(mode = 'all', selection = null, selected
         const showProgress = () => {
             if (job.cancelled || state.bulkTranslation !== job) return;
             updateBulkTranslationStatus(
-                `${sharedJob ? '[' + job.multiIndex + '/' + job.multiTotal + '] ' : ''}${book} · ${jobLabel} ${succeeded + partial + failed + skipped}/${entries.length} (완료 ${succeeded}, 부분 성공 ${partial}, 실패 ${failed}, 건너뜀 ${skipped})`,
+                uiText("{0}{1} · {2} {3}/{4} (완료 {5}, 부분 성공 {6}, 실패 {7}, 건너뜀 {8})", sharedJob ? '[' + job.multiIndex + '/' + job.multiTotal + '] ' : '', book, jobLabel, succeeded + partial + failed + skipped, entries.length, succeeded, partial, failed, skipped),
             );
         };
         let checkpoint = Promise.resolve();
@@ -4599,7 +4598,7 @@ async function translateCurrentLorebook(mode = 'all', selection = null, selected
                     liveUI.translation.value = translated;
                     liveUI.flags.writingTranslation = false;
                     markTranslationSynced(liveUI, source, translated);
-                    liveUI.status.textContent = `${jobLabel}으로 번역본을 저장했습니다.`;
+                    liveUI.status.textContent = uiText("{0}으로 번역본을 저장했습니다.", jobLabel);
                 } else if (translated !== undefined) {
                     saveTranslationRecord(book, uid, source, translated, {
                         markSynced: true,
@@ -4613,7 +4612,7 @@ async function translateCurrentLorebook(mode = 'all', selection = null, selected
                 if (liveEntry) syncMetadataTranslations(liveEntry);
                 if (liveUI) liveUI.status.textContent = isPartial
                     ? uiText("부분 성공 · {0}/{1}개 필드 저장, 실패한 필드의 기존 번역 유지", completedFields.length, fields.length)
-                    : `${jobLabel}으로 선택한 번역본을 저장했습니다.`;
+                    : uiText("{0}으로 선택한 번역본을 저장했습니다.", jobLabel);
                 if (isPartial) partial += 1;
                 else succeeded += 1;
                 if ((succeeded + partial) % 5 === 0 && !job.cancelled && state.bulkTranslation === job) {
@@ -4712,14 +4711,14 @@ async function translateCurrentLorebook(mode = 'all', selection = null, selected
         if (job.cancelled || state.bulkTranslation !== job) return;
         await translationFiles.flushBook(book);
         if (job.cancelled || state.bulkTranslation !== job) return;
-        const summary = `${book} ${jobLabel} 완료 · 성공 ${succeeded}개, 부분 성공 ${partial}개, 실패 ${failed}개, 건너뜀 ${skipped}개`;
+        const summary = uiText("{0} {1} 완료 · 성공 {2}개, 부분 성공 {3}개, 실패 {4}개, 건너뜀 {5}개", book, jobLabel, succeeded, partial, failed, skipped);
         updateBulkTranslationStatus(summary);
         if (!sharedJob) notify(summary, failed || partial ? 'warning' : 'success', true);
         return {succeeded, partial, failed, skipped};
     } catch (error) {
         if (!job.cancelled && state.bulkTranslation === job) {
-            updateBulkTranslationStatus(error.message || '로어북 전체 번역에 실패했습니다.');
-            if (!sharedJob) notify(error.message || uiText("로어북 전체 번역에 실패했습니다."), 'error', true);
+            updateBulkTranslationStatus(error.message ? uiText("오류 상세: {0}", uiText(error.message)) : uiText("로어북 전체 번역에 실패했습니다."));
+            if (!sharedJob) notify(error.message ? uiText("오류 상세: {0}", uiText(error.message)) : uiText("로어북 전체 번역에 실패했습니다."), 'error', true);
         }
         return job.cancelled ? null : {succeeded, partial, failed: failed + 1, skipped};
     } finally {
@@ -6321,7 +6320,7 @@ async function commitNavigatorOrder() {
     notify(uiText("항목 순서를 저장했습니다."), 'success');
     }).catch(error => {
         console.warn('🦥 Lorebook Manager', '[로어북 매니저] Failed to save entry order', error);
-        notify(error.message || uiText("항목 순서 저장에 실패했습니다."), 'error');
+        notify(error.message ? uiText("오류 상세: {0}", uiText(error.message)) : uiText("항목 순서 저장에 실패했습니다."), 'error');
     });
 }
 
@@ -6678,7 +6677,7 @@ async function translateEntryCombinedFields(ui, pair, sources, metadataFields, b
             ? uiText("부분 성공 · {0}/{1}개 필드 저장, 실패한 필드의 기존 번역 유지", completedFields.length, fields.length)
             : uiText("본문·제목·키워드 번역본을 저장했습니다.");
     } catch(error) {
-        ui.status.textContent = error.message || uiText("로어북 번역에 실패했습니다.");
+        ui.status.textContent = error.message ? uiText("오류 상세: {0}", uiText(error.message)) : uiText("로어북 번역에 실패했습니다.");
         notify(ui.status.textContent,'error');
     } finally {
         ui.flags.translating = false;
@@ -6749,7 +6748,7 @@ async function translateEntrySource(ui, force = false, background = false) {
             ? uiText("부분 성공 · {0}/{1}개 필드 저장, 실패한 필드의 기존 번역 유지", completedFields.length, fields.length)
             : uiText("제목·호출 키워드의 읽기용 번역을 저장했습니다.");
     } catch (error) {
-        ui.status.textContent = error.message || uiText("제목·키워드 번역에 실패했습니다.");
+        ui.status.textContent = error.message ? uiText("오류 상세: {0}", uiText(error.message)) : uiText("제목·키워드 번역에 실패했습니다.");
         notify(ui.status.textContent, 'error');
     } finally {
         ui.flags.translating = false;
@@ -6841,7 +6840,7 @@ async function translateEntryBodySource(ui, force = false, background = false) {
             ? uiText("변경된 {0} 원문 {1}개 구간만 번역했습니다. 나머지 {2} 번역은 유지했습니다.", sourceBadge, result.changedRegions, translationBadge)
             : uiText("현재 {0} 원문을 기준으로 {1} 번역이 생성되었습니다.", sourceBadge, translationBadge);
     } catch (error) {
-        ui.status.textContent = error.message || uiText("번역에 실패했습니다.");
+        ui.status.textContent = error.message ? uiText("오류 상세: {0}", uiText(error.message)) : uiText("번역에 실패했습니다.");
         notify(ui.status.textContent, 'error');
     } finally {
         ui.flags.translating = false;
@@ -6974,7 +6973,7 @@ async function reflectEntryTranslation(ui, { manual = false } = {}) {
             notify(uiText("첫 반영 결과를 폐기하고 1회 자동 재생성했습니다. 실패 이유: {0}", result.firstFailureReason), 'warning');
         }
     } catch (error) {
-        ui.status.textContent = error.message || uiText("원문 반영에 실패했습니다.");
+        ui.status.textContent = error.message ? uiText("오류 상세: {0}", uiText(error.message)) : uiText("원문 반영에 실패했습니다.");
         notify(ui.status.textContent, 'error');
     } finally {
         ui.flags.translating = false;
@@ -7014,7 +7013,7 @@ async function runSourceRevision(ui, savedSelection = null) {
         ui.status.textContent = uiText("선택한 원문만 AI 수정되었습니다.");
         if (getSettings().autoTranslateSource) scheduleSourceTranslation(ui);
     } catch (error) {
-        ui.status.textContent = error.message || uiText("AI 원문 수정에 실패했습니다.");
+        ui.status.textContent = error.message ? uiText("오류 상세: {0}", uiText(error.message)) : uiText("AI 원문 수정에 실패했습니다.");
         notify(ui.status.textContent, 'error');
     } finally {
         setEntryBusy(ui, false);
@@ -7045,7 +7044,7 @@ async function runTranslationRevision(ui, savedSelection = null) {
         ui.status.textContent = uiText("선택한 번역문만 AI 수정되었습니다.");
         if (getSettings().autoSyncToSource) scheduleTranslationReflection(ui);
     } catch (error) {
-        ui.status.textContent = error.message || uiText("AI 번역 수정에 실패했습니다.");
+        ui.status.textContent = error.message ? uiText("오류 상세: {0}", uiText(error.message)) : uiText("AI 번역 수정에 실패했습니다.");
         notify(ui.status.textContent, 'error');
     } finally {
         setEntryBusy(ui, false);
@@ -7200,7 +7199,7 @@ async function translateEntryWithConfiguredLanguages(ui) {
         syncMetadataTranslations(ui.entry);
         ui.status.textContent=uiText("선택한 언어로 번역을 저장했습니다.");
     } catch(error) {
-        ui.status.textContent=error.message||uiText("번역에 실패했습니다.");
+        ui.status.textContent=error.message ? uiText("오류 상세: {0}", uiText(error.message)) : uiText("번역에 실패했습니다.");
         notify(ui.status.textContent,'error');
     } finally {
         ui.flags.translating=false;
@@ -7975,7 +7974,7 @@ function enhanceEntry(entry) {
             keywordStatus.textContent = `${keywords.length}개 추천됨 · 직접 수정하거나 기본 키워드에 추가하세요.`;
         } catch (error) {
             keywordResults.hidden = false;
-            keywordStatus.textContent = error.message || uiText("키워드 추천에 실패했습니다.");
+            keywordStatus.textContent = error.message ? uiText("오류 상세: {0}", uiText(error.message)) : uiText("키워드 추천에 실패했습니다.");
             notify(keywordStatus.textContent, 'error');
         } finally {
             keywordAssistant.classList.remove('slb-busy');
@@ -8059,9 +8058,9 @@ function enhanceEntry(entry) {
             keywordStatus.textContent = added
                 ? `${added}개를 기본 키워드에 추가했습니다.`
                 : '새로 추가할 키워드가 없습니다. 기존 키워드와 중복됩니다.';
-            if (added) notify(`기본 키워드에 ${added}개를 추가했습니다.`, 'success');
+            if (added) notify(uiText("기본 키워드에 {0}개를 추가했습니다.", added), 'success');
         } catch (error) {
-            keywordStatus.textContent = error.message || uiText("키워드 삽입에 실패했습니다.");
+            keywordStatus.textContent = error.message ? uiText("오류 상세: {0}", uiText(error.message)) : uiText("키워드 삽입에 실패했습니다.");
             notify(keywordStatus.textContent, 'error');
         }
     });
@@ -10027,7 +10026,7 @@ function openLibraryAdvanced(book, uid) {
             const sorted = sortWorldInfoEntries(worldInfoFilter.applyFilters(Object.values(data.entries).filter(Boolean)));
             const position = sorted.findIndex(entry => String(entry.uid) === String(uid));
             const pageSize = Number(plugin.model?.pageSize);
-            if (position < 0) { fail('현재 월드 인포 검색 또는 필터에 가려진 항목입니다. 필터를 해제한 뒤 다시 열어 주세요.'); return; }
+            if (position < 0) { fail(uiText("현재 월드 인포 검색 또는 필터에 가려진 항목입니다. 필터를 해제한 뒤 다시 열어 주세요.")); return; }
             if (!Number.isInteger(pageSize) || pageSize < 1) return;
             const page = Math.floor(position / pageSize) + 1;
             requestedPage = true;
@@ -10041,7 +10040,7 @@ function openLibraryAdvanced(book, uid) {
     observer.observe(list, { childList: true, subtree: true });
     select.addEventListener('change', cancelOnSelection);
     timer = setTimeout(() => {
-        if (!stopped && currentBookName() === book) fail('원본 로어북 항목을 아직 표시하지 못했습니다. 로딩 상태를 확인하세요.');
+        if (!stopped && currentBookName() === book) fail(uiText("원본 로어북 항목을 아직 표시하지 못했습니다. 로딩 상태를 확인하세요."));
         else stop();
     }, 12000);
     if (!wasSameBook) {
@@ -10051,7 +10050,7 @@ function openLibraryAdvanced(book, uid) {
     Promise.resolve(loadWorldInfo(book)).then(value => {
         data = value;
         advance();
-    }).catch(() => { if (!stopped && currentBookName() === book) fail('원본 로어북을 불러오지 못했습니다.'); });
+    }).catch(() => { if (!stopped && currentBookName() === book) fail(uiText("원본 로어북을 불러오지 못했습니다.")); });
 }
 
 // Each lore UID may optionally reference one image stored in ST's existing
@@ -10382,7 +10381,7 @@ async function openStandaloneLibrary() {
         await ensureLibraryStyles();
         initStandaloneLibrary().open();
     } catch (error) {
-        notify(error?.message || uiText("독립 서재를 열지 못했습니다."), 'error');
+        notify(error?.message ? uiText("오류 상세: {0}", uiText(error?.message)) : uiText("독립 서재를 열지 못했습니다."), 'error');
     }
 }
 
@@ -10545,7 +10544,7 @@ jQuery(() => {
     if (window.__slbLoreManagerActive) {
         console.warn('🦥 Lorebook Manager', `[로어북 매니저] v${VERSION} 로드가 무시되었습니다: 이미 다른 사본(v${window.__slbLoreManagerActive})이 실행 중입니다. extensions 폴더에 로어북 매니저 폴더가 두 개 이상 있는지 확인하고 하나만 남겨주세요.`);
         if (typeof toastr !== 'undefined') {
-            toastr.warning('로어북 매니저가 두 번 설치되어 있습니다. extensions 폴더에서 중복 폴더를 삭제하고 하나만 남겨주세요.', slothToastTitle(uiText("로어북 매니저 중복 설치 감지")), { timeOut: 12000 });
+            toastr.warning(uiText("로어북 매니저가 두 번 설치되어 있습니다. extensions 폴더에서 중복 폴더를 삭제하고 하나만 남겨주세요."), slothToastTitle(uiText("로어북 매니저 중복 설치 감지")), { timeOut: 12000 });
         }
         return;
     }

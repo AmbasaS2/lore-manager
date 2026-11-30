@@ -4,7 +4,7 @@ A fork of **[Lorebook Manager (로어북 매니저)](https://github.com/foreverh
 
 The original extension provides the foundation for lorebook editing, translation, token statistics and backups. This fork retains that foundation and adds an independent reading library, alternative display modes and changes suited to my own resource-constrained setup.
 
-**Current version:** 1.4.85-ambasa.103 · Based on upstream 1.4.85
+**Current version:** 1.4.85-ambasa.104 · Based on upstream 1.4.85
 
 [한국어 안내 ↓](#-로어북-매니저-나무늘보씨) · [Original project](https://github.com/foreverharibo-boop/lore-manager) · [Upstream documentation](docs/UPSTREAM_README.md) · [Fork development notes](AMBASA_FORK_NOTES.md)
 
@@ -38,7 +38,7 @@ The original editing, translation, token and backup tools are still available. I
 
 ## ⚡ Quick start
 
-**Current version: 1.4.85-ambasa.103.**
+**Current version: 1.4.85-ambasa.104.**
 
 > **Open your library → choose a book → read.**
 >
@@ -305,7 +305,7 @@ During RP: library → choose a book and entry → read original or translation 
 
 [Lorebook Ordering for Sloths](https://github.com/AmbasaS2/SillyTavern-LorebookOrdering) · [Sloth's Memory Books / 게으름뱅이의 메모리북](https://github.com/AmbasaS2/SillyTavern-MemoryBooks) · [WorldInfo Info of Sloth / 게으름뱅이가 읽는 월드인포인포](https://github.com/AmbasaS2/SillyTavern-WorldInfoInfo)
 
-**Tested together (2026-11-30):** SillyTavern 1.19.1 / Chromium (desktop and 390px mobile width), Lorebook Manager 1.4.85-ambasa.103, STLO 2.2.4-ambasa.13, WorldInfo Info 1.7.1-ambasa.22. [Joint stability evidence and limits](docs/sloth-suite-stability-20261130.md). The STLO and Manager checkpoint version commits follow the verified runtime fixes. The tests use deterministic provider/vector fixtures, not live services. Real-device Safari/Termux and cross-device atomic writes are not certified; avoid simultaneous edits of the same book in separate tabs or devices.
+**Tested together (2026-11-30):** SillyTavern 1.19.1 / Chromium (desktop and 390px mobile width), Lorebook Manager 1.4.85-ambasa.104, STLO 2.2.4-ambasa.13, WorldInfo Info 1.7.1-ambasa.22. [Joint stability evidence and limits](docs/sloth-suite-stability-20261130.md). The STLO and Manager checkpoint version commits follow the verified runtime fixes. The tests use deterministic provider/vector fixtures, not live services. Real-device Safari/Termux and cross-device atomic writes are not certified; avoid simultaneous edits of the same book in separate tabs or devices.
 
 The detailed sections below explain optional settings. Compatibility is version-dependent; it does not guarantee every third-party extension or device.
 
@@ -330,7 +330,7 @@ Licensed under **AGPL-3.0-only**. See [LICENSE](LICENSE) and [NOTICE](NOTICE). T
 
 원작자님의 허락을 받아 **[로어북 매니저](https://github.com/foreverharibo-boop/lore-manager)** 를 제 사용 환경에 맞춰 수정한 포크입니다. 원작의 편집·번역·토큰 계산·백업 기능을 기반으로 독립 서재와 표시 방식, 번역 저장 구조 등을 추가하고 조정했습니다.
 
-**현재 버전:** 1.4.85-ambasa.103 (원작 1.4.85 기반)
+**현재 버전:** 1.4.85-ambasa.104 (원작 1.4.85 기반)
 
 
 **서재에서 읽고, 월드 인포에서 설정하세요.** 서재는 따로 열 수 있으므로 기본 월드 인포를 그대로 사용해도 됩니다. 번역과 일괄 편집까지 필요하면 통합 화면을 선택하세요.
@@ -360,7 +360,7 @@ SillyTavern 1.18 기반이며 현재 세 확장 조합은 1.19.1에서 검증했
 
 ## ⚡ 간단 사용 설명
 
-**현재 버전: 1.4.85-ambasa.103.**
+**현재 버전: 1.4.85-ambasa.104.**
 
 > **확장 메뉴 → 서재 → 원하는 책 → 읽기!**
 >
@@ -654,7 +654,7 @@ RP 중 확장 메뉴 → 로어북 매니저 → 책·항목 → 원문 또는 �
 
 [Lorebook Ordering for Sloths](https://github.com/AmbasaS2/SillyTavern-LorebookOrdering) · [Sloth's Memory Books / 게으름뱅이의 메모리북](https://github.com/AmbasaS2/SillyTavern-MemoryBooks) · [WorldInfo Info of Sloth / 게으름뱅이가 읽는 월드인포인포](https://github.com/AmbasaS2/SillyTavern-WorldInfoInfo)
 
-**함께 검증한 버전 (2026-11-30):** 실리태번 1.19.1 / Chromium (PC 및 모바일 폭 390px), 로어북 매니저 1.4.85-ambasa.103, STLO 2.2.4-ambasa.13, 월드인포인포 1.7.1-ambasa.22. [통합 안정성 검증과 한계](docs/sloth-suite-stability-20261130.md)를 참고하세요. STLO와 매니저의 버전 표기 갱신은 검증한 기능 수정 이후에 이루어졌습니다. 모의 AI 및 벡터 응답으로 검증했으며 실제 Safari/Termux, 기기 간 동시 저장은 보장하지 않습니다. 별도 탭이나 기기에서 같은 로어북을 동시에 편집하는 것은 피하세요.
+**함께 검증한 버전 (2026-11-30):** 실리태번 1.19.1 / Chromium (PC 및 모바일 폭 390px), 로어북 매니저 1.4.85-ambasa.104, STLO 2.2.4-ambasa.13, 월드인포인포 1.7.1-ambasa.22. [통합 안정성 검증과 한계](docs/sloth-suite-stability-20261130.md)를 참고하세요. STLO와 매니저의 버전 표기 갱신은 검증한 기능 수정 이후에 이루어졌습니다. 모의 AI 및 벡터 응답으로 검증했으며 실제 Safari/Termux, 기기 간 동시 저장은 보장하지 않습니다. 별도 탭이나 기기에서 같은 로어북을 동시에 편집하는 것은 피하세요.
 
 아래에서 필요한 설정만 자세히 읽으세요. 지원 버전 기준이며 모든 기기·다른 확장 조합을 보장하는 것은 아닙니다.
 

@@ -623,7 +623,7 @@ export function createStandaloneLibrary({
                 updateLauncherSize(previous);
                 syncLauncherLevel(picker, launcherLevelForSize(previous));
             }
-            notifyStatus(uiText("저장 실패: ") + (error?.message || error), 'error');
+            notifyStatus(uiText("저장 실패: ") + uiText(String(error?.message || error)), 'error');
         } finally {
             picker.disabled = false;
         }
@@ -1489,7 +1489,7 @@ export function createStandaloneLibrary({
                 notifyStatus(remove ? uiText("기본 표지로 복원되었습니다.") : uiText("책 표지가 저장되었습니다."), 'success');
             }
         } catch (error) {
-            status.textContent = uiText("표지 저장 실패: ") + (error?.message || error);
+            status.textContent = uiText("표지 저장 실패: ") + uiText(String(error?.message || error));
             notify?.(status.textContent, 'error');
         } finally {
             editor.saving = false;
@@ -1535,7 +1535,7 @@ export function createStandaloneLibrary({
             notifyStatus(uiText("서재 테마가 저장되었습니다."), 'success');
         } catch (error) {
             syncAppearanceControls();
-            notifyStatus(uiText("서재 테마 저장 실패: ") + (error?.message || error), 'error');
+            notifyStatus(uiText("서재 테마 저장 실패: ") + uiText(String(error?.message || error)), 'error');
         } finally {
             appearanceSaving = false;
             for (const input of controls) input.disabled = false;
@@ -1565,7 +1565,7 @@ export function createStandaloneLibrary({
             resetMemoryStream();
             if (currentData) renderBook();
         } catch (error) {
-            notifyStatus(uiText("목록 표시 개수 저장 실패: ") + (error?.message || error), 'error');
+            notifyStatus(uiText("목록 표시 개수 저장 실패: ") + uiText(String(error?.message || error)), 'error');
         } finally {
             appearanceSaving = false;
             // Rerendering after save replaces the pager; handle either the
@@ -1603,7 +1603,7 @@ export function createStandaloneLibrary({
             resetEdit();
             if (currentData) renderBook();
         } catch (error) {
-            notifyStatus(uiText("정렬 순서 저장 실패: ") + (error?.message || error), 'error');
+            notifyStatus(uiText("정렬 순서 저장 실패: ") + uiText(String(error?.message || error)), 'error');
         } finally {
             appearanceSaving = false;
             for (const select of overlay?.querySelectorAll('.slb-library-order-select') || []) {
@@ -1627,7 +1627,7 @@ export function createStandaloneLibrary({
             shelfRows = count;
             if (!currentBook) bookList();
         } catch (error) {
-            notifyStatus(uiText("서가 표시 줄 수 저장 실패: ") + (error?.message || error), 'error');
+            notifyStatus(uiText("서가 표시 줄 수 저장 실패: ") + uiText(String(error?.message || error)), 'error');
         } finally {
             appearanceSaving = false;
             if (picker) {
@@ -1650,7 +1650,7 @@ export function createStandaloneLibrary({
             if (!currentBook) bookList();
             notifyStatus(uiText("연결된 책 표시 설정이 저장되었습니다."), 'success');
         } catch (error) {
-            notifyStatus(uiText("표시 설정 저장 실패: ") + (error?.message || error), 'error');
+            notifyStatus(uiText("표시 설정 저장 실패: ") + uiText(String(error?.message || error)), 'error');
         } finally {
             appearanceSaving = false;
             if (input) {
@@ -2101,7 +2101,7 @@ export function createStandaloneLibrary({
                 notifyStatus(uiText("태그가 저장되었습니다."), 'success');
             }
         } catch (error) {
-            notifyStatus(uiText("태그 저장 실패: ") + (error?.message || error), 'error');
+            notifyStatus(uiText("태그 저장 실패: ") + uiText(String(error?.message || error)), 'error');
         } finally {
             tagSaving = false;
             const freshInput = overlay?.querySelector('#slb-library-book-tag-input');
@@ -2168,7 +2168,7 @@ export function createStandaloneLibrary({
             notifyStatus(entries.length + uiText("개 항목"));
         } catch (error) {
             if (!isOpen() || version !== loadVersion || currentBook !== book) return;
-            body.replaceChildren(element(doc, 'p', 'slb-library-empty', uiText("로어북 불러오기 실패: ") + (error.message || error)));
+            body.replaceChildren(element(doc, 'p', 'slb-library-empty', uiText("로어북 불러오기 실패: ") + uiText(String(error.message || error))));
             notifyStatus(uiText("로어북 불러오기 실패 · 원본은 변경되지 않았습니다."), 'error');
         }
     }
@@ -2655,7 +2655,7 @@ export function createStandaloneLibrary({
             // now-unnecessary return link without replacing an edited entry.
             else overlay.querySelector('[data-action="memory-return"]')?.remove();
         } catch (error) {
-            notifyStatus(uiText("메모리 보기 저장 실패: ") + (error?.message || error), 'error');
+            notifyStatus(uiText("메모리 보기 저장 실패: ") + uiText(String(error?.message || error)), 'error');
         } finally {
             appearanceSaving = false;
             picker.disabled = false;
@@ -2996,7 +2996,7 @@ export function createStandaloneLibrary({
             replaceEntryDetail(uid);
             notifyStatus(uiText("이미지가 연결되었습니다."), 'success');
         } catch (error) {
-            notifyStatus(uiText("이미지 저장 실패: ") + (error?.message || error), 'error');
+            notifyStatus(uiText("이미지 저장 실패: ") + uiText(String(error?.message || error)), 'error');
         } finally {
             saving = false;
             queuePendingExternalWorldUpdate();
@@ -3015,7 +3015,7 @@ export function createStandaloneLibrary({
             replaceEntryDetail(uid);
             notifyStatus(uiText("이미지 연결이 해제되었습니다."), 'success');
         } catch (error) {
-            notifyStatus(uiText("이미지 연결 해제 실패: ") + (error?.message || error), 'error');
+            notifyStatus(uiText("이미지 연결 해제 실패: ") + uiText(String(error?.message || error)), 'error');
         } finally {
             saving = false;
             queuePendingExternalWorldUpdate();
@@ -3088,7 +3088,7 @@ export function createStandaloneLibrary({
             notifyStatus(uiText("저장 완료 · 원본 로어북/번역 파일에 반영되었습니다."), 'success');
         } catch (error) {
             active.textarea.disabled = false;
-            notifyStatus(uiText("저장 실패: ") + (error.message || error), 'error');
+            notifyStatus(uiText("저장 실패: ") + uiText(String(error.message || error)), 'error');
         } finally {
             saving = false;
             queuePendingExternalWorldUpdate();
@@ -3116,7 +3116,7 @@ export function createStandaloneLibrary({
             else replaceEntryDetail(uid);
             notifyStatus(uiText("AI 번역이 저장되었습니다."), 'success');
         } catch (error) {
-            notifyStatus(uiText("AI 번역 실패: ") + (error.message || error), 'error');
+            notifyStatus(uiText("AI 번역 실패: ") + uiText(String(error.message || error)), 'error');
         } finally {
             saving = false;
             queuePendingExternalWorldUpdate();
@@ -3242,7 +3242,7 @@ export function createStandaloneLibrary({
                 const mark = summary?.querySelector('.slb-library-favorite-mark');
                 if (favorites.has(book) && !mark) summary?.append(element(doc, 'span', 'slb-library-favorite-mark', '★'));
                 else if (!favorites.has(book)) mark?.remove();
-            } catch (error) { notifyStatus(uiText("즐겨찾기 저장 실패: ") + (error?.message || error), 'error'); }
+            } catch (error) { notifyStatus(uiText("즐겨찾기 저장 실패: ") + uiText(String(error?.message || error)), 'error'); }
             finally { saving = false; queuePendingExternalWorldUpdate(); }
         }
         else if (['memory-toc-toggle', 'world-toc-toggle', 'people-toc-toggle'].includes(action)) {
