@@ -77,7 +77,7 @@ test('native sort popup receives Korean captions without overwriting the ST hand
           '<p>Assigns Order values to all entries based on their current sort position.</p>',
           '<p>Entries are ordered descending by default.</p><small>(21 entries total)</small></div>',
           '<div class="popup-inputs">',
-          '<label for="wi_sort_start"><span data-i18n="Starting value">Starting value</span><input id="wi_sort_start" type="number" value="100"></label>',
+          '<label for="wi_sort_start"><span data-i18n="Starting value">Starting value</span><i class="fa-circle-info" data-i18n="[title]Original help"></i><input id="wi_sort_start" type="number" value="100"></label>',
           '<label for="wi_sort_step"><span data-i18n="Step">Step</span><input id="wi_sort_step" type="number" value="1"></label>',
           '<label for="wi_sort_ascending"><input id="wi_sort_ascending" type="checkbox"><span data-i18n="Ascending order">Ascending order</span></label>',
           '</div><button class="popup-button-ok" data-i18n="Apply">Apply</button>',
@@ -88,9 +88,20 @@ test('native sort popup receives Korean captions without overwriting the ST hand
     });
     w.eval(getFunction('localizeNativeSortingPopup')+'\n'+getFunction('bindNativeSortingHelp')
         +'\nwindow.bindHelp=bindNativeSortingHelp;');
+    // Match ST 1.19.1's native i18n observer: attribute changes are delivered
+    // even when the attribute was removed. A null key would throw in ST.
+    const missing=[];
+    const observer=new w.MutationObserver(records=>{
+        for(const record of records){
+            const key=record.target.getAttribute('data-i18n');
+            if(key===null) missing.push(record.target.outerHTML);
+            else key.split(';');
+        }
+    });
+    observer.observe(w.document.body,{attributes:true,attributeFilter:['data-i18n'],subtree:true});
     try{
         w.bindHelp();w.bindHelp();button.click();
-        await Promise.resolve();
+        await new Promise(resolve=>w.setTimeout(resolve,0));
         const popup=w.document.querySelector('.popup');
         assert.equal(nativeCalls,1);
         assert.match(button.title,/현재 정렬을 순서값에 적용/);
@@ -104,9 +115,15 @@ test('native sort popup receives Korean captions without overwriting the ST hand
         assert.equal(popup.querySelector('#wi_sort_step').value,'1');
         assert.equal(popup.querySelector('#wi_sort_ascending').checked,false);
         assert.equal(popup.querySelector('.popup-button-ok').textContent,'적용');
+        assert.deepEqual(missing,[],'native observer must never see a removed translation attribute');
+        assert.equal(button.getAttribute('data-i18n'),'');
+        for(const el of popup.querySelectorAll('label span, .fa-circle-info, .popup-button-ok, .popup-button-cancel')) {
+            assert.equal(el.getAttribute('data-i18n'),'');
+        }
+        assert.equal(popup.querySelector('.fa-circle-info').title,'맨 위 항목에 부여할 순서값입니다.');
         popup.querySelector('.popup-button-ok').click();
         assert.equal(submitCalls,1);
-    }finally{w.close();}
+    }finally{observer.disconnect();w.close();}
 });
 
 test('LorebookOrdering button persists with native sorting wrapper in either load order',async()=>{

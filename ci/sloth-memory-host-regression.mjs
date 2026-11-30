@@ -188,6 +188,17 @@ try{
      await row(1).waitFor({state:'attached'});
      await row(3).waitFor({state:'attached'});
      const memoryDigest=digest(bookPath(memoryBook)),alternateDigest=digest(bookPath(bBook));
+     // Exercise the actual native sort dialog as well as startup. Cancel must
+     // preserve the file, and the host's translation observer must not throw.
+     phase='native sorting dialog translation';
+     const sortDigest=digest(bookPath(aBook));
+     await page.locator('#world_apply_current_sorting').evaluate(e=>e.click());
+     const sortDialog=page.locator('dialog[open]').filter({has:page.locator('#wi_sort_start')});
+     await sortDialog.waitFor({state:'attached'});
+     await sortDialog.locator('.popup-button-cancel').evaluate(e=>e.click());
+     await sortDialog.waitFor({state:'detached'}).catch(async()=>{await sortDialog.waitFor({state:'hidden'});});
+     assert.equal(digest(bookPath(aBook)),sortDigest,'canceling native sorting must not modify the book');
+     assert.equal(result.errors.length,0,'browser errors while opening native sorting: '+JSON.stringify(result.errors));
      phase="STLO settings then native save";
      // STLO settings UI -> actual native input handler -> full disk file.
      await page.locator('#stlo_budget_menu_item').evaluate(e=>e.click());
