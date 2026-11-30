@@ -10,7 +10,7 @@ export function sameLorebook(a, b) {
         && keys.every(key => Object.hasOwn(b, key) && sameLorebook(a[key], b[key]));
 }
 
-export function createVerifiedWorldSaver({ read, list, load, save, cache, onRecovered = async () => {} }) {
+export function createVerifiedWorldSaver({ read, list, load, save, cache, onCommitted = async () => {}, onRecovered = async () => {} }) {
     const conflict = () => new Error('다른 화면에서 로어북이 변경되었습니다. 저장하지 않았습니다. 변경 사항을 확인하고 다시 열어주세요.');
     const invalid = () => new Error('로어북을 불러오지 못했습니다.');
     const valid = data => data && typeof data.entries === 'object' && data.entries !== null && !Array.isArray(data.entries);
@@ -51,7 +51,6 @@ export function createVerifiedWorldSaver({ read, list, load, save, cache, onReco
             await save(book, structuredClone(expected), true);
             persisted = await read(book);
             if (!valid(persisted) || !sameLorebook(persisted, expected)) throw Error('로어북 저장 결과를 확인하지 못했습니다. 최신 내용을 다시 확인해주세요.');
-            return persisted;
         } catch (error) {
             // The host updates its cache before attempting the write. Remove
             // only our optimistic snapshot; never touch a newer native edit.
@@ -64,6 +63,10 @@ export function createVerifiedWorldSaver({ read, list, load, save, cache, onReco
             }
             throw error;
         }
+        // Storage is already confirmed. A UI refresh is not another save and
+        // must not enter the optimistic-cache failure rollback path.
+        await onCommitted(book, persisted);
+        return persisted;
     }
     return { prepare, assertUnchanged, commit };
 }

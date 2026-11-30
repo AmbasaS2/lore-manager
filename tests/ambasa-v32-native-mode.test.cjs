@@ -171,9 +171,11 @@ test('original content save uses ST compatibility copy, preserves triggers, reje
     w.withSlothLorebookWriteLane = (await import('../slothWriteLane.js')).withSlothLorebookWriteLane;
     w.createVerifiedWorldSaver = (await import('../verified-world-save.js')).createVerifiedWorldSaver;
     w.structuredClone = structuredClone;
+    w.rebindNativeWorldAfterWrite = (await import('../native-editor-sync.js')).rebindNativeWorldAfterWrite;
+    w.sameLorebook = (await import('../verified-world-save.js')).sameLorebook;
     w.eval([
         'const original=' + JSON.stringify(original) + ';',
-        'let saves=0,refreshes=0; let disk=JSON.parse(JSON.stringify(original)); let failReadBack=false; const cache=new Map([["Example", structuredClone(original)]]);',
+        'let saves=0,refreshes=0; let disk=JSON.parse(JSON.stringify(original)); let nativeEditor=structuredClone(original); let failReadBack=false; const cache=new Map([["Example", structuredClone(original)]]);',
         'document.getElementById("world_refresh").addEventListener("click",()=>refreshes++);',
         'const currentBookName=()=>"Example";',
         'const loadWorldInfo=async()=>structuredClone(cache.get("Example") ?? disk);',
@@ -181,12 +183,13 @@ test('original content save uses ST compatibility copy, preserves triggers, reje
         'const fetch=async()=>({ok:true,json:async()=>JSON.parse(JSON.stringify(disk))});',
         prod('readServerLorebookForSave'),
         'const saveWorldInfo=async(name,data,force)=>{if(name!=="Example"||!force)throw Error("wrong save");saves++;cache.set(name,structuredClone(data));if(!failReadBack)disk=structuredClone(data);};',
-        'const verifiedWorldSaver=createVerifiedWorldSaver({read:readServerLorebookForSave,list:async()=>["Example"],load:loadWorldInfo,save:saveWorldInfo,cache});',
+        'const rebind=(book,data)=>rebindNativeWorldAfterWrite(book,data,{cache,selectedBook:()=> "Example",showEditor:async()=>{nativeEditor=await loadWorldInfo();refreshes++},equal:sameLorebook});',
+        'const verifiedWorldSaver=createVerifiedWorldSaver({read:readServerLorebookForSave,list:async()=>["Example"],load:loadWorldInfo,save:saveWorldInfo,cache,onCommitted:rebind,onRecovered:rebind});',
         'window.failReadBack=()=>{failReadBack=true;};',
         'const setWIOriginalDataValue=(data,uid,key,value)=>{const item=data.originalData.entries.find(x=>x.uid===uid);item[key]=value;};',
         prod('saveLibraryOriginal').replace('async function','async function'),
         'window.save=saveLibraryOriginal;',
-        'window.stats=()=>({saves,refreshes,original:disk,cache:cache.get("Example")});'
+        'window.stats=()=>({saves,refreshes,original:disk,cache:cache.get("Example"),nativeEditor});'
     ].join('\n'));
     try {
         await assert.rejects(w.save('Example','2','stale','new'), /다른 화면에서 원문이 변경/);
@@ -198,9 +201,11 @@ test('original content save uses ST compatibility copy, preserves triggers, reje
         assert.equal(w.stats().original.originalData.entries[0].content,'edited content');
         assert.equal(w.stats().original.entries[2].excludeRecursion,true);
         assert.equal(w.stats().original.entries[2].probability,73);
+        assert.equal(w.stats().nativeEditor.entries[2].content,'edited content','native closure rebound to persisted original');
         w.failReadBack();
         await assert.rejects(w.save('Example','2','edited content','unverified'),/저장 결과를 확인하지 못했습니다/);
-        assert.equal(w.stats().refreshes,1,'an unverified write must not refresh as success');
+        assert.equal(w.stats().refreshes,2,'failed write rebinds only the recovered disk snapshot');
+        assert.equal(w.stats().nativeEditor.entries[2].content,'edited content');
         assert.equal(w.stats().original.entries[2].content,'edited content');
         assert.equal(w.stats().cache.entries[2].content,'edited content','failed write does not poison cache');
     } finally { w.close(); }

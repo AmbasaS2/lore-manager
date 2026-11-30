@@ -16,7 +16,7 @@ import { extension_settings } from '../../../extensions.js';
 import { getTokenCountAsync, getTokenizerBestMatch, getTokenizerModel, tokenizers } from '../../../tokenizers.js';
 import { power_user } from '../../../power-user.js';
 import { getTextGenModel } from '../../../textgen-settings.js';
-import { loadWorldInfo, splitKeywordsAndRegexes, saveWorldInfo, setWIOriginalDataValue, deleteWIOriginalDataValue, updateWorldInfoList, worldInfoFilter, sortWorldInfoEntries, world_names, world_info, world_info_position, worldInfoCache } from '../../../world-info.js';
+import { loadWorldInfo, splitKeywordsAndRegexes, saveWorldInfo, setWIOriginalDataValue, deleteWIOriginalDataValue, updateWorldInfoList, worldInfoFilter, sortWorldInfoEntries, world_names, world_info, world_info_position, worldInfoCache, showWorldEditor } from '../../../world-info.js';
 import { Popup, POPUP_TYPE, POPUP_RESULT } from '../../../popup.js';
 import { showdown, DOMPurify } from '../../../../lib.js';
 import { isMobile } from '../../../RossAscends-mods.js';
@@ -25,7 +25,8 @@ import { linkedBooksForCharacter, isVisibleWorldOption } from './linked-books.js
 import { ConnectionManagerRequestService } from '../../shared.js';
 import { createLorebookBulkEditor } from './bulk-edit.js';
 import { withSlothLorebookWriteLane } from './slothWriteLane.js';
-import { createVerifiedWorldSaver } from './verified-world-save.js';
+import { createVerifiedWorldSaver, sameLorebook } from './verified-world-save.js';
+import { selectedNativeWorld, rebindNativeWorldAfterWrite } from './native-editor-sync.js';
 import { createTranslationFallbackLookup } from './translation-lookup.js';
 import { createLoreTranslationStorage } from './translation-storage.js';
 import { translateLoreWithValidation } from './lore-translation.js';
@@ -51,7 +52,11 @@ const verifiedWorldSaver = createVerifiedWorldSaver({
     load: loadWorldInfo,
     save: saveWorldInfo,
     cache: worldInfoCache,
-    onRecovered: (book, data) => eventSource.emit(event_types.WORLDINFO_UPDATED, book, data),
+    onCommitted: rebindSavedWorldEditor,
+    async onRecovered(book, data) {
+        await eventSource.emit(event_types.WORLDINFO_UPDATED, book, data);
+        await rebindSavedWorldEditor(book, data);
+    },
 });
 const entryBulkEditor = createLorebookBulkEditor({
     getBook: currentBookName,
@@ -63,19 +68,8 @@ const entryBulkEditor = createLorebookBulkEditor({
     withWriteLane: withSlothLorebookWriteLane,
     setOriginal: setWIOriginalDataValue,
     atDepth: world_info_position.atDepth,
-    refreshControl(control, entry) {
-        jQuery(control).trigger('input', { noSave: true });
-        if (control.closest('.slb-strategy-field')) {
-            syncMobileEntryStateBadge(entry);
-            scheduleEntryInjectionStateSync(entry);
-        }
-    },
-    onApplied(book, data) {
-        state.currentBook = book;
-        state.currentBookData = data;
-        renderedEntries().forEach(entry => syncMobileEntryStateBadge(entry));
-        renderTokenSummary(book, data);
-    },
+    // The verified writer rebinds the native editor to the new book.
+    // Do not dispatch noSave input to controls bound to the previous object.
     onLayout: scheduleResponsiveEntryLayouts,
     onDelete: deleteSelectedEntries,
     onError(error) {
@@ -733,6 +727,23 @@ function notify(message, type = 'info', skipInlineStatus = false) {
     if (type === 'error') toastr.error(message, slothToastTitle());
     if (type === 'success') toastr.success(message, slothToastTitle(), { timeOut: 2200 });
     if (type === 'warning') toastr.warning(message, slothToastTitle(), { timeOut: 5000 });
+}
+
+async function rebindSavedWorldEditor(book, data) {
+    try {
+        if (selectedNativeWorld(document, world_names) !== book) return false;
+        releaseNativePageCache();
+        return await rebindNativeWorldAfterWrite(book, data, {
+            cache: worldInfoCache,
+            selectedBook: () => selectedNativeWorld(document, world_names),
+            showEditor: showWorldEditor,
+            equal: sameLorebook,
+        });
+    } catch (error) {
+        console.warn('🦥 Lorebook Manager', '[로어북 매니저] Native editor reload failed', error);
+        notify('저장된 로어북을 기본 편집기에 다시 연결하지 못했습니다. 편집하기 전에 로어북을 다시 열어주세요.', 'warning');
+        return false;
+    }
 }
 
 function currentBookName() {
@@ -3271,7 +3282,9 @@ async function restoreLorebookBackup(id, mode) {
         state.backupRestoreInProgress = false;
     }
 
-    if (!selectLorebookByName(targetBook)) scheduleEnhance();
+    // Current-book restores were already rebound after verified storage.
+    // Copy mode alone needs to select the newly created book.
+    if (mode !== 'current' && !selectLorebookByName(targetBook)) scheduleEnhance();
     scheduleTokenSummary(null, 50);
     renderBackupList();
     notify(`“${targetBook}” 로어북을 복원했습니다.`, 'success');
@@ -4428,13 +4441,8 @@ async function deleteSelectedEntries(selection) {
     translationFallbackLookup.invalidate(settings.translations);
     saveBookTranslations(selection.book);
     await translationFiles.flushBook(selection.book);
-    if (currentBookName() === selection.book) {
-        state.currentBookData = data;
-        entryBulkEditor.prune(data);
-        // Native redraw preserves pagination, sorting, filters and Foldy hooks.
-        worldInfoFilter.onDataChanged();
-        renderTokenSummary(selection.book, data);
-    }
+    // WORLDINFO_UPDATED and the verified native rebind own the new rows.
+    // A second filter redraw can reuse the obsolete native data object.
     notify(`선택한 ${uids.length}개 항목을 삭제했습니다.`, 'success');
     });
 }
@@ -6306,11 +6314,8 @@ async function commitNavigatorOrder() {
     if (!changed) return;
     await verifiedWorldSaver.commit(book, data, baseline);
     if (currentBookName() !== book) return;
-    // Reorder native rows only after persisted data has been verified.
-    orderedUids.forEach(uid => {
-        const element = elements.get(uid);
-        if (element?.parentElement === entriesList) entriesList.append(element);
-    });
+    // The host's native editor was rebound to persisted displayIndex values.
+    // Never append the old native rows back into the freshly loaded editor.
     state.navigatorDirty = true;
     scheduleEnhance();
     notify(uiText("항목 순서를 저장했습니다."), 'success');
@@ -9899,9 +9904,7 @@ async function saveLibraryOriginal(book, uid, original, nextContent) {
     setWIOriginalDataValue(fresh, entry.uid, 'content', nextContent);
     // Use ST's own world-file save path. Do not change order, triggers,
     // position, recursion, or other fields in the original object.
-    const verified = await verifiedWorldSaver.commit(book, fresh, baseline);
-    if (currentBookName() === book) document.getElementById('world_refresh')?.click();
-    return verified;
+    return await verifiedWorldSaver.commit(book, fresh, baseline);
     });
 }
 

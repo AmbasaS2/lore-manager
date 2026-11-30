@@ -5,7 +5,7 @@ import { createVerifiedWorldSaver, sameLorebook } from '../verified-world-save.j
 function fixture() {
     const disk = new Map([['Book', { entries: { 0: { content: 'original', constant: true } }, stlo: { budget: 80 }, custom: { keep: true } }]]);
     const cache = new Map([['Book', structuredClone(disk.get('Book'))]]);
-    const stats = { writes: 0, recovered: 0 };
+    const stats = { writes: 0, recovered: 0, committed: 0 };
     let saveMode = 'normal';
     const saver = createVerifiedWorldSaver({
         read: async name => { if (!disk.has(name)) throw Error('missing'); return structuredClone(disk.get(name)); },
@@ -20,6 +20,7 @@ function fixture() {
             if (saveMode === 'newer') { cache.set(name, { entries: { 9: { content: 'native pending' } } }); return; }
             if (saveMode !== 'silent') disk.set(name, structuredClone(data));
         },
+        onCommitted: async () => { stats.committed++; },
         onRecovered: async () => { stats.recovered++; },
     });
     return { disk, cache, stats, saver, mode: value => { saveMode = value; } };
@@ -36,6 +37,7 @@ test('verified save preserves unrelated STLO and unknown fields; ordering of obj
     assert.equal(saved.stlo.budget, 80);
     assert.equal(saved.custom.keep, true);
     assert.equal(f.stats.writes, 1);
+    assert.equal(f.stats.committed, 1);
 });
 test('stale cached book, pending native edit and deleted book fail without writing', async () => {
     for (const change of ['disk', 'cache', 'deleted']) {
@@ -66,6 +68,7 @@ test('silent native save failure reconciles optimistic cache from verified disk;
         f.mode(mode);
         await assert.rejects(f.saver.commit('Book', next, before));
         assert.deepEqual(f.disk.get('Book'), before);
+        assert.equal(f.stats.committed, 0);
         if (mode === 'silent') { assert.deepEqual(f.cache.get('Book'), before); assert.equal(f.stats.recovered, 1); }
         if (mode === 'throw') assert.equal(f.cache.has('Book'), false);
         if (mode === 'newer') assert.equal(f.cache.get('Book').entries[9].content, 'native pending');
