@@ -49,7 +49,7 @@ function patchEntry(data, uid, patch, setOriginal) {
 
 export function createLorebookBulkEditor({ getBook, getRows, getUid, loadBook, saveBook,
     setOriginal, atDepth, refreshControl, onApplied, onLayout, onError, onDelete,
-    withWriteLane = (_book, task) => task() }) {
+    withWriteLane = (_book, task) => task(), loadForWrite = loadBook }) {
     let book = '';
     let enabled = false;
     let revision = 0;
@@ -202,13 +202,16 @@ export function createLorebookBulkEditor({ getBook, getRows, getUid, loadBook, s
         if (!row || !selected.has(getUid(row)) || !getRows().includes(row)) return;
         const field = Object.keys(FIELDS).find(key => control.matches(FIELDS[key].selector));
         if (!field) return;
-        // Numbers commit on change (blur/Enter), not each partially typed digit.
-        // Selects use ST's input event, including the mobile strategy picker.
+        // Multi-selection owns these edits. Suppress the native first-row
+        // save (including partial number input); only the verified batch
+        // may persist them. Native single-row edits are untouched.
+        event.stopImmediatePropagation();
+        // Numbers commit on change (blur/Enter), selects on input.
         if (event.type !== (control.tagName === 'SELECT' ? 'input' : 'change')) return;
         const patch = readChange(control, field, atDepth);
         if (!patch) return;
         const job = { book, revision, uids: [...selected], field, patch };
-        // Run after the original target handler, which updates ST's shared cache.
+        // Serialize the captured patch; no unverified native first-row write.
         queue = queue.then(() => applyChange(job)).catch(onError);
     }
 
@@ -219,8 +222,10 @@ export function createLorebookBulkEditor({ getBook, getRows, getUid, loadBook, s
     async function applyChangeLocked(job) {
         const isCurrent = () => enabled && book === job.book && getBook() === job.book && revision === job.revision;
         if (!isCurrent()) return;
-        // Use the live native data object, never an old cloned book snapshot.
-        const data = await loadBook(job.book);
+        // The production loader compares the native cache and fresh disk.
+        // Keep a separate baseline for the final pre-write conflict check.
+        const data = await loadForWrite(job.book);
+        const baseline = data == null ? null : JSON.parse(JSON.stringify(data));
         if (!isCurrent()) return;
         if (!data?.entries) throw new Error(uiText("현재 로어북의 항목을 불러오지 못했습니다."));
         const affected = new Set(job.uids.filter(uid => data.entries[uid]));
@@ -228,6 +233,9 @@ export function createLorebookBulkEditor({ getBook, getRows, getUid, loadBook, s
         applying = true;
         try {
             for (const uid of affected) patchEntry(data, uid, job.patch, setOriginal);
+            await saveBook(job.book, data, baseline);
+            // Do not refresh any other row until the complete write succeeds.
+            if (getBook() !== job.book) return;
             for (const row of getRows()) {
                 if (!affected.has(getUid(row))) continue;
                 const control = row.querySelector(FIELDS[job.field].selector);
@@ -248,7 +256,6 @@ export function createLorebookBulkEditor({ getBook, getRows, getUid, loadBook, s
                 // but make only one bulk save rather than one request per row.
                 refreshControl(control, row);
             }
-            await saveBook(job.book, data);
             if (getBook() === job.book) onApplied(job.book, data);
             if (isCurrent()) updateToolbar(uiText("선택한 {0}개 항목에 {1} 변경 적용", affected.size, uiText(FIELDS[job.field].label)));
         } finally {

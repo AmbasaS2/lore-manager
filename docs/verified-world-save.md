@@ -1,0 +1,6 @@
+# Verified Manager writes — 2026-11-30
+
+Scope: Lorebook Manager only; base 2e102ba8d2e8cfd5bda443ccee781d11bd977a8b.
+The ST 1.19.1 host's native save updates cache and emits WORLDINFO_UPDATED even when an HTTP response is unsuccessful. Explicit Manager bulk changes, multi-delete, navigator ordering and restore now share compare-before-write / read-back-after-write safety with shelf edits. A batch no longer lets the native first-row input save ahead of verification. Preserve unrelated STLO fields and the existing shared same-page lane. No new polling, observers, timers, schema, CSS or generation-path work.
+
+The server offers full-file edit, not conditional compare-and-swap. A true cross-device atomic lock is not claimed. Conflicts visible at preflight or read-back are rejected; a simultaneous edit strictly between compare and write is still possible. Native single-entry ST edits (including the native input API), other devices, and independent translation files are not made transactional by this patch. Backup restore retains its established translation-first behavior and reports partial restoration instead of success when original verification fails; the pre-restore safety backup must exist. No production installation or release modification. Rollback: revert this source commit, do not roll back user lorebooks.

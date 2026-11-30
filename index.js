@@ -16,7 +16,7 @@ import { extension_settings } from '../../../extensions.js';
 import { getTokenCountAsync, getTokenizerBestMatch, getTokenizerModel, tokenizers } from '../../../tokenizers.js';
 import { power_user } from '../../../power-user.js';
 import { getTextGenModel } from '../../../textgen-settings.js';
-import { loadWorldInfo, splitKeywordsAndRegexes, saveWorldInfo, setWIOriginalDataValue, deleteWIOriginalDataValue, updateWorldInfoList, worldInfoFilter, sortWorldInfoEntries, world_names, world_info, world_info_position } from '../../../world-info.js';
+import { loadWorldInfo, splitKeywordsAndRegexes, saveWorldInfo, setWIOriginalDataValue, deleteWIOriginalDataValue, updateWorldInfoList, worldInfoFilter, sortWorldInfoEntries, world_names, world_info, world_info_position, worldInfoCache } from '../../../world-info.js';
 import { Popup, POPUP_TYPE, POPUP_RESULT } from '../../../popup.js';
 import { showdown, DOMPurify } from '../../../../lib.js';
 import { isMobile } from '../../../RossAscends-mods.js';
@@ -25,6 +25,7 @@ import { linkedBooksForCharacter, isVisibleWorldOption } from './linked-books.js
 import { ConnectionManagerRequestService } from '../../shared.js';
 import { createLorebookBulkEditor } from './bulk-edit.js';
 import { withSlothLorebookWriteLane } from './slothWriteLane.js';
+import { createVerifiedWorldSaver } from './verified-world-save.js';
 import { createTranslationFallbackLookup } from './translation-lookup.js';
 import { createLoreTranslationStorage } from './translation-storage.js';
 import { translateLoreWithValidation } from './lore-translation.js';
@@ -44,12 +45,21 @@ function slothToastTitle(detail = '') {
 const EXTENSION_NAME = 'simple-lorebook';
 const translationFallbackLookup = createTranslationFallbackLookup();
 const VERSION = '1.4.85-ambasa.102';
+const verifiedWorldSaver = createVerifiedWorldSaver({
+    read: readServerLorebookForSave,
+    list: readServerLorebookNamesForSave,
+    load: loadWorldInfo,
+    save: saveWorldInfo,
+    cache: worldInfoCache,
+    onRecovered: (book, data) => eventSource.emit(event_types.WORLDINFO_UPDATED, book, data),
+});
 const entryBulkEditor = createLorebookBulkEditor({
     getBook: currentBookName,
     getRows: renderedEntries,
     getUid,
     loadBook: loadWorldInfo,
-    saveBook: (book, data) => saveWorldInfo(book, data, true),
+    loadForWrite: book => verifiedWorldSaver.prepare(book),
+    saveBook: (book, data, baseline) => verifiedWorldSaver.commit(book, data, baseline),
     withWriteLane: withSlothLorebookWriteLane,
     setOriginal: setWIOriginalDataValue,
     atDepth: world_info_position.atDepth,
@@ -70,7 +80,7 @@ const entryBulkEditor = createLorebookBulkEditor({
     onDelete: deleteSelectedEntries,
     onError(error) {
         console.error('🦥 Lorebook Manager', '[로어북 매니저] 선택 항목 변경 실패', error);
-        notify(uiText("선택 항목 변경에 실패했습니다. 설정을 확인하고 다시 시도해주세요."), 'error');
+        notify(error.message || uiText("선택 항목 변경에 실패했습니다. 설정을 확인하고 다시 시도해주세요."), 'error');
     },
 });
 const nativeConnectionFilterLists = new WeakMap();
@@ -3238,18 +3248,24 @@ async function restoreLorebookBackup(id, mode) {
     }
 
     return withSlothLorebookWriteLane(targetBook, async () => {
+    const baseline = await verifiedWorldSaver.prepare(targetBook, { create: mode !== 'current' });
     if (mode === 'current') {
-        const currentData = await loadWorldInfo(targetBook);
-        await createLorebookBackup(targetBook, { reason: 'before-restore', force: true, data: currentData });
-    } else if (existingLorebookNames().includes(targetBook)) {
-        throw new Error('같은 이름의 로어북이 이미 있습니다.');
+        const safety = await createLorebookBackup(targetBook, { reason: 'before-restore', force: true, data: baseline });
+        if (!['created', 'unchanged'].includes(safety?.status)) throw new Error('복원 전 안전 백업을 완료하지 못했습니다.');
     }
     state.backupRestoreInProgress = true;
     try {
         await translationFiles.ensureBook(targetBook);
+        await verifiedWorldSaver.assertUnchanged(targetBook, baseline);
         replaceLorebookTranslations(targetBook, backup.translations || []);
         await translationFiles.flushBook(targetBook);
-        await saveWorldInfo(targetBook, structuredClone(backup.lorebook), true);
+        try {
+            await verifiedWorldSaver.commit(targetBook, structuredClone(backup.lorebook), baseline);
+        } catch (error) {
+            // Translation and World Info files are separate host resources.
+            // Preserve the safety backup; never report partial restore as success.
+            throw new Error('원문 복원을 확인하지 못했습니다. 번역 파일은 먼저 복원되었을 수 있습니다. 안전 백업과 최신 파일을 확인해주세요. ' + error.message, { cause: error });
+        }
         if (mode !== 'current') await updateWorldInfoList();
     } finally {
         state.backupRestoreInProgress = false;
@@ -4374,7 +4390,8 @@ async function deleteSelectedEntries(selection) {
     if (confirmed !== POPUP_RESULT.AFFIRMATIVE) return;
     return withSlothLorebookWriteLane(selection.book, async () => {
     if (!entryBulkEditor.isCurrentSelection(selection)) return;
-    const data = await loadWorldInfo(selection.book);
+    const baseline = await verifiedWorldSaver.prepare(selection.book);
+    const data = structuredClone(baseline);
     if (!entryBulkEditor.isCurrentSelection(selection)) return;
     if (!data?.entries) throw new Error('삭제할 로어북을 불러오지 못했습니다.');
     const uids = selection.uids.filter(uid => data.entries[uid]);
@@ -4394,7 +4411,7 @@ async function deleteSelectedEntries(selection) {
         deleteWIOriginalDataValue(data, uid);
     }
     try {
-        await saveWorldInfo(selection.book, data, true);
+        await verifiedWorldSaver.commit(selection.book, data, baseline);
     } catch (error) {
         Object.assign(data.entries, removed);
         if (originalEntries) data.originalData.entries = originalEntries;
@@ -6252,7 +6269,8 @@ async function commitNavigatorOrder() {
     if (!book) return;
     return withSlothLorebookWriteLane(book, async () => {
     if (currentBookName() !== book || state.currentBook !== book) return;
-    const data = await loadWorldInfo(book);
+    const baseline = await verifiedWorldSaver.prepare(book);
+    const data = structuredClone(baseline);
     if (currentBookName() !== book || !data?.entries) return;
     const navList = document.getElementById('slb-nav-list');
     const entriesList = document.getElementById('world_popup_entries_list');
@@ -6285,19 +6303,20 @@ async function commitNavigatorOrder() {
         }
     });
 
-    // 실제 항목 DOM도 같은 순서로 재배치해 네이티브 정렬 결과와 동일한 상태로 만든다.
-    orderedUids.forEach(uid => entriesList.append(elements.get(uid)));
-
+    if (!changed) return;
+    await verifiedWorldSaver.commit(book, data, baseline);
+    if (currentBookName() !== book) return;
+    // Reorder native rows only after persisted data has been verified.
+    orderedUids.forEach(uid => {
+        const element = elements.get(uid);
+        if (element?.parentElement === entriesList) entriesList.append(element);
+    });
     state.navigatorDirty = true;
     scheduleEnhance();
-    if (!changed) return;
-    try {
-        await saveWorldInfo(book, data, true);
-        notify(uiText("항목 순서를 저장했습니다."), 'success');
-    } catch (error) {
+    notify(uiText("항목 순서를 저장했습니다."), 'success');
+    }).catch(error => {
         console.warn('🦥 Lorebook Manager', '[로어북 매니저] Failed to save entry order', error);
-        notify(uiText("항목 순서 저장에 실패했습니다."), 'error');
-    }
+        notify(error.message || uiText("항목 순서 저장에 실패했습니다."), 'error');
     });
 }
 
@@ -9834,23 +9853,39 @@ function librarySavedTranslation(book, entry) {
     };
 }
 
+async function readServerLorebookNamesForSave() {
+    const response = await fetch('/api/worldinfo/list', {
+        method: 'POST', headers: getRequestHeaders(), body: '{}', cache: 'no-store',
+    });
+    if (!response.ok) throw new Error(uiText("로어북을 불러오지 못했습니다."));
+    const data = await response.json();
+    if (!Array.isArray(data) || data.some(item => typeof item?.file_id !== 'string')) {
+        throw new Error(uiText("로어북을 불러오지 못했습니다."));
+    }
+    return data.map(item => item.file_id);
+}
+
 async function readServerLorebookForSave(book) {
     const response = await fetch('/api/worldinfo/get', {
         method: 'POST', headers: getRequestHeaders(), body: JSON.stringify({name: book}), cache: 'no-store',
     });
     if (!response.ok) throw new Error(uiText("로어북을 불러오지 못했습니다."));
     const data = await response.json();
-    if (!data?.entries) throw new Error(uiText("로어북을 불러오지 못했습니다."));
+    if (!data?.entries || typeof data.entries !== 'object' || Array.isArray(data.entries)) {
+        throw new Error(uiText("로어북을 불러오지 못했습니다."));
+    }
+    // A deleted book can be returned as a successful dummy {entries:{}}.
+    if (Object.keys(data).length === 1 && !Object.keys(data.entries).length
+        && !(await readServerLorebookNamesForSave()).includes(book)) {
+        throw new Error(uiText("로어북을 불러오지 못했습니다."));
+    }
     return data;
 }
 
 async function saveLibraryOriginal(book, uid, original, nextContent) {
     return withSlothLorebookWriteLane(book, async () => {
-    const fresh = await readServerLorebookForSave(book);
-    const cached = await loadWorldInfo(book);
-    if (JSON.stringify(cached) !== JSON.stringify(fresh)) {
-        throw new Error('다른 화면에서 로어북을 수정 중입니다. 변경 사항을 저장하고 다시 열어주세요.');
-    }
+    const baseline = await verifiedWorldSaver.prepare(book);
+    const fresh = structuredClone(baseline);
     const entry = fresh?.entries?.[uid] || Object.values(fresh?.entries || {})
         .find(item => item && String(item.uid) === String(uid));
     if (!entry) throw new Error('항목이 삭제되었거나 UID가 변경되어 저장하지 않았습니다.');
@@ -9864,11 +9899,7 @@ async function saveLibraryOriginal(book, uid, original, nextContent) {
     setWIOriginalDataValue(fresh, entry.uid, 'content', nextContent);
     // Use ST's own world-file save path. Do not change order, triggers,
     // position, recursion, or other fields in the original object.
-    await saveWorldInfo(book, fresh, true);
-    const verified = await readServerLorebookForSave(book);
-    if (JSON.stringify(verified) !== JSON.stringify(fresh)) {
-        throw new Error('로어북 저장 결과를 확인하지 못했습니다. 최신 내용을 다시 확인해주세요.');
-    }
+    const verified = await verifiedWorldSaver.commit(book, fresh, baseline);
     if (currentBookName() === book) document.getElementById('world_refresh')?.click();
     return verified;
     });

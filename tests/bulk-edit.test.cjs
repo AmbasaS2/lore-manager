@@ -113,11 +113,14 @@ for (const mobile of [false, true]) {
             const content = f.books.A.entries[1].content;
             await f.edit(0, 'order', '200');
             assert.equal(f.books.A.entries[1].order, 101, 'partial typing must not propagate');
+            assert.equal(f.books.A.entries[0].order, 100, 'partial typing must not write the first row');
+            assert.deepEqual(f.saves, [], 'no native write before verified bulk commit');
             await f.edit(0, 'order', '200', 'change');
             assert.equal(f.books.A.entries[1].order, 200);
             assert.equal(f.books.A.entries[1].depth, 5);
             assert.equal(f.books.A.originalData.entries[1].insertion_order, 200);
             assert.equal(f.saves.filter(x => x.startsWith('bulk')).length, 1);
+            assert.equal(f.saves.filter(x => x === 'native').length, 0, 'batch has no unverified first-row write');
             await f.edit(0, 'entryStateSelector', 'vectorized');
             assert.equal(f.books.A.entries[1].constant, false);
             assert.equal(f.books.A.entries[1].vectorized, true);
