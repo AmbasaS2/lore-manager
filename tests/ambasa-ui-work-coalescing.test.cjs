@@ -99,3 +99,70 @@ function verify(source, assert, test) {
 }
 
 verify(readFileSync(join(__dirname, '../index.js'), 'utf8'), assert, test);
+
+test('translation updates coalesce while minimized or editing, including concurrent native updates', () => {
+    const source = readFileSync(join(__dirname, '../library-shelf.js'), 'utf8');
+    const definitions = ['refreshTranslations', 'flushPendingExternalWorldUpdate', 'queuePendingExternalWorldUpdate', 'renderBook'].map(name => {
+        const match = source.match(new RegExp('^    function ' + name + '\\([^]*?^    }', 'm'));
+        assert.ok(match, name);
+        return match[0];
+    });
+    const api = new Function('stats', `
+        let minimized=true, edit=null, saving=false, currentBook='A', currentData={},
+            pendingExternalWorldUpdate=null, pendingExternalWorldFlush=false,
+            pendingTranslationRefresh=null, readerSearchOpen=false;
+        const jobs=[];
+        const isOpen=()=>true, invalidateTranslationSearch=()=>stats.invalidations++,
+            queueMicrotask=job=>jobs.push(job), onExternalWorldUpdate=()=>renderBook(),
+            getType=()=> 'general', overlay={querySelector(sel){
+                return sel==='.slb-library-body'?{dataset:{},replaceChildren(){stats.renders++},querySelector(){return null;}}:null;
+            }}, filtered=()=>[], readerContainer=()=>({append(){}}), element=()=>({}), doc={}, uiText=x=>x;
+        ` + definitions.join('\n') + `
+        return {
+            refresh:refreshTranslations,
+            restore(){minimized=false;flushPendingExternalWorldUpdate();},
+            minimize(){minimized=true;},
+            queue:queuePendingExternalWorldUpdate,
+            world(){pendingExternalWorldUpdate={book:'A',data:{}};},
+            edit(v){edit=v?{}:null;},
+            saving(v){saving=v;},
+            drain(){while(jobs.length)jobs.shift()();},
+            get pending(){return pendingTranslationRefresh;},
+            get queued(){return jobs.length;}
+        };
+    `);
+    const stats={renders:0,invalidations:0};
+    const reader=api(stats);
+    for(let i=0;i<10;i++)reader.refresh('A');
+    assert.equal(stats.renders,0);
+    assert.equal(stats.invalidations,10);
+    assert.equal(reader.queued,0);
+    reader.restore();
+    assert.equal(stats.renders,1);
+    assert.equal(reader.pending,null);
+    reader.minimize();
+    reader.refresh('A');
+    reader.world();
+    reader.restore();
+    assert.equal(stats.renders,2);
+    reader.edit(true);
+    reader.refresh('A');
+    assert.equal(stats.renders,2);
+    reader.edit(false);
+    reader.queue();reader.queue();
+    assert.equal(reader.queued,1);
+    reader.drain();
+    assert.equal(stats.renders,3);
+    reader.saving(true);
+    reader.refresh('A');
+    reader.queue();reader.drain();
+    assert.equal(stats.renders,3);
+    reader.saving(false);
+    reader.queue();reader.drain();
+    assert.equal(stats.renders,4);
+    reader.refresh('B');
+    assert.equal(stats.renders,4);
+    assert.equal(reader.pending,null);
+    reader.refresh('A');
+    assert.equal(stats.renders,5);
+});
