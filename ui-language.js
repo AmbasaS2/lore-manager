@@ -4,6 +4,19 @@ import { SETTINGS_UI } from './ui-language-settings.js';
 import { LIBRARY_UI } from './ui-language-library.js';
 import { EDITOR_UI } from './ui-language-editor.js';
 const EXTRA_UI = Object.freeze({
+  "다른 화면에서 로어북이 변경되었습니다. 저장하지 않았습니다. 변경 사항을 확인하고 다시 열어주세요.": [
+    "The lorebook changed in another view. Your changes were not saved. Check the latest version and reopen it.",
+    "別の画面でロアブックが変更されたため、保存しませんでした。最新の内容を確認してから開き直してください。",
+    "世界书已在其他界面中更改。未保存本次更改。请查看最新内容后重新打开。",
+    "世界書已在其他畫面中變更。這次的變更未儲存。請查看最新內容後重新開啟。",
+    "El lorebook cambió en otra vista. No se guardaron tus cambios. Revisa la versión más reciente y vuelve a abrirlo."
+  ],
+  "복원 전 안전 백업": ["Safety backup before restore", "復元前の安全バックアップ", "恢复前的安全备份", "還原前的安全備份", "Copia de seguridad antes de restaurar"],
+  "원문 전체 교체 전 안전 백업": ["Safety backup before replacing the full source", "原文の一括置換前の安全バックアップ", "替换全部原文前的安全备份", "取代全部原文前的安全備份", "Copia de seguridad antes de reemplazar el original completo"],
+  "수동 백업": ["Manual backup", "手動バックアップ", "手动备份", "手動備份", "Copia de seguridad manual"],
+  "가져온 백업": ["Imported backup", "インポートしたバックアップ", "导入的备份", "匯入的備份", "Copia de seguridad importada"],
+  "열 때 기준 백업": ["Backup on open", "開いたときのバックアップ", "打开时的备份", "開啟時的備份", "Copia de seguridad al abrir"],
+  "수정 후 자동 백업": ["Automatic backup after editing", "編集後の自動バックアップ", "编辑后的自动备份", "編輯後的自動備份", "Copia de seguridad automática tras editar"],
   "삭제": [
     "Delete",
     "削除",
