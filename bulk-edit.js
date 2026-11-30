@@ -230,12 +230,14 @@ export function createLorebookBulkEditor({ getBook, getRows, getUid, loadBook, s
         if (!data?.entries) throw new Error(uiText("현재 로어북의 항목을 불러오지 못했습니다."));
         const affected = new Set(job.uids.filter(uid => data.entries[uid]));
         if (affected.size < 2) return;
+        for (const uid of affected) patchEntry(data, uid, job.patch, setOriginal);
+        await saveBook(job.book, data, baseline);
+        // Real user input while an asynchronous save is pending still enters
+        // the queue. Only suppress re-entrant events from synchronous noSave
+        // UI refreshes; otherwise a second click could bypass verification.
+        if (getBook() !== job.book) return;
         applying = true;
         try {
-            for (const uid of affected) patchEntry(data, uid, job.patch, setOriginal);
-            await saveBook(job.book, data, baseline);
-            // Do not refresh any other row until the complete write succeeds.
-            if (getBook() !== job.book) return;
             for (const row of getRows()) {
                 if (!affected.has(getUid(row))) continue;
                 const control = row.querySelector(FIELDS[job.field].selector);

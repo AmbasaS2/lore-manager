@@ -24,6 +24,7 @@ function setup(mobile = false, onDelete = undefined) {
     }]));
     const saves = [], errors = [];
     let load = async name => books[name];
+    let save = async name => { saves.push(`bulk:${name}`); };
     const popup = document.getElementById('world_popup');
     let list = document.getElementById('world_popup_entries_list');
     const rows = () => [...list.querySelectorAll('.world_entry')];
@@ -59,7 +60,7 @@ function setup(mobile = false, onDelete = undefined) {
     }
     const editor = w.makeBulk({
         getBook: () => book, getRows: rows, getUid: row => row.dataset.uid,
-        loadBook: name => load(name), saveBook: async name => { saves.push(`bulk:${name}`); },
+        loadBook: name => load(name), saveBook: (...args) => save(...args),
         setOriginal, atDepth: 4, refreshControl: control => $(control).trigger('input', { noSave: true }),
         onDelete, onApplied() {}, onLayout() {}, onError: error => errors.push(error.message),
     });
@@ -95,7 +96,7 @@ function setup(mobile = false, onDelete = undefined) {
         await flush();
     }
     return { w, document, books, saves, errors, editor, render, query, rows, control, mode, choose, edit,
-        setLoad: fn => { load = fn; },
+        setLoad: fn => { load = fn; }, setSave: fn => { save = fn; },
         switchBook: name => { book = name; editor.reset(name); render(); },
         replaceList() { const next = list.cloneNode(false); list.replaceWith(next); list = next; render(); },
         close: () => dom.window.close(),
@@ -287,4 +288,31 @@ test('selected delete intercepts native handler once, while unselected delete st
         finish(); await flush();
         f.mode(); buttons[0].click(); assert.equal(native, 2);
     } finally { f.close(); }
+});
+
+
+test('second selected edit during pending save stays in verified queue rather than native writer', async () => {
+    const f = setup();
+    let release;
+    try {
+        f.mode(); f.choose(0); f.choose(1);
+        let count = 0;
+        f.setSave(async name => {
+            f.saves.push('bulk:' + name);
+            if (++count === 1) await new Promise(resolve => { release = resolve; });
+        });
+        await f.edit(0, 'entryStateSelector', 'vectorized');
+        assert.equal(count, 1);
+        assert.ok(release, 'first verified write pending');
+        await f.edit(0, 'entryStateSelector', 'constant');
+        assert.equal(count, 1, 'second write queued');
+        assert.equal(f.saves.filter(x => x === 'native').length, 0);
+        release(); await flush(); await flush();
+        assert.equal(count, 2);
+        assert.equal(f.saves.filter(x => x === 'native').length, 0);
+        assert.equal(f.books.A.entries[0].constant, true);
+        assert.equal(f.books.A.entries[1].constant, true);
+        assert.equal(f.books.A.entries[0].vectorized, false);
+        assert.deepEqual(f.errors, []);
+    } finally { release?.(); f.close(); }
 });
