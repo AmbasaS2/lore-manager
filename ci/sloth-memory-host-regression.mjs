@@ -12,7 +12,7 @@ const repo=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const host=path.resolve(process.env.STLO_HOST_DIR??'');
 const stloRepo=path.resolve(process.env.STLO_REPO_DIR??'');
 const wiiRepo=path.resolve(process.env.WII_REPO_DIR??'');
-for(const root of [stloRepo,wiiRepo])if(!fs.existsSync(path.join(root,'manifest.json')))throw Error('Missing pinned companion checkout');
+for(const root of [stloRepo,wiiRepo])if(!fs.existsSync(path.join(root,'manifest.json')))throw Error('Missing companion checkout');
 const pw=process.env.STLO_PLAYWRIGHT_MODULE;
 if(!pw||!fs.existsSync(path.join(host,'server.js')))throw Error('Set STLO_HOST_DIR and STLO_PLAYWRIGHT_MODULE to disposable dependencies.');
 const {chromium}=await import(pathToFileURL(pw));
@@ -65,11 +65,16 @@ function configure(caseId,home){
  s.extension_settings.worldInfoInfo={linkLoreLibrary:true,showTokenTotal:false};
  s.extension_settings['simple-lorebook']={managerMode:'standard',showBulkEditToolbar:true,translateMissingOnOpen:false,autoTranslateSource:false,autoBackupEnabled:false};
  s.oai_settings.squash_system_messages=false;
- s.world_info_settings={...s.world_info_settings,world_info_budget:50,world_info_recursive:false,world_info:{globalSelect:[],charLore:[{name:'Mara',extraBooks:[aBook,memoryBook]},{name:'Nora',extraBooks:[bBook]}]}};
- const a={stlo:{jevRecall:true,budgetMode:'fixed',budget:500},entries:Object.fromEntries(harbor.map(e=>[e.uid,e]))};
+ s.world_info_settings={...s.world_info_settings,world_info_budget:50,world_info_recursive:false,world_info:{globalSelect:caseId==='group'?[aBook,memoryBook]:[],charLore:['group','au'].includes(caseId)?[]:[{name:'Mara',extraBooks:[aBook,memoryBook]},{name:'Nora',extraBooks:[bBook]}]}};
+ if(caseId==='vector'){
+   Object.assign(s.extension_settings.vectors,{source:'transformers',enabled_world_info:true,enabled_for_all:false,max_entries:5,query:2});
+   s.extension_settings.stlo.jevByCharacter={[avatar]:false,[other]:false};
+ }
+ const a={stlo:{jevRecall:caseId!=='vector',budgetMode:'fixed',budget:500},entries:Object.fromEntries(harbor.map(e=>[e.uid,e]))};
  if(caseId==='group')a.stlo.characterOverrides={Mara:{budgetMode:'fixed',budget:45},Nora:{budgetMode:'fixed',budget:500}};
  write(path.join(home,'worlds',aBook+'.json'),a);
- write(path.join(home,'worlds',memoryBook+'.json'),{stlo:{jevRecall:true,budgetMode:'fixed',budget:500},entries:Object.fromEntries(memory.map(e=>[e.uid,e]))});
+ const memoryEntries=caseId==='vector'?[...memory,fixture(5,'MEMORY_IRRELEVANT','MEMORY_IRRELEVANT: A distant unrelated tower.',{vectorized:true})]:memory;
+ write(path.join(home,'worlds',memoryBook+'.json'),{stlo:{jevRecall:caseId!=='vector',budgetMode:'fixed',budget:500},entries:Object.fromEntries(memoryEntries.map(e=>[e.uid,e]))});
  write(path.join(home,'worlds',bBook+'.json'),{stlo:{jevRecall:true,budgetMode:'fixed',budget:500},entries:Object.fromEntries(alternate.map(e=>[e.uid,e]))});
  const rows=[{name:'Mara',is_user:false,is_system:false,mes:'The archive is open.',send_date:1700000200000,extra:{}},{name:'Ellis',is_user:true,is_system:false,mes:'What should we remember?',send_date:1700000200001,extra:{}},{name:'Mara',is_user:false,is_system:false,mes:'I examine the seal.',send_date:1700000200002,extra:{}}];
  const chat=(world,group=false)=>[{user_name:'Ellis',character_name:group?'unused':'Mara',chat_metadata:world?{world_info:world}:{}},...rows.map(row=>group&&!row.is_user?{...row,original_avatar:avatar,force_avatar:'/characters/'+avatar}:row)].map(x=>JSON.stringify(x)).join('\n')+'\n';
@@ -83,7 +88,8 @@ function configure(caseId,home){
  }
  write(path.join(home,'settings.json'),s);
 }
-const cases=process.argv.slice(2).length?process.argv.slice(2):['desktop','mobile'];
+const cases=process.argv.slice(2).length?process.argv.slice(2):['desktop','mobile','group','au','lifecycle','vector'];
+assert.ok(cases.every(id=>['desktop','mobile','group','au','lifecycle','vector'].includes(id)),'Unknown test case');
 const cfg=path.join(root,'config.yaml');
 fs.copyFileSync(path.join(host,'default/config.yaml'),cfg);
 let browser;
@@ -96,14 +102,15 @@ try{
    const sf=path.join(home,'settings.json');
    const stlo=()=>read(sf).extension_settings.stlo;
    const baseline=JSON.stringify(stlo());
-   const before=[aBook,bBook].map(n=>digest(path.join(home,'worlds',n+'.json')));
+   const before=[aBook,bBook,memoryBook].map(n=>digest(path.join(home,'worlds',n+'.json')));
    const log=fs.openSync(path.join(evidence,caseId+'-host.log'),'w');
    const server=spawn(process.execPath,['server.js','--configPath',cfg,'--dataRoot',data,'--port',String(port),'--browserLaunchEnabled','false'],{cwd:host,stdio:['ignore',log,log]});
    const result={caseId,decisions:[],rp:[],errors:[]};
    let phase='startup';
    const context=await browser.newContext({viewport:{width:caseId==='mobile'?390:1280,height:900},locale:'en-US',serviceWorkers:'block'});
    const page=await context.newPage();page.setDefaultTimeout(15000);
-   let fail=caseId==='cancel',delay=caseId==='stop',pending=false;
+   let fail=false,delay=false,pending=false,skipOld=false;
+   const vectorCollections=new Map();
    try{
      let ready=false;
      for(let n=0;n<180;n++){if(await fetch(url+'/version',{signal:AbortSignal.timeout(1500)}).then(r=>r.ok).catch(()=>false)){ready=true;break;}if(server.exitCode!==null)break;await pause(500);}
@@ -127,14 +134,31 @@ try{
            result.decisions.push({books:[...new Set(candidates.map(([,e])=>e.book))],titles:candidates.map(([,e])=>e.title),failed:fail});
            if(fail){fail=false;return route.fulfill({status:503,json:{error:{message:'Synthetic unavailable'}}});}
            if(delay){delay=false;pending=true;await pause(2500);}
-           const answers=Object.fromEntries(candidates.map(([key])=>[key,{choice:'include',probabilities:{include:.95,skip:.05}}]));
+           const answers=Object.fromEntries(candidates.map(([key,entry])=>[key,skipOld&&entry.title==='MEMORY_OLD'?{choice:'skip',probabilities:{include:.05,skip:.95}}:{choice:'include',probabilities:{include:.95,skip:.05}}]));
            try{return await route.fulfill({json:{choices:[{message:{content:JSON.stringify({answers})},finish_reason:'stop'}]}});}catch{return;}
          }
          const content=(body.messages??[]).map(m=>typeof m.content==='string'?m.content:JSON.stringify(m.content??'')).join('\n');
          result.rp.push({markers:[...new Set(content.match(/(?:HARBOR|MEMORY|AU)_[A-Z0-9_]+/g)||[])],editedCore:content.includes(newCore)});
-         return route.fulfill({json:{choices:[{index:0,message:{role:'assistant',content:'Offline fixture reply.'},finish_reason:'stop'}]}});
+         return route.fulfill({json:{choices:[{index:0,message:{role:'assistant',content:'Offline fixture reply '+result.rp.length+'.'},finish_reason:'stop'}]}});
        }
-       if(u.pathname.startsWith('/api/vector/'))return route.fulfill({json:{}});
+       if(u.pathname.startsWith('/api/vector/')){
+         if(caseId!=='vector')return route.fulfill({json:{}});
+         const data=route.request().postDataJSON(),name=data?.collectionId;
+         if(u.pathname.endsWith('/list'))return route.fulfill({json:(vectorCollections.get(name)??[]).map(x=>x.hash)});
+         if(u.pathname.endsWith('/insert')){
+           vectorCollections.set(name,[...(vectorCollections.get(name)??[]),...data.items]);
+           return route.fulfill({json:{}});
+         }
+         if(u.pathname.endsWith('/query-multi')){
+           const hits=Object.fromEntries(data.collectionIds.map(id=>{
+             const selected=(vectorCollections.get(id)??[]).filter(x=>x.text.startsWith('MEMORY_OLD:'));
+             return [id,{hashes:selected.map(x=>x.hash),metadata:selected}];
+           }));
+           result.vectorQuery={collections:data.collectionIds.length,indexed:[...vectorCollections.values()].flat().map(x=>x.text.split(':')[0]),selected:Object.values(hits).flatMap(x=>x.metadata.map(m=>m.text.split(':')[0]))};
+           return route.fulfill({json:hits});
+         }
+         throw Error('Unexpected vector endpoint: '+u.pathname);
+       }
        return route.continue();
      });
      async function openPage(){
@@ -173,6 +197,139 @@ try{
        },title);
        await waitDisk(aBook,book=>book.entries[uid]?.comment===title,'native title '+uid);
      };
+     // Compare verified WorldInfo Info rows to the actual RP request.
+     const panelMarkers=()=>page.evaluate(()=>{
+       const w=window.STWII;
+       if(!w.panel.classList.contains('stwii--isActive'))w.trigger.click();
+       return [...new Set([...w.panel.querySelectorAll('.stwii--actionable')].flatMap(el=>el.textContent.match(/(?:HARBOR|MEMORY|AU)_[A-Z0-9_]+/g)??[]))].sort();
+     });
+     const assertPanel=async(markers)=>{
+       const expected=[...markers].sort();
+       let actual;
+       for(let n=0;n<40;n++){
+         actual=await panelMarkers();
+         if(JSON.stringify(actual)===JSON.stringify(expected))return actual;
+         await pause(100);
+       }
+       assert.deepEqual(actual,expected,'WorldInfo Info verified rows must match intercepted RP prompt');
+     };
+     const successfulSend=async()=>{
+       await send();await done();
+       assert.equal(await page.evaluate(()=>window.fixtureError),null,'generation rejected');
+     };
+     const checkNoWrites=()=>assert.ok([aBook,bBook,memoryBook].every((name,i)=>digest(bookPath(name))===before[i]),'generation must not modify stored lorebooks');
+     if(caseId==='group'){
+       phase='group drafts and per-member budgets';
+       await successfulSend();
+       result.drafts=await page.evaluate(()=>window.drafts);
+       result.ends=await page.evaluate(()=>window.ends);
+       assert.equal(result.rp.length,2);
+       assert.equal(result.decisions.length,2);
+       assert.deepEqual(result.drafts,[{avatar,cleared:true},{avatar:other,cleared:true}]);
+       assert.ok(result.rp[0].markers.includes('HARBOR_CORE'));
+       assert.ok(!result.rp[0].markers.includes('HARBOR_DETAIL'),'first member budget must exclude long entry');
+       assert.ok(result.rp[1].markers.includes('HARBOR_DETAIL'),'second member budget must admit long entry');
+       for(const rp of result.rp)assert.ok(['MEMORY_SCENE_ONE','MEMORY_SCENE_TWO','MEMORY_SCENE_THREE'].every(x=>rp.markers.includes(x)));
+       assert.ok(result.rp.every(rp=>rp.markers.every(x=>!x.startsWith('AU_'))));
+       assert.equal(new Set(result.ends).size,2,'each member must have a different generation');
+       result.panel=await assertPanel(result.rp[1].markers);
+       checkNoWrites();
+     }else if(caseId==='au'){
+       phase='same-character alternate chat';
+       await successfulSend();
+       const a=await handle();
+       await assertPanel(result.rp[0].markers);
+       const switchChat=async(name,world)=>{
+         await page.evaluate(async n=>{await SillyTavern.getContext().openCharacterChat(n);},name);
+         await page.waitForFunction(({name,world})=>{const c=SillyTavern.getContext();return c.getCurrentChatId()===name&&c.chatMetadata.world_info===world;},{name,world});
+         assert.equal(await handle(),null,'STLO prior run not cleared');
+         await assertPanel([]);
+       };
+       await switchChat(altChat,bBook);
+       await successfulSend();
+       const b=await handle();
+       await assertPanel(result.rp[1].markers);
+       await switchChat(baseChat,aBook);
+       await successfulSend();
+       result.handles=[a,b,await handle()];
+       assert.ok(result.handles.every(Boolean));
+       assert.equal(new Set(result.handles).size,3);
+       assert.equal(result.rp.length,3);
+       for(let i=0;i<3;i++){
+         const prefix=i===1?'AU_':'HARBOR_';
+         assert.equal(result.rp[i].markers.length,3);
+         assert.ok(result.rp[i].markers.every(x=>x.startsWith(prefix)),'alternate chat contamination');
+         assert.deepEqual(result.decisions[i].books,[i===1?bBook:aBook]);
+       }
+       result.panel=await assertPanel(result.rp[2].markers);
+       checkNoWrites();
+     }else if(caseId==='lifecycle'){
+       phase='baseline generation';
+       await successfulSend();
+       assert.equal(result.rp.length,1);
+       await assertPanel(result.rp[0].markers);
+       phase='Jev failure and user cancel';
+       fail=true;
+       await send();
+       const failure=page.locator('dialog[open]').filter({hasText:'Jev memory recall failed'}).last();
+       await failure.waitFor({state:'visible',timeout:20000});
+       await failure.locator('.popup-button-cancel').click();
+       await done();
+       assert.equal(result.rp.length,1,'cancel must not start RP');
+       assert.equal(await handle(),null);
+       await assertPanel([]);
+       phase='stop during pending Jev request';
+       delay=true;pending=false;
+       await send();
+       for(let n=0;n<100&&!pending;n++)await pause(100);
+       assert.ok(pending,'pending Jev request');
+       await page.evaluate(async()=>{const h=await import('/script.js');h.stopGeneration();});
+       await done();
+       assert.equal(result.rp.length,1,'stopped recall must not start RP');
+       assert.equal(await handle(),null);
+       await assertPanel([]);
+       phase='generation after cancellation';
+       await successfulSend();
+       assert.equal(result.rp.length,2);
+       assert.ok(result.rp[1].markers.includes('MEMORY_OLD'));
+       await assertPanel(result.rp[1].markers);
+       const priorHandle=await handle();
+       phase='generate new swipe';
+       skipOld=true;
+       const previous=await page.evaluate(()=>{const c=SillyTavern.getContext();return {length:c.chat.length,id:c.chat.at(-1).swipe_id??0,text:c.chat.at(-1).mes};});
+       await page.locator('#chat .last_mes .swipe_right').evaluate(e=>e.click());
+       await page.waitForFunction(({id,text})=>{const m=SillyTavern.getContext().chat.at(-1);return m.swipe_id>id&&m.mes!==text&&m.mes==='Offline fixture reply 3.';},previous,{timeout:45000});
+       await pause(400);
+       assert.equal(result.rp.length,3);
+       assert.ok(!result.rp[2].markers.includes('MEMORY_OLD'),'new swipe reused old recall');
+       assert.ok(['HARBOR_CORE','MEMORY_SCENE_ONE','MEMORY_SCENE_TWO','MEMORY_SCENE_THREE'].every(x=>result.rp[2].markers.includes(x)));
+       const newHandle=await handle();
+       assert.ok(newHandle&&newHandle!==priorHandle);
+       await assertPanel(result.rp[2].markers);
+       phase='select existing swipe (no generation)';
+       await page.locator('#chat .last_mes .swipe_left').evaluate(e=>e.click());
+       await page.waitForFunction(({length,id,text})=>{const c=SillyTavern.getContext();return c.chat.length===length&&c.chat.at(-1).swipe_id===id&&c.chat.at(-1).mes===text;},previous,{timeout:15000});
+       assert.equal(result.rp.length,3);
+       result.swipe={previous:previous.id,newHandle,priorHandle,selectedExisting:true};
+       checkNoWrites();
+     }else if(caseId==='vector'){
+       phase='native World Info vector indexing and recall (no Jev)';
+       await successfulSend();
+       assert.equal(result.rp.length,1);
+       assert.equal(result.decisions.length,0,'native vector scenario must not call Jev');
+       assert.ok(result.vectorQuery,'native vector query must be observed');
+       assert.deepEqual(result.vectorQuery.indexed.sort(),['MEMORY_IRRELEVANT','MEMORY_OLD']);
+       assert.deepEqual(result.vectorQuery.selected,['MEMORY_OLD']);
+       assert.ok(['HARBOR_CORE','MEMORY_SCENE_ONE','MEMORY_SCENE_TWO','MEMORY_SCENE_THREE','MEMORY_OLD'].every(x=>result.rp[0].markers.includes(x)));
+       assert.ok(!result.rp[0].markers.includes('MEMORY_IRRELEVANT'));
+       result.panel=await assertPanel(result.rp[0].markers);
+       checkNoWrites();
+     }
+     if(!['desktop','mobile'].includes(caseId)){
+       assert.equal(result.errors.length,0,'Uncaught browser errors: '+JSON.stringify(result.errors));
+       result.pass=true;
+       continue;
+     }
      phase="normalize fixture schema";
      // Match the real host's full entry schema before exercising native handlers.
      // All files and writes in this test are synthetic and disposable.

@@ -16,6 +16,16 @@ jobs:
   host:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: editing
+            cases: 'desktop mobile'
+          - suite: isolation
+            cases: 'group au'
+          - suite: lifecycle
+            cases: 'lifecycle vector'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -53,17 +63,17 @@ jobs:
           npm ci --omit=dev --no-audit --no-fund
           npm install --prefix "$RUNNER_TEMP/stlo-browser" --no-audit --no-fund playwright@1.56.1
           "$RUNNER_TEMP/stlo-browser/node_modules/.bin/playwright" install --with-deps chromium
-      - name: Verify desktop and mobile-width save and injection paths
+      - name: Verify ${{ matrix.suite }} on isolated host
         env:
           STLO_HOST_DIR: ${{ github.workspace }}/.host-fixture
           STLO_REPO_DIR: ${{ github.workspace }}/.stlo-fixture
           WII_REPO_DIR: ${{ github.workspace }}/.wii-fixture
           STLO_PLAYWRIGHT_MODULE: ${{ runner.temp }}/stlo-browser/node_modules/playwright/index.mjs
           STLO_HOST_EVIDENCE: ${{ runner.temp }}/sloth-memory-evidence
-        run: node ci/sloth-memory-host-regression.mjs
+        run: node ci/sloth-memory-host-regression.mjs ${{ matrix.cases }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: sloth-memory-host-evidence
+          name: sloth-memory-host-evidence-${{ matrix.suite }}
           path: ${{ runner.temp }}/sloth-memory-evidence
           retention-days: 7
