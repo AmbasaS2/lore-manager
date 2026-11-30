@@ -48,7 +48,7 @@ function patchEntry(data, uid, patch, setOriginal) {
 }
 
 export function createLorebookBulkEditor({ getBook, getRows, getUid, loadBook, saveBook,
-    setOriginal, atDepth, refreshControl, onApplied, onLayout, onError, onDelete,
+    setOriginal, atDepth, refreshControl, onApplied = () => {}, onLayout, onError, onDelete,
     withWriteLane = (_book, task) => task(), loadForWrite = loadBook }) {
     let book = '';
     let enabled = false;
@@ -238,7 +238,7 @@ export function createLorebookBulkEditor({ getBook, getRows, getUid, loadBook, s
         if (getBook() !== job.book) return;
         applying = true;
         try {
-            for (const row of getRows()) {
+            for (const row of refreshControl ? getRows() : []) {
                 if (!affected.has(getUid(row))) continue;
                 const control = row.querySelector(FIELDS[job.field].selector);
                 if (!control) continue;

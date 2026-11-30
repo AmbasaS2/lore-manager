@@ -37,6 +37,7 @@ function fixture(groupModule = null) {
         list: async () => ['A'],
         load: async () => structuredClone(cache.get('A') ?? data),
         cache,
+        onCommitted: async () => { events.push('redraw'); },
         save: async (name, next, immediate) => {
             cache.set(name, structuredClone(next));
             const result = await save(name, next, immediate);
