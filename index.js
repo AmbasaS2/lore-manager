@@ -30,6 +30,7 @@ import { selectedNativeWorld, rebindNativeWorldAfterWrite } from './native-edito
 import { createTranslationFallbackLookup } from './translation-lookup.js';
 import { createLoreTranslationStorage } from './translation-storage.js';
 import { translateLoreWithValidation } from './lore-translation.js';
+import { createSideDraftTranslationBridge } from './side-draft-translation-bridge.js';
 import { translateLoreFieldsBatch } from './lore-translation-batch.js';
 import { planLoreEntryGroups, translateLoreEntryGroup } from './lore-entry-batch.js';
 import { compactNativeSort, enableNativeEntryDrag } from './native-controls.js';
@@ -10554,6 +10555,23 @@ jQuery(() => {
     window.__slbLoreLibraryBridge = Object.freeze({
         apiVersion: 1,
         openEntry: openStandaloneLibraryEntry,
+    });
+    // Optional, click-time translation bridge for Memory Books. The manager
+    // owns the provider, language pair and existing translation-file writer.
+    window.__slbSideDraftTranslationBridge = createSideDraftTranslationBridge({
+        canTranslate,
+        ensureBook: book => translationFiles.ensureBook(book),
+        getPair: getEntryLanguagePair,
+        getDefaultPair: () => resolveConfiguredLorePair(getSettings(), getCurrentLocale()),
+        snapshot: (book, uid) => {
+            const settings = getSettings(), key = translationKey(book, uid);
+            return { record: settings.translations[key] ?? null, pair: settings.entryLanguagePairs[key] ?? null };
+        },
+        translate: (source, language, signal) => translateText(source, language, null, { signal, field: 'content' }),
+        withWriteLane: withSlothLorebookWriteLane,
+        readBook: book => verifiedWorldSaver.prepare(book),
+        writeRecord: (book, uid, source, translated, pair) => saveTranslationRecord(book, uid, source, translated, { ...pair, markSynced: true }),
+        flushBook: book => translationFiles.flushBook(book),
     });
     // The wand menu belongs to ST, not to the WorldInfo editor. Register
     // independently: the editor may initialize later or stop before its
