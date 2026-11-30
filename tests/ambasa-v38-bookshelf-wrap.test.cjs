@@ -45,5 +45,5 @@ test('writing modes, translations, tags and original save path remain unchanged'
     assert.match(shelf,/function saveBookTags\(/);
     assert.match(shelf,/function renderBookTagPanel\(/);
     assert.match(shelf,/function selectBook\(/);
-    assert.match(js,/saveWorldInfo\(book,\s*fresh,\s*true\)/);
+    assert.match(js,/verifiedWorldSaver\.commit\(book, fresh, baseline\)/);
 });

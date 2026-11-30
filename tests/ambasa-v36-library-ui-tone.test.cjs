@@ -33,7 +33,7 @@ test('text-only change preserves key actions, stored data model and four book ty
   assert.match(shelf,/function renderIndex\(/);
   assert.match(shelf,/function saveEdit\(/);
   assert.match(shelf,/action === 'translate'/);
-  assert.match(index,/saveWorldInfo\(book, fresh, true\)/);
+  assert.match(index,/verifiedWorldSaver\.commit\(book, fresh, baseline\)/);
   assert.match(index,/translationFiles\.flushBook\(book\)/);
   assert.match(index,/getTheme: \(\) => \['antique', 'mac', 'blackberry', 'ebook'\]/);
 });

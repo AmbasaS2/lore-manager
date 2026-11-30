@@ -121,7 +121,7 @@ test('standalone theme is lazy loaded on menu click; not an always-on stylesheet
     assert.doesNotMatch(source, /setInterval\(.*standaloneLibrary/);
     assert.match(source, /function saveLibraryOriginal/);
     assert.match(source, /setWIOriginalDataValue\(fresh, entry\.uid, 'content', nextContent\)/);
-    assert.match(source, /saveWorldInfo\(book, fresh, true\)/);
+    assert.match(source, /verifiedWorldSaver\.commit\(book, fresh, baseline\)/);
 });
 
 test('advanced action targets exact UID and opens activation settings without touching other entries', () => {
@@ -169,21 +169,24 @@ test('original content save uses ST compatibility copy, preserves triggers, reje
         originalData: { entries: [{ uid: 2, content:'before', constant:true, probability:73, excludeRecursion:true }] }
     };
     w.withSlothLorebookWriteLane = (await import('../slothWriteLane.js')).withSlothLorebookWriteLane;
+    w.createVerifiedWorldSaver = (await import('../verified-world-save.js')).createVerifiedWorldSaver;
+    w.structuredClone = structuredClone;
     w.eval([
         'const original=' + JSON.stringify(original) + ';',
-        'let saves=0,refreshes=0; let disk=JSON.parse(JSON.stringify(original)); let failReadBack=false;',
+        'let saves=0,refreshes=0; let disk=JSON.parse(JSON.stringify(original)); let failReadBack=false; const cache=new Map([["Example", structuredClone(original)]]);',
         'document.getElementById("world_refresh").addEventListener("click",()=>refreshes++);',
         'const currentBookName=()=>"Example";',
-        'const loadWorldInfo=async()=>original;',
+        'const loadWorldInfo=async()=>structuredClone(cache.get("Example") ?? disk);',
         'const getRequestHeaders=()=>({}); const uiText=text=>text;',
         'const fetch=async()=>({ok:true,json:async()=>JSON.parse(JSON.stringify(disk))});',
         prod('readServerLorebookForSave'),
-        'const saveWorldInfo=async(name,data,force)=>{if(name!=="Example"||!force)throw Error("wrong save");saves++;Object.assign(original,data);if(!failReadBack)disk=JSON.parse(JSON.stringify(data));};',
+        'const saveWorldInfo=async(name,data,force)=>{if(name!=="Example"||!force)throw Error("wrong save");saves++;cache.set(name,structuredClone(data));if(!failReadBack)disk=structuredClone(data);};',
+        'const verifiedWorldSaver=createVerifiedWorldSaver({read:readServerLorebookForSave,list:async()=>["Example"],load:loadWorldInfo,save:saveWorldInfo,cache});',
         'window.failReadBack=()=>{failReadBack=true;};',
         'const setWIOriginalDataValue=(data,uid,key,value)=>{const item=data.originalData.entries.find(x=>x.uid===uid);item[key]=value;};',
         prod('saveLibraryOriginal').replace('async function','async function'),
         'window.save=saveLibraryOriginal;',
-        'window.stats=()=>({saves,refreshes,original});'
+        'window.stats=()=>({saves,refreshes,original:disk,cache:cache.get("Example")});'
     ].join('\n'));
     try {
         await assert.rejects(w.save('Example','2','stale','new'), /다른 화면에서 원문이 변경/);
@@ -198,5 +201,7 @@ test('original content save uses ST compatibility copy, preserves triggers, reje
         w.failReadBack();
         await assert.rejects(w.save('Example','2','edited content','unverified'),/저장 결과를 확인하지 못했습니다/);
         assert.equal(w.stats().refreshes,1,'an unverified write must not refresh as success');
+        assert.equal(w.stats().original.entries[2].content,'edited content');
+        assert.equal(w.stats().cache.entries[2].content,'edited content','failed write does not poison cache');
     } finally { w.close(); }
 });
