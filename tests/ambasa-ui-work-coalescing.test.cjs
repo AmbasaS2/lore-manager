@@ -1,0 +1,101 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
+
+function verify(source, assert, test) {
+    function bind(name, context) {
+        const match = source.match(new RegExp('^function ' + name + '\\([^]*?^}', 'm'));
+        assert.ok(match, name);
+        return new Function(...Object.keys(context), match[0] + '\nreturn ' + name)(...Object.values(context));
+    }
+    test('native filter click emits both save events but renders only once; external updates still sync', () => {
+        class Element {
+            constructor() { this.children = []; this.dataset = {}; this.listeners = {}; this.classList = {add(){},contains(){return false;}}; }
+            setAttribute(){}
+            append(...children){this.children.push(...children);}
+            replaceChildren(){this.children=[];}
+            addEventListener(name, fn){this.listeners[name]=fn;}
+            querySelectorAll(){return this.children.flatMap(c => c instanceof Input ? [c] : c.querySelectorAll());}
+        }
+        class Input extends Element {}
+        const select = new Element(), native = [{value:'a',text:'A',selected:false},{value:'b',text:'B',selected:false}];
+        select.name = 'characterFilter';
+        Object.defineProperty(select,'options',{get(){reads++;return native;}});
+        let reads=0, list, observer, events=[];
+        select.insertAdjacentElement=(_where,element)=>{list=element;};
+        let eventHandler;
+        function jq() {
+            return {on(_names,fn){eventHandler=fn;},trigger(name){events.push(name); if(name==='change')native[1].selected=true; eventHandler();return this;}};
+        }
+        const fn=bind('useNativeConnectionFilterLists',{
+            document:{createElement:tag=>tag==='input'?new Input():new Element()},
+            jQuery:jq, uiText:x=>x, HTMLInputElement:Input, nativeConnectionFilterLists:new WeakMap(),
+            MutationObserver:class {constructor(cb){observer=cb;}observe(){}}
+        });
+        fn({querySelectorAll:selector=>selector.includes('select[multiple]')?[select]:[]});
+        const inputs=list.querySelectorAll('input');
+        reads=0;inputs[0].checked=true;list.listeners.change({target:inputs[0]});
+        assert.deepEqual(events,['input','change']);
+        assert.equal(reads,2); // one native option lookup, one full option snapshot
+        assert.equal(native[0].selected,true);
+        assert.equal(inputs[1].checked,true); // reflects native synchronous handlers
+        native[0].selected=false;eventHandler();assert.equal(inputs[0].checked,false);
+        native[1].selected=false;observer([{type:'childList'}]);assert.equal(inputs[1].checked,false);
+    });
+    test('hidden row observer skips repeat inspection, except during a book switch', () => {
+        const state={editorUiSuspended:true,deferredEditorEnhance:true,deferredEntryRecheck:true,navigatorDirty:true};
+        let callback, inspections=0;
+        class Element {addEventListener(){} matches(){return true;}}
+        const entries=new Element();
+        const fn=bind('bindWorkspaceEntries',{state,Element,unbindWorkspaceEntries(){},
+            handleWorkspaceEntryInput(){},handleWorkspaceEntryClick(){},bindFoldyFolderDeleteDrawerGuards(){},
+            isFoldyLinkedMode(){inspections++;return false;},
+            MutationObserver:class{constructor(cb){callback=cb;}observe(){}},
+            jQuery(){return {off(){return this;},on(){return this;}};}
+        });
+        fn(entries);
+        const changes=[{target:entries,addedNodes:[new Element()],removedNodes:[]}];
+        for(let i=0;i<100;i++)callback(changes);
+        assert.equal(inspections,0);
+        state.bookSwitch={ready:false,domMutationVersion:0,readyCandidate:{}};
+        callback(changes);
+        assert.equal(inspections,1);
+        assert.equal(state.bookSwitch.domMutationObserved,true);
+        assert.equal(state.bookSwitch.domMutationVersion,1);
+        assert.equal(state.bookSwitch.readyCandidate,null);
+        state.bookSwitch=null;state.deferredEditorEnhance=false;callback(changes);
+        assert.equal(state.deferredEditorEnhance,true);
+        assert.equal(inspections,2);
+    });
+    test('hidden popup observer skips repeated work after a repair is queued', () => {
+        let callback;
+        const state={editorUiSuspended:true,deferredEditorEnhance:true};
+        const popup={parentElement:null};
+        const fn=bind('bindWorkspacePopupObserver',{state,document:{getElementById:()=>null},
+            MutationObserver:class{constructor(cb){callback=cb;}observe(){}}
+        });
+        fn(popup);
+        callback({some(){throw Error('unexpected repeated inspection');}});
+        state.deferredEditorEnhance=false;
+        callback([{type:'childList',target:popup}]);
+        assert.equal(state.deferredEditorEnhance,true);
+    });
+    test('connected book host event bursts and option mutations share one deferred sync', () => {
+        const jobs=[],events={},select={dataset:{},addEventListener(){}};
+        let syncs=0,observer;
+        const fn=bind('bindConnectedWorldFilter',{state:{},document:{getElementById:()=>select},
+            syncConnectedWorldOptions(){syncs++;},jQuery(){return {on(){}};},
+            MutationObserver:class{constructor(cb){observer=cb;}observe(){}},
+            event_types:{CHAT_CHANGED:'chat',CHARACTER_SELECTED:'character',WORLDINFO_SETTINGS_UPDATED:'world'},
+            eventSource:{on(name,cb){events[name]=cb;}},queueMicrotask:fn=>jobs.push(fn)
+        });
+        fn();assert.equal(syncs,1);
+        events.chat();events.character();events.world();observer();
+        assert.equal(jobs.length,1);assert.equal(syncs,1);
+        jobs.shift()();assert.equal(syncs,2);
+        events.chat();jobs.shift()();assert.equal(syncs,3);
+    });
+}
+
+verify(readFileSync(join(__dirname, '../index.js'), 'utf8'), assert, test);
