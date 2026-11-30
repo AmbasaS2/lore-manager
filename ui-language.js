@@ -583,7 +583,563 @@ const TRANSLATION_STATUS_UI = Object.freeze({
     "Sin traducción / traducción automática desactivada."
   ]
 });
-const MESSAGES = Object.freeze({ ...SETTINGS_UI, ...LIBRARY_UI, ...EDITOR_UI, ...EXTRA_UI, ...LANGUAGE_UI, ...STATUS_UI, ...TRANSLATION_STATUS_UI });
+// Notification and progress messages use complete templates so counts, book names and API details stay intact.
+const NOTIFICATION_UI = Object.freeze({
+  "저장된 로어북을 기본 편집기에 다시 연결하지 못했습니다. 편집하기 전에 로어북을 다시 열어주세요.": [
+    "The saved lorebook could not be reconnected to the native editor. Reopen the lorebook before editing.",
+    "保存したロアブックを標準エディターに再接続できませんでした。編集前に開き直してください。",
+    "无法将已保存的世界书重新连接到原生编辑器。请重新打开世界书后再编辑。",
+    "無法將已儲存的世界書重新連接至原生編輯器。請重新開啟世界書後再編輯。",
+    "No se pudo volver a conectar el lorebook guardado al editor nativo. Vuelve a abrirlo antes de editar."
+  ],
+  "{0}개는 내보냈지만 {1}개는 실패했습니다: {2}": [
+    "Exported {0}; failed to export {1}: {2}",
+    "{0}冊のエクスポートに成功し、{1}冊に失敗しました：{2}",
+    "已导出 {0} 本，{1} 本导出失败：{2}",
+    "已匯出 {0} 本，{1} 本匯出失敗：{2}",
+    "Se exportaron {0}; fallaron {1}: {2}"
+  ],
+  "{0}개 로어북을 ZIP으로 내보냈습니다.": [
+    "Exported {0} lorebooks as a ZIP.",
+    "{0}冊のロアブックをZIPでエクスポートしました。",
+    "已将 {0} 本世界书导出为 ZIP。",
+    "已將 {0} 本世界書匯出為 ZIP。",
+    "Se exportaron {0} lorebooks en un ZIP."
+  ],
+  "내보낼 로어북이 없습니다.": [
+    "No lorebooks to export.",
+    "エクスポートするロアブックがありません。",
+    "没有可导出的世界书。",
+    "沒有可匯出的世界書。",
+    "No hay lorebooks para exportar."
+  ],
+  "{0}개 로어북을 준비하고 있습니다.": [
+    "Preparing {0} lorebooks.",
+    "{0}冊のロアブックを準備しています。",
+    "正在准备 {0} 本世界书。",
+    "正在準備 {0} 本世界書。",
+    "Preparando {0} lorebooks."
+  ],
+  "전체 로어북 내보내기에 실패했습니다.": [
+    "Could not export all lorebooks.",
+    "すべてのロアブックのエクスポートに失敗しました。",
+    "导出全部世界书失败。",
+    "匯出全部世界書失敗。",
+    "No se pudieron exportar todos los lorebooks."
+  ],
+  "선택할 로어북이 없습니다.": [
+    "No lorebooks to select.",
+    "選択できるロアブックがありません。",
+    "没有可选择的世界书。",
+    "沒有可選擇的世界書。",
+    "No hay lorebooks para seleccionar."
+  ],
+  "로어북 준비 중 · {0} / {1}": [
+    "Preparing lorebooks · {0} / {1}",
+    "ロアブックを準備中 · {0} / {1}",
+    "正在准备世界书 · {0} / {1}",
+    "正在準備世界書 · {0} / {1}",
+    "Preparando lorebooks · {0} / {1}"
+  ],
+  "“{0}” 로어북을 복원했습니다.": [
+    "Restored the lorebook “{0}”.",
+    "ロアブック「{0}」を復元しました。",
+    "已恢复世界书“{0}”。",
+    "已還原世界書「{0}」。",
+    "Se restauró el lorebook «{0}»."
+  ],
+  "AI 출력 토큰을 {0}으로 저장했습니다.": [
+    "Saved AI output token limit: {0}.",
+    "AI出力トークンの上限を{0}に保存しました。",
+    "已将 AI 输出令牌上限保存为 {0}。",
+    "已將 AI 輸出權杖上限儲存為 {0}。",
+    "Se guardó el límite de tokens de salida de IA: {0}."
+  ],
+  "{0}개 로어북 백업을 내보냈습니다.": [
+    "Exported {0} lorebook backups.",
+    "{0}件のロアブックバックアップをエクスポートしました。",
+    "已导出 {0} 份世界书备份。",
+    "已匯出 {0} 份世界書備份。",
+    "Se exportaron {0} copias de seguridad de lorebooks."
+  ],
+  "{0}개 로어북 백업을 가져왔습니다.": [
+    "Imported {0} lorebook backups.",
+    "{0}件のロアブックバックアップをインポートしました。",
+    "已导入 {0} 份世界书备份。",
+    "已匯入 {0} 份世界書備份。",
+    "Se importaron {0} copias de seguridad de lorebooks."
+  ],
+  "{0}개 로어북 백업을 삭제했습니다.": [
+    "Deleted {0} lorebook backups.",
+    "{0}件のロアブックバックアップを削除しました。",
+    "已删除 {0} 份世界书备份。",
+    "已刪除 {0} 份世界書備份。",
+    "Se eliminaron {0} copias de seguridad de lorebooks."
+  ],
+  "로어북 매니저 데이터를 모두 초기화했습니다. 화면을 새로고침합니다.": [
+    "All Lorebook Manager data has been reset. Reloading the page.",
+    "ロアブックマネージャーのデータをすべて初期化しました。ページを再読み込みします。",
+    "已重置世界书管理器的全部数据。正在刷新页面。",
+    "已重設世界書管理器的全部資料。正在重新整理頁面。",
+    "Se restablecieron todos los datos del gestor de lorebooks. Se recargará la página."
+  ],
+  "구글 번역 연결 성공 · 예시: {0}": [
+    "Google Translate connection successful · Example: {0}",
+    "Google翻訳への接続に成功しました · 例：{0}",
+    "Google 翻译连接成功 · 示例：{0}",
+    "Google 翻譯連線成功 · 範例：{0}",
+    "Conexión con Google Translate correcta · Ejemplo: {0}"
+  ],
+  "선택한 {0}개 항목을 삭제했습니다.": [
+    "Deleted {0} selected entries.",
+    "選択した{0}件の項目を削除しました。",
+    "已删除选中的 {0} 个条目。",
+    "已刪除選取的 {0} 個條目。",
+    "Se eliminaron {0} entradas seleccionadas."
+  ],
+  "기본 키워드에 {0}개를 추가했습니다.": [
+    "Added {0} primary keywords.",
+    "基本キーワードに{0}件追加しました。",
+    "已添加 {0} 个主关键词。",
+    "已新增 {0} 個主要關鍵詞。",
+    "Se añadieron {0} palabras clave principales."
+  ],
+  "로어북 매니저가 두 번 설치되어 있습니다. extensions 폴더에서 중복 폴더를 삭제하고 하나만 남겨주세요.": [
+    "Lorebook Manager is installed twice. Remove the duplicate folder from extensions and keep only one copy.",
+    "ロアブックマネージャーが二重にインストールされています。extensionsフォルダーから重複を削除し、1つだけ残してください。",
+    "世界书管理器安装了两次。请从 extensions 文件夹中删除重复副本，只保留一个。",
+    "世界書管理器安裝了兩次。請從 extensions 資料夾刪除重複副本，只保留一個。",
+    "El gestor de lorebooks está instalado dos veces. Elimina la carpeta duplicada de extensions y conserva solo una copia."
+  ],
+  "{0}개 로어북 번역 완료 · 성공 {1}개, 부분 성공 {2}개, 실패 {3}개, 건너뜀 {4}개": [
+    "Finished translating {0} lorebooks · {1} successful, {2} partial, {3} failed, {4} skipped",
+    "{0}冊の翻訳完了 · 成功 {1}件、一部成功 {2}件、失敗 {3}件、スキップ {4}件",
+    "{0} 本世界书翻译完成 · 成功 {1} 项、部分成功 {2} 项、失败 {3} 项、跳过 {4} 项",
+    "{0} 本世界書翻譯完成 · 成功 {1} 項、部分成功 {2} 項、失敗 {3} 項、略過 {4} 項",
+    "Traducción de {0} lorebooks finalizada · {1} correctas, {2} parciales, {3} fallidas, {4} omitidas"
+  ],
+  "{0} {1} 완료 · 성공 {2}개, 부분 성공 {3}개, 실패 {4}개, 건너뜀 {5}개": [
+    "{0} — {1} complete · {2} successful, {3} partial, {4} failed, {5} skipped",
+    "{0} {1}完了 · 成功 {2}件、一部成功 {3}件、失敗 {4}件、スキップ {5}件",
+    "{0} {1}完成 · 成功 {2} 项、部分成功 {3} 项、失败 {4} 项、跳过 {5} 项",
+    "{0} {1}完成 · 成功 {2} 項、部分成功 {3} 項、失敗 {4} 項、略過 {5} 項",
+    "{0} — {1} finalizada · {2} correctas, {3} parciales, {4} fallidas, {5} omitidas"
+  ],
+  "{0}{1} · {2} {3}/{4} (완료 {5}, 부분 성공 {6}, 실패 {7}, 건너뜀 {8})": [
+    "{0}{1} · {2} {3}/{4} (complete {5}, partial {6}, failed {7}, skipped {8})",
+    "{0}{1} · {2} {3}/{4}（完了 {5}、一部成功 {6}、失敗 {7}、スキップ {8}）",
+    "{0}{1} · {2} {3}/{4}（完成 {5}、部分成功 {6}、失败 {7}、跳过 {8}）",
+    "{0}{1} · {2} {3}/{4}（完成 {5}、部分成功 {6}、失敗 {7}、略過 {8}）",
+    "{0}{1} · {2} {3}/{4} (completadas {5}, parciales {6}, fallidas {7}, omitidas {8})"
+  ],
+  "{0}으로 번역본을 저장했습니다.": [
+    "Translation saved ({0}).",
+    "{0}で翻訳を保存しました。",
+    "已保存译文（{0}）。",
+    "已儲存譯文（{0}）。",
+    "Traducción guardada ({0})."
+  ],
+  "{0}으로 선택한 번역본을 저장했습니다.": [
+    "Selected translations saved ({0}).",
+    "{0}で選択した翻訳を保存しました。",
+    "已保存所选译文（{0}）。",
+    "已儲存所選譯文（{0}）。",
+    "Traducciones seleccionadas guardadas ({0})."
+  ],
+  "[{0}/{1}] {2} · 준비 중…": [
+    "[{0}/{1}] {2} · Preparing…",
+    "[{0}/{1}] {2} · 準備中…",
+    "[{0}/{1}] {2} · 正在准备…",
+    "[{0}/{1}] {2} · 準備中…",
+    "[{0}/{1}] {2} · Preparando…"
+  ],
+  "로어북 항목을 불러오는 중…": [
+    "Loading lorebook entries…",
+    "ロアブックの項目を読み込み中…",
+    "正在加载世界书条目…",
+    "正在載入世界書條目…",
+    "Cargando entradas del lorebook…"
+  ],
+  "번역할 미번역 항목이 없습니다.": [
+    "There are no untranslated entries.",
+    "未翻訳の項目がありません。",
+    "没有未翻译的条目。",
+    "沒有未翻譯的條目。",
+    "No hay entradas sin traducir."
+  ],
+  "번역할 항목이 없습니다.": [
+    "No entries to translate.",
+    "翻訳する項目がありません。",
+    "没有可翻译的条目。",
+    "沒有可翻譯的條目。",
+    "No hay entradas para traducir."
+  ],
+  "선택 항목 번역": [
+    "Translate selected entries",
+    "選択項目の翻訳",
+    "翻译所选条目",
+    "翻譯選取的條目",
+    "Traducir entradas seleccionadas"
+  ],
+  "번역 안 된 항목만 번역": [
+    "Translate untranslated entries only",
+    "未翻訳項目のみ翻訳",
+    "仅翻译未翻译的条目",
+    "僅翻譯未翻譯的條目",
+    "Traducir solo entradas sin traducir"
+  ],
+  "전체 번역": [
+    "Translate all",
+    "全体翻訳",
+    "全部翻译",
+    "全部翻譯",
+    "Traducir todo"
+  ],
+  "현재 월드 인포 검색 또는 필터에 가려진 항목입니다. 필터를 해제한 뒤 다시 열어 주세요.": [
+    "This entry is hidden by the current World Info search or filter. Clear the filter and try again.",
+    "現在のWorld Info検索またはフィルターで非表示になっています。フィルターを解除して開き直してください。",
+    "此条目被当前世界信息搜索或筛选隐藏。请清除筛选后重新打开。",
+    "此條目被目前世界資訊搜尋或篩選隱藏。請清除篩選後重新開啟。",
+    "La búsqueda o el filtro de World Info oculta esta entrada. Quita el filtro y vuelve a abrirla."
+  ],
+  "원본 로어북 항목을 아직 표시하지 못했습니다. 로딩 상태를 확인하세요.": [
+    "The original lorebook entry is not visible yet. Check the loading status.",
+    "元のロアブック項目がまだ表示されていません。読み込み状態を確認してください。",
+    "原始世界书条目尚未显示。请检查加载状态。",
+    "原始世界書條目尚未顯示。請檢查載入狀態。",
+    "La entrada original aún no se muestra. Comprueba el estado de carga."
+  ],
+  "원본 로어북을 불러오지 못했습니다.": [
+    "Could not load the original lorebook.",
+    "元のロアブックを読み込めませんでした。",
+    "无法加载原始世界书。",
+    "無法載入原始世界書。",
+    "No se pudo cargar el lorebook original."
+  ],
+  "API 요청 실패 · {0}": [
+    "API request failed · {0}",
+    "APIリクエスト失敗 · {0}",
+    "API 请求失败 · {0}",
+    "API 請求失敗 · {0}",
+    "Error de solicitud a la API · {0}"
+  ],
+  "API 서버가 요청을 거부했습니다. 연결 프로필의 API 키·모델·사용량 제한을 확인해주세요.": [
+    "The API server rejected the request. Check the connection profile's API key, model and usage limits.",
+    "APIサーバーがリクエストを拒否しました。接続プロファイルのAPIキー、モデル、使用量制限を確認してください。",
+    "API 服务器拒绝了请求。请检查连接配置的 API 密钥、模型和用量限制。",
+    "API 伺服器拒絕了請求。請檢查連線設定的 API 金鑰、模型及用量限制。",
+    "El servidor API rechazó la solicitud. Comprueba la clave API, el modelo y los límites de uso del perfil."
+  ],
+  "API 요청에 실패했습니다.": [
+    "The API request failed.",
+    "APIリクエストに失敗しました。",
+    "API 请求失败。",
+    "API 請求失敗。",
+    "La solicitud a la API falló."
+  ],
+  "오류 상세: {0}": [
+    "Error details: {0}",
+    "エラー詳細：{0}",
+    "错误详情：{0}",
+    "錯誤詳情：{0}",
+    "Detalles del error: {0}"
+  ],
+  "로어북 AI 전용 연결 프로필을 먼저 선택해주세요.": [
+    "Select a dedicated Lorebook AI connection profile first.",
+    "先にロアブックAI専用の接続プロファイルを選択してください。",
+    "请先选择世界书 AI 专用连接配置。",
+    "請先選擇世界書 AI 專用連線設定。",
+    "Selecciona primero un perfil de conexión exclusivo para la IA de lorebooks."
+  ],
+  "AI 응답이 출력 토큰 한도에서 잘렸습니다. AI 출력 토큰을 늘려 다시 시도해주세요.": [
+    "The AI response reached the output token limit. Increase the limit and try again.",
+    "AIの応答が出力トークン上限で途切れました。上限を増やして再試行してください。",
+    "AI 响应达到输出令牌上限。请提高上限后重试。",
+    "AI 回應達到輸出權杖上限。請提高上限後重試。",
+    "La respuesta de IA alcanzó el límite de tokens de salida. Aumenta el límite y vuelve a intentarlo."
+  ],
+  "AI 응답이 비어 있습니다.": [
+    "The AI response is empty.",
+    "AIの応答が空です。",
+    "AI 响应为空。",
+    "AI 回應為空。",
+    "La respuesta de IA está vacía."
+  ],
+  "구글 번역 서버 응답 오류 ({0})": [
+    "Google Translate server error ({0})",
+    "Google翻訳サーバー応答エラー（{0}）",
+    "Google 翻译服务器响应错误（{0}）",
+    "Google 翻譯伺服器回應錯誤（{0}）",
+    "Error del servidor de Google Translate ({0})"
+  ],
+  "구글 번역 응답이 비어 있습니다.": [
+    "The Google Translate response is empty.",
+    "Google翻訳の応答が空です。",
+    "Google 翻译响应为空。",
+    "Google 翻譯回應為空。",
+    "La respuesta de Google Translate está vacía."
+  ],
+  "로어북 데이터를 불러오지 못했습니다.": [
+    "Could not load lorebook data.",
+    "ロアブックのデータを読み込めませんでした。",
+    "无法加载世界书数据。",
+    "無法載入世界書資料。",
+    "No se pudieron cargar los datos del lorebook."
+  ],
+  "로어북 항목을 불러오지 못했습니다.": [
+    "Could not load lorebook entries.",
+    "ロアブックの項目を読み込めませんでした。",
+    "无法加载世界书条目。",
+    "無法載入世界書條目。",
+    "No se pudieron cargar las entradas del lorebook."
+  ],
+  "로어북 저장 결과를 확인하지 못했습니다. 최신 내용을 다시 확인해주세요.": [
+    "Could not verify the saved lorebook. Check the latest content again.",
+    "ロアブックの保存結果を確認できませんでした。最新の内容を確認してください。",
+    "无法验证世界书保存结果。请重新检查最新内容。",
+    "無法驗證世界書儲存結果。請重新檢查最新內容。",
+    "No se pudo verificar el lorebook guardado. Comprueba de nuevo el contenido más reciente."
+  ],
+  "백업할 로어북을 먼저 선택해주세요.": [
+    "Select a lorebook to back up first.",
+    "先にバックアップするロアブックを選択してください。",
+    "请先选择要备份的世界书。",
+    "請先選擇要備份的世界書。",
+    "Selecciona primero un lorebook para hacer una copia."
+  ],
+  "ZIP 생성 기능을 불러오지 못했습니다. SillyTavern을 새로고침한 뒤 다시 시도해주세요.": [
+    "Could not load ZIP creation. Reload SillyTavern and try again.",
+    "ZIP作成機能を読み込めませんでした。SillyTavernを再読み込みして再試行してください。",
+    "无法加载 ZIP 生成功能。请刷新 SillyTavern 后重试。",
+    "無法載入 ZIP 建立功能。請重新整理 SillyTavern 後重試。",
+    "No se pudo cargar la función para crear ZIP. Recarga SillyTavern y vuelve a intentarlo."
+  ],
+  "복원 전 안전 백업을 완료하지 못했습니다.": [
+    "Could not complete the safety backup before restoring.",
+    "復元前の安全バックアップを完了できませんでした。",
+    "无法在恢复前完成安全备份。",
+    "無法在還原前完成安全備份。",
+    "No se pudo completar la copia de seguridad previa a la restauración."
+  ],
+  "백업 파일이 100MB를 초과합니다.": [
+    "The backup file exceeds 100 MB.",
+    "バックアップファイルが100MBを超えています。",
+    "备份文件超过 100 MB。",
+    "備份檔案超過 100 MB。",
+    "El archivo de copia supera los 100 MB."
+  ],
+  "올바른 JSON 백업 파일이 아닙니다.": [
+    "This is not a valid JSON backup file.",
+    "有効なJSONバックアップファイルではありません。",
+    "这不是有效的 JSON 备份文件。",
+    "這不是有效的 JSON 備份檔案。",
+    "No es un archivo de copia JSON válido."
+  ],
+  "백업 파일의 항목 수가 올바르지 않습니다.": [
+    "The backup file contains an invalid number of entries.",
+    "バックアップファイルの項目数が不正です。",
+    "备份文件的条目数量无效。",
+    "備份檔案的條目數量無效。",
+    "El archivo de copia contiene un número de entradas no válido."
+  ],
+  "파일에서 사용할 수 있는 로어북 백업을 찾지 못했습니다.": [
+    "No usable lorebook backups were found in the file.",
+    "ファイル内に利用可能なロアブックバックアップが見つかりませんでした。",
+    "文件中未找到可用的世界书备份。",
+    "檔案中找不到可用的世界書備份。",
+    "No se encontraron copias de lorebooks utilizables en el archivo."
+  ],
+  "백업 원문을 읽을 수 없습니다.": [
+    "Could not read the original content in the backup.",
+    "バックアップの原文を読み取れませんでした。",
+    "无法读取备份中的原文。",
+    "無法讀取備份中的原文。",
+    "No se pudo leer el contenido original de la copia."
+  ],
+  "내보낼 로어북 백업이 없습니다.": [
+    "No lorebook backups to export.",
+    "エクスポートするロアブックバックアップがありません。",
+    "没有可导出的世界书备份。",
+    "沒有可匯出的世界書備份。",
+    "No hay copias de lorebooks para exportar."
+  ],
+  "프로필 응답 형식이 예상과 다릅니다.": [
+    "The profile returned an unexpected response format.",
+    "プロファイルの応答形式が想定と異なります。",
+    "连接配置返回了意外的响应格式。",
+    "連線設定傳回了非預期的回應格式。",
+    "El perfil devolvió un formato de respuesta inesperado."
+  ],
+  "AI로 수정할 텍스트를 먼저 드래그해서 선택해주세요.": [
+    "Select the text to edit with AI first.",
+    "先にAIで編集するテキストをドラッグして選択してください。",
+    "请先拖动选择要用 AI 编辑的文本。",
+    "請先拖曳選取要用 AI 編輯的文字。",
+    "Selecciona primero el texto que editarás con IA."
+  ],
+  "AI가 사용할 수 있는 키워드를 반환하지 않았습니다.": [
+    "The AI did not return usable keywords.",
+    "AIが使用可能なキーワードを返しませんでした。",
+    "AI 未返回可用的关键词。",
+    "AI 未傳回可用的關鍵詞。",
+    "La IA no devolvió palabras clave utilizables."
+  ],
+  "번역 결과가 비어 있습니다.": [
+    "The translation result is empty.",
+    "翻訳結果が空です。",
+    "翻译结果为空。",
+    "翻譯結果為空。",
+    "El resultado de la traducción está vacío."
+  ],
+  "이미지 파일을 읽지 못했습니다.": [
+    "Could not read the image file.",
+    "画像ファイルを読み取れませんでした。",
+    "无法读取图片文件。",
+    "無法讀取圖片檔案。",
+    "No se pudo leer el archivo de imagen."
+  ],
+  "실리태번 이미지 서버에 저장하지 못했습니다.": [
+    "Could not save to SillyTavern's image server.",
+    "SillyTavernの画像サーバーに保存できませんでした。",
+    "无法保存到 SillyTavern 图片服务器。",
+    "無法儲存至 SillyTavern 圖片伺服器。",
+    "No se pudo guardar en el servidor de imágenes de SillyTavern."
+  ],
+  "이미지 저장 경로가 올바르지 않습니다.": [
+    "The image save path is invalid.",
+    "画像の保存パスが不正です。",
+    "图片保存路径无效。",
+    "圖片儲存路徑無效。",
+    "La ruta de guardado de la imagen no es válida."
+  ],
+  "AI 번역 응답이 비어 있습니다.": [
+    "The AI translation response is empty.",
+    "AI翻訳の応答が空です。",
+    "AI 翻译响应为空。",
+    "AI 翻譯回應為空。",
+    "La respuesta de traducción de IA está vacía."
+  ],
+  "로어북을 내보내지 못했습니다.": [
+    "Could not export the lorebook.",
+    "ロアブックをエクスポートできませんでした。",
+    "无法导出世界书。",
+    "無法匯出世界書。",
+    "No se pudo exportar el lorebook."
+  ],
+  "설정 파일 확인 요청 실패 ({0})": [
+    "Settings file verification request failed ({0})",
+    "設定ファイルの確認リクエストに失敗しました（{0}）",
+    "设置文件验证请求失败（{0}）",
+    "設定檔案驗證請求失敗（{0}）",
+    "Falló la solicitud de verificación del archivo de ajustes ({0})"
+  ],
+  "AI 수정 결과에서 제목·괄호·태그 같은 구조가 바뀌어 적용하지 않았습니다.": [
+    "The AI edit changed structural elements such as headings, brackets or tags; it was not applied.",
+    "AI編集結果で見出し・括弧・タグなどの構造が変わったため適用しませんでした。",
+    "AI 编辑结果改变了标题、括号或标签等结构，未应用。",
+    "AI 編輯結果改變了標題、括號或標籤等結構，未套用。",
+    "No se aplicó la edición de IA porque alteró elementos estructurales como títulos, corchetes o etiquetas."
+  ],
+  "AI 수정 결과에서 매크로 또는 태그가 바뀌어 적용하지 않았습니다.": [
+    "The AI edit changed macros or tags; it was not applied.",
+    "AI編集結果でマクロまたはタグが変わったため適用しませんでした。",
+    "AI 编辑结果改变了宏或标签，未应用。",
+    "AI 編輯結果改變了巨集或標籤，未套用。",
+    "No se aplicó la edición de IA porque alteró macros o etiquetas."
+  ],
+  "수정 대상 밖의 원문이 달라져 반영을 중단했습니다. 원문은 변경하지 않았습니다.": [
+    "Stopped because original text outside the edited region changed. The original was not modified.",
+    "編集範囲外の原文が変わったため適用を中止しました。原文は変更していません。",
+    "编辑范围之外的原文发生变化，已停止应用。原文未修改。",
+    "編輯範圍之外的原文發生變化，已停止套用。原文未修改。",
+    "Se detuvo la aplicación porque cambió el original fuera del área editada. El original no se modificó."
+  ],
+  "원문과 이전 번역본의 줄 구성이 맞지 않아 부분 반영할 수 없습니다. 먼저 다시 번역한 뒤 수정해주세요.": [
+    "The original and previous translation have different line structures. Translate again before editing.",
+    "原文と以前の翻訳の行構成が一致しないため部分適用できません。再翻訳してから編集してください。",
+    "原文与旧译文的行结构不匹配，无法部分应用。请先重新翻译再编辑。",
+    "原文與舊譯文的行結構不符，無法部分套用。請先重新翻譯再編輯。",
+    "Las estructuras de líneas del original y de la traducción anterior no coinciden. Vuelve a traducir antes de editar."
+  ],
+  "제목·괄호·태그 같은 구조 줄이 삭제되어 원문 반영을 중단했습니다.": [
+    "Stopped applying changes because structural lines such as headings, brackets or tags were removed.",
+    "見出し・括弧・タグなどの構造行が削除されたため原文への適用を中止しました。",
+    "标题、括号或标签等结构行被删除，已停止应用至原文。",
+    "標題、括號或標籤等結構行遭刪除，已停止套用至原文。",
+    "Se detuvo la aplicación al original porque se eliminaron líneas estructurales como títulos, corchetes o etiquetas."
+  ],
+  "부분 반영 결과의 줄 구성이 맞지 않습니다.": [
+    "The partially applied result has an incompatible line structure.",
+    "部分適用結果の行構成が一致しません。",
+    "部分应用结果的行结构不匹配。",
+    "部分套用結果的行結構不符。",
+    "El resultado de la aplicación parcial tiene una estructura de líneas incompatible."
+  ],
+  "원문 부분 반영에 실패했습니다.": [
+    "Could not apply partial changes to the original.",
+    "原文への部分適用に失敗しました。",
+    "无法将部分更改应用至原文。",
+    "無法將部分變更套用至原文。",
+    "No se pudieron aplicar cambios parciales al original."
+  ],
+  "항목이 삭제되었거나 UID가 변경되어 저장하지 않았습니다.": [
+    "The entry was deleted or its UID changed; nothing was saved.",
+    "項目が削除されたかUIDが変更されたため保存しませんでした。",
+    "条目已删除或 UID 已改变，未保存。",
+    "條目已刪除或 UID 已變更，未儲存。",
+    "La entrada se eliminó o cambió su UID; no se guardó."
+  ],
+  "다른 화면에서 원문이 변경되었습니다. 최신 내용을 확인한 뒤 다시 수정하세요.": [
+    "The original was changed in another view. Check the latest content before editing again.",
+    "別の画面で原文が変更されました。最新の内容を確認して編集し直してください。",
+    "原文已在其他界面中更改。请检查最新内容后重新编辑。",
+    "原文已在其他畫面中變更。請確認最新內容後重新編輯。",
+    "El original cambió en otra vista. Comprueba el contenido más reciente antes de volver a editar."
+  ],
+  "다른 화면에서 번역문이 변경되어 덮어쓰지 않았습니다.": [
+    "The translation changed in another view; it was not overwritten.",
+    "別の画面で翻訳が変更されたため上書きしませんでした。",
+    "译文已在其他界面中更改，未覆盖。",
+    "譯文已在其他畫面中變更，未覆寫。",
+    "La traducción cambió en otra vista; no se sobrescribió."
+  ],
+  "원문이 변경되었습니다. 번역 편집을 다시 여세요.": [
+    "The original has changed. Reopen the translation editor.",
+    "原文が変更されました。翻訳編集を開き直してください。",
+    "原文已更改。请重新打开译文编辑器。",
+    "原文已變更。請重新開啟譯文編輯器。",
+    "El original ha cambiado. Vuelve a abrir el editor de traducción."
+  ],
+  "확장 설정에서 AI 연결 프로필 또는 구글 번역을 먼저 설정하세요.": [
+    "Configure an AI connection profile or Google Translate in the extension settings first.",
+    "先に拡張機能設定でAI接続プロファイルまたはGoogle翻訳を設定してください。",
+    "请先在扩展设置中配置 AI 连接或 Google 翻译。",
+    "請先在擴充功能設定中設定 AI 連線或 Google 翻譯。",
+    "Configura primero un perfil de conexión de IA o Google Translate en los ajustes de la extensión."
+  ],
+  "번역 결과가 비어 있어 기존 번역을 유지했습니다.": [
+    "The result was empty; the existing translation was kept.",
+    "翻訳結果が空のため既存の翻訳を保持しました。",
+    "翻译结果为空，已保留原有译文。",
+    "翻譯結果為空，已保留原有譯文。",
+    "El resultado estaba vacío; se conservó la traducción existente."
+  ],
+  "번역 중 원문이 변경되어 새 결과를 저장하지 않았습니다.": [
+    "The original changed during translation; the new result was not saved.",
+    "翻訳中に原文が変更されたため新しい結果を保存しませんでした。",
+    "翻译期间原文发生更改，未保存新结果。",
+    "翻譯期間原文發生變更，未儲存新結果。",
+    "El original cambió durante la traducción; no se guardó el nuevo resultado."
+  ],
+  "번역 중 다른 화면에서 번역이 변경되어 새 결과를 저장하지 않았습니다.": [
+    "The translation changed in another view during the request; the new result was not saved.",
+    "翻訳中に別の画面で翻訳が変更されたため新しい結果を保存しませんでした。",
+    "翻译期间其他界面中的译文发生更改，未保存新结果。",
+    "翻譯期間其他畫面中的譯文發生變更，未儲存新結果。",
+    "La traducción cambió en otra vista durante la solicitud; no se guardó el nuevo resultado."
+  ]
+});
+const MESSAGES = Object.freeze({ ...SETTINGS_UI, ...LIBRARY_UI, ...EDITOR_UI, ...EXTRA_UI, ...LANGUAGE_UI, ...STATUS_UI, ...TRANSLATION_STATUS_UI, ...NOTIFICATION_UI });
 let localeProvider = () => 'ko'; // isolated library tests retain the original Korean UI
 export function configureUiLocale(provider) { if (typeof provider === 'function') localeProvider = provider; }
 export function resolveUiLocale(locale) {
