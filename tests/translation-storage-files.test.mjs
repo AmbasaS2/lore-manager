@@ -452,3 +452,56 @@ test('a settings readback disconnect AFTER successful commit resumes verified mi
     await a.store.ensureBook('A');
     assert.equal(a.store.memory.records['A␟1'].text,'기존 번역');
 });
+
+test('reset reads newest server index and includes books created after this client opened',async()=>{
+    const a=host({});
+    await a.store.start(); await a.store.ensureBook('A');
+    a.store.memory.records['A␟1']=fakeRecord('A',1);
+    a.store.scheduleSave('A'); await a.store.flushBook('A');
+    const path=translationBookPath('B');
+    a.files.set(path,{format:TRANSLATION_STORE_FORMAT,book:'B',revision:1,updatedAt:1,records:{'B␟2':fakeRecord('B',2)},pairs:{'B␟2':pair}});
+    const latest=a.files.get(TRANSLATION_INDEX_PATH);
+    a.files.set(TRANSLATION_INDEX_PATH,{...latest,books:['A','B']});
+    await a.store.clearAll({onlyTranslations:true});
+    assert.deepEqual(a.files.get(path).records,{});
+    assert.deepEqual(a.files.get(path).pairs['B␟2'],pair);
+    const recovery=[...a.files.values()].find(v=>v?.format===TRANSLATION_RECOVERY_FORMAT);
+    assert.ok(recovery.files.B.records['B␟2']);
+    assert.deepEqual(a.files.get(TRANSLATION_INDEX_PATH).books,['A','B']);
+});
+test('full reset includes a book created after the local index was cached',async()=>{
+    const a=host({});await a.store.start();
+    const path=translationBookPath('B');
+    a.files.set(path,{format:TRANSLATION_STORE_FORMAT,book:'B',revision:1,updatedAt:1,records:{'B␟2':fakeRecord('B',2)},pairs:{}});
+    a.files.set(TRANSLATION_INDEX_PATH,{format:TRANSLATION_INDEX_FORMAT,books:['B'],hints:{}});
+    await a.store.clearAll();
+    assert.equal(a.files.has(path),false);
+    assert.equal(a.files.has(TRANSLATION_INDEX_PATH),false);
+    assert.ok([...a.files.values()].find(v=>v?.format===TRANSLATION_RECOVERY_FORMAT).files.B);
+});
+
+test('reset refuses an index change after the verified recovery upload without deleting newer files',async()=>{
+    const a=host({});
+    await a.store.start();await a.store.ensureBook('A');
+    a.store.memory.records['A␟1']=fakeRecord('A',1);
+    a.store.scheduleSave('A');await a.store.flushBook('A');
+    const fetchHost=globalThis.fetch;
+    let inserted=false;
+    globalThis.fetch=async(url,options)=>{
+        const result=await fetchHost(url,options);
+        if(!inserted && url==='/api/files/upload' && JSON.parse(options.body).name.includes('recovery-')){
+            inserted=true;
+            const path=translationBookPath('B');
+            a.files.set(path,{format:TRANSLATION_STORE_FORMAT,book:'B',revision:1,updatedAt:1,records:{'B␟2':fakeRecord('B',2)},pairs:{}});
+            const latest=a.files.get(TRANSLATION_INDEX_PATH);
+            a.files.set(TRANSLATION_INDEX_PATH,{...latest,books:['A','B']});
+        }
+        return result;
+    };
+    try{
+        await assert.rejects(a.store.clearAll(),/색인이 변경/);
+        assert.ok(a.files.get(translationBookPath('A')).records['A␟1']);
+        assert.ok(a.files.get(translationBookPath('B')).records['B␟2']);
+        assert.deepEqual(a.files.get(TRANSLATION_INDEX_PATH).books,['A','B']);
+    }finally{globalThis.fetch=fetchHost;}
+});

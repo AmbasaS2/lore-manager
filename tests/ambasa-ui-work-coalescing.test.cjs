@@ -84,7 +84,7 @@ function verify(source, assert, test) {
     test('connected book host event bursts and option mutations share one deferred sync', () => {
         const jobs=[],events={},select={dataset:{},addEventListener(){}};
         let syncs=0,observer;
-        const fn=bind('bindConnectedWorldFilter',{state:{},document:{getElementById:()=>select},
+        const fn=bind('bindConnectedWorldFilter',{state:{},standaloneLibrary:null,document:{getElementById:()=>select},
             syncConnectedWorldOptions(){syncs++;},jQuery(){return {on(){}};},
             MutationObserver:class{constructor(cb){observer=cb;}observe(){}},
             event_types:{CHAT_CHANGED:'chat',CHARACTER_SELECTED:'character',WORLDINFO_SETTINGS_UPDATED:'world'},

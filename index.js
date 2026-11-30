@@ -45,7 +45,7 @@ function slothToastTitle(detail = '') {
 
 const EXTENSION_NAME = 'simple-lorebook';
 const translationFallbackLookup = createTranslationFallbackLookup();
-const VERSION = '1.4.85-ambasa.104';
+const VERSION = '1.4.85-ambasa.105';
 const verifiedWorldSaver = createVerifiedWorldSaver({
     read: readServerLorebookForSave,
     list: readServerLorebookNamesForSave,
@@ -181,6 +181,7 @@ const translationFiles = createLoreTranslationStorage({
         return document?.extension_settings?.[EXTENSION_NAME] || {};
     },
     onBookLoaded(book) {
+        if (state.translationBlocked) return;
         if (currentBookName() === book && getSettings().managerMode !== 'native') refreshTranslationFromLoadedBook(book);
         standaloneLibrary?.refreshTranslations(book);
     },
@@ -194,7 +195,7 @@ let standaloneLibrary = null;
 let libraryStylesPromise = null;
 
 function refreshTranslationFromLoadedBook(book, schedule = true) {
-    if (!book || currentBookName() !== book || getSettings().managerMode === 'native') return;
+    if (state.translationBlocked || state.extensionStopping || !book || currentBookName() !== book || getSettings().managerMode === 'native') return;
     // A late translation read can change visible content of detached editors.
     // Drop stale cached pages; do not rewrite translation or source files.
     releaseNativePageCache();
@@ -228,7 +229,7 @@ function refreshTranslationFromLoadedBook(book, schedule = true) {
 }
 
 function loadTranslationBook(book) {
-    if (!book) return;
+    if (!book || state.translationBlocked) return;
     void translationFiles.ensureBook(book).catch(error => {
         console.warn('🦥 Lorebook Manager', '[로어북 매니저] 번역 로어북 파일을 불러오지 못했습니다', book, error);
     });
@@ -311,6 +312,13 @@ const state = {
     backupRestoreInProgress: false,
     backupRenderRunId: 0,
     extensionDataCleaning: false,
+    translationBlocked: false,
+    translationEpoch: 0,
+    activeWorldDeletes: 0,
+    extensionStopping: false,
+    resetSettingsSnapshot: null,
+    linkedBookOptionObserver: null,
+    drawerActivityObserver: null,
     worldSelectUserIntentUntil: 0,
     linkedBookResultObserver: null,
     linkedBookResultContainer: null,
@@ -353,6 +361,9 @@ function ensureCriticalLayoutStyles() {
 }
 
 function getSettings() {
+    // During the successful reset/reload boundary, a late host event may still
+    // read preferences. Never recreate the just-deleted settings object.
+    if (state.extensionDataCleaning && state.resetSettingsSnapshot) return state.resetSettingsSnapshot;
     if (!extension_settings[EXTENSION_NAME] || typeof extension_settings[EXTENSION_NAME] !== 'object') {
         extension_settings[EXTENSION_NAME] = structuredClone(DEFAULT_SETTINGS);
     }
@@ -1286,6 +1297,7 @@ function saveEntryLanguagePair(book, uid, sourceLanguage, translationLanguage) {
     const pair = source === translation
         ? { sourceLanguage: source, translationLanguage: oppositeEntryLanguage(source) }
         : { sourceLanguage: source, translationLanguage: translation };
+    if (state.translationBlocked) return getEntryLanguagePair(book, uid);
     translationFiles.assertBookReady(book);
     const settings = getSettings();
     const key = translationKey(book, uid);
@@ -1355,6 +1367,7 @@ function getAIRequestErrorMessage(error) {
 }
 
 function findTranslationRecord(book, uid, source, translationLanguage) {
+    if (state.translationBlocked) return null;
     const settings = getSettings();
     const exactKey = translationKey(book, uid);
     const exact = settings.translations[exactKey];
@@ -1417,6 +1430,7 @@ function hasSamePersistedTranslationPayload(previous, next) {
 }
 
 function saveTranslationRecord(book, uid, source, translation, options = {}) {
+    if (state.translationBlocked) return;
     translationFiles.assertBookReady(book);
     const settings = getSettings();
     const key = translationKey(book, uid);
@@ -2665,7 +2679,10 @@ function clearVisibleTranslations() {
     renderedEntries().forEach(entry => {
         syncMetadataTranslations(entry);
         const ui = entry.querySelector('.world_entry_edit')?.slbTranslationUI;
-        if (ui) syncSourceVisibility(ui);
+        if (ui) {
+            ui.reflectionBaseline = { text: '', sourceHash: '', sourceText: '' };
+            syncSourceVisibility(ui);
+        }
     });
     document.querySelectorAll('.slb-translation-status').forEach(status => {
         status.textContent = uiText("번역본이 없습니다.");
@@ -2680,20 +2697,46 @@ async function flushExtensionSettings() {
     await saveSettings();
 }
 
+function blockTranslationWork() {
+    state.translationBlocked = true;
+    state.translationEpoch = (state.translationEpoch || 0) + 1;
+    cancelBulkTranslation({ silent: true });
+    for (const timers of [state.sourceTimers, state.translationTimers]) {
+        for (const timer of timers.values()) clearTimeout(timer);
+        timers.clear();
+    }
+}
+
+function beginTranslationReset(allowStopped = false) {
+    if ((state.translationBlocked && !(allowStopped && state.extensionStopping))
+        || state.backupRestoreInProgress || state.activeWorldDeletes) {
+        throw new Error('다른 초기화·복원·삭제 작업이 진행 중입니다. 완료 후 다시 시도해주세요.');
+    }
+    blockTranslationWork();
+    releaseNativePageCache();
+}
+
 async function clearTranslationStorage({ refreshUI = true } = {}) {
-    // A verified recovery backup is written before any server record is cleared.
-    await translationFiles.clearAll({ onlyTranslations: true });
-    standaloneLibrary?.invalidateTranslationSearch();
-    translationFallbackLookup.invalidate(getSettings().translations);
-    state.translationTimers.forEach(timer => clearTimeout(timer));
-    state.translationTimers.clear();
-    if (refreshUI) clearVisibleTranslations();
+    beginTranslationReset();
+    try {
+        // Verify the latest server snapshot before clearing. Old async results
+        // cannot cross the reset epoch, even for previously untranslated UIDs.
+        await translationFiles.clearAll({ onlyTranslations: true });
+        translationFallbackLookup.invalidate(getSettings().translations);
+        if (refreshUI) clearVisibleTranslations();
+        standaloneLibrary?.onTranslationsCleared();
+    } finally {
+        state.translationBlocked = false;
+    }
 }
 
 async function resetExtensionStorage({ refreshUI = false } = {}) {
-    if (state.extensionDataCleaning) return;
+    if (state.extensionDataCleaning) throw new Error('전체 초기화가 이미 진행 중이거나 완료되었습니다.');
+    beginTranslationReset(true);
     state.extensionDataCleaning = true;
     state.backupRestoreInProgress = true;
+    const warnings = [];
+    try {
     // Remove server translation files only after a verified full-store backup.
     // A failed write/read never proceeds to wiping the extension settings.
     await translationFiles.clearAll();
@@ -2712,6 +2755,7 @@ async function resetExtensionStorage({ refreshUI = false } = {}) {
         await clearAllLorebookBackups();
     } catch (error) {
         console.warn('🦥 Lorebook Manager', '[로어북 매니저] 로컬 백업 정리 실패', error);
+        warnings.push('로컬 백업: ' + String(error?.message || error));
     }
     state.tokenCache.clear();
     state.tokenCacheTouched.clear();
@@ -2719,6 +2763,7 @@ async function resetExtensionStorage({ refreshUI = false } = {}) {
         localStorage.removeItem(TOKEN_CACHE_STORAGE_KEY);
     } catch (error) {
         console.warn('🦥 Lorebook Manager', '[로어북 매니저] 토큰 캐시 정리 실패', error);
+        warnings.push('토큰 캐시: ' + String(error?.message || error));
     }
     // 확장을 삭제한 뒤에는 네이티브 정렬로 돌아간다. Foldy 원본 파일과
     // 저장된 폴더 구조는 삭제하거나 수정하지 않는다.
@@ -2727,9 +2772,29 @@ async function resetExtensionStorage({ refreshUI = false } = {}) {
     removeObsoleteManagerFoldyUi();
     if (isFoldyLinkedMode()) leaveFoldyLinkedViewOnce();
     writeLibrarySessionPosition(document, null);
-    delete extension_settings[EXTENSION_NAME];
+    translationFallbackLookup.invalidate(getSettings().translations);
     if (refreshUI) clearVisibleTranslations();
-    await flushExtensionSettings();
+    standaloneLibrary?.onTranslationsCleared();
+    state.resetSettingsSnapshot = extension_settings[EXTENSION_NAME];
+    delete extension_settings[EXTENSION_NAME];
+    try {
+        await flushExtensionSettings();
+    } catch (error) {
+        // Server translations may already be cleared. Keep the preferences
+        // available locally and distinguish this partial result from success.
+        if (state.resetSettingsSnapshot) extension_settings[EXTENSION_NAME] = state.resetSettingsSnapshot;
+        throw new Error('번역 저장소 초기화 후 확장 설정 저장에 실패했습니다. 새로고침 후 상태를 확인해주세요. ' + String(error?.message || error), { cause: error });
+    }
+    try { stopExtensionRuntime(); }
+    catch (error) { warnings.push('종료 정리: ' + String(error?.message || error)); }
+    return warnings;
+    } catch (error) {
+        state.resetSettingsSnapshot = null;
+        state.extensionDataCleaning = false;
+        state.backupRestoreInProgress = false;
+        state.translationBlocked = state.extensionStopping;
+        throw error;
+    }
 }
 
 // SillyTavern 1.18+ invokes these manifest hooks before cleaning/deleting the
@@ -2740,7 +2805,36 @@ export async function cleanExtensionData() {
 }
 
 export async function deleteExtensionData() {
-    await resetExtensionStorage();
+    const warnings = await resetExtensionStorage();
+    if (warnings.length) notify(uiText("일부 로컬 데이터 정리에 실패했습니다.") + ' ' + warnings.join('; '), 'warning');
+}
+
+// ST reloads the page after a disable/delete. Quiesce existing background
+// work during that boundary; do not delete user files on disable.
+function stopExtensionRuntime() {
+    if (state.extensionStopping) return;
+    state.extensionStopping = true;
+    state.editorUiSuspended = true;
+    clearInterval(state.liveSyncTimer);
+    state.liveSyncTimer = null;
+    pauseEditorUiWork();
+    unbindWorkspaceEntries();
+    state.workspaceObserver?.disconnect();
+    state.workspaceObserver = null;
+    state.linkedBookResultObserver?.disconnect();
+    state.linkedBookOptionObserver?.disconnect();
+    state.drawerActivityObserver?.disconnect();
+    state.libraryAdvancedCancel?.();
+    clearAllAutomaticBackupSchedules();
+    clearTimeout(state.foldyLinkedActivationTimer);
+    state.foldyLinkedActivationTimer = null;
+}
+
+export async function disableExtensionRuntime() {
+    if (state.extensionDataCleaning || state.extensionStopping || state.translationBlocked) return;
+    blockTranslationWork();
+    stopExtensionRuntime();
+    await translationFiles.flushAll();
 }
 
 function backupId() {
@@ -3242,6 +3336,7 @@ function selectLorebookByName(book) {
 }
 
 async function restoreLorebookBackup(id, mode) {
+    if (state.translationBlocked) throw new Error('번역 저장소 초기화 또는 종료 중입니다.');
     const backup = await getLorebookBackup(id);
     if (!backup?.lorebook?.entries) throw new Error('선택한 백업을 불러오지 못했습니다.');
     let targetBook = currentBookName();
@@ -3264,6 +3359,7 @@ async function restoreLorebookBackup(id, mode) {
         const safety = await createLorebookBackup(targetBook, { reason: 'before-restore', force: true, data: baseline });
         if (!['created', 'unchanged'].includes(safety?.status)) throw new Error('복원 전 안전 백업을 완료하지 못했습니다.');
     }
+    if (state.translationBlocked || state.backupRestoreInProgress) throw new Error('다른 초기화 또는 복원 작업이 진행 중입니다.');
     state.backupRestoreInProgress = true;
     try {
         await translationFiles.ensureBook(targetBook);
@@ -3848,8 +3944,9 @@ function createAIBar() {
         const button = event.currentTarget;
         button.disabled = true;
         try {
-            await resetExtensionStorage({ refreshUI: true });
-            toastr.success(uiText("로어북 매니저 데이터를 모두 초기화했습니다. 화면을 새로고침합니다."), slothToastTitle());
+            const warnings = await resetExtensionStorage({ refreshUI: true });
+            if (warnings.length) toastr.warning(uiText("일부 로컬 데이터 정리에 실패했습니다.") + ' ' + warnings.join('; '), slothToastTitle());
+            else toastr.success(uiText("로어북 매니저 데이터를 모두 초기화했습니다. 화면을 새로고침합니다."), slothToastTitle());
             setTimeout(() => location.reload(), 450);
         } catch (error) {
             state.extensionDataCleaning = false;
@@ -4091,6 +4188,7 @@ async function showLorebookTranslationPicker() {
 }
 
 async function translateMultipleLorebooks(books, mode = 'missing') {
+    if (state.translationBlocked) return;
     const selectedBooks = [...new Set((books || []).filter(book => typeof book === 'string' && book.trim()))];
     if (!selectedBooks.length) return;
     if (state.bulkTranslation) return;
@@ -4177,6 +4275,7 @@ function currentMetadataTranslation(record, field, source) {
 }
 
 function saveMetadataTranslations(book, uid, pair, sources, results) {
+    if (state.translationBlocked) return;
     translationFiles.assertBookReady(book);
     const fields = ['comment', 'key', 'keysecondary'].filter(field => results[field] !== undefined);
     if (!fields.length) return;
@@ -4400,7 +4499,10 @@ async function deleteSelectedEntries(selection) {
         { okButton: uiText("삭제"), cancelButton: uiText("취소"), defaultResult: POPUP_RESULT.CANCELLED },
     );
     if (confirmed !== POPUP_RESULT.AFFIRMATIVE) return;
-    return withSlothLorebookWriteLane(selection.book, async () => {
+    if (state.translationBlocked) throw new Error('번역 저장소 초기화 또는 종료 중입니다.');
+    state.activeWorldDeletes = (state.activeWorldDeletes || 0) + 1;
+    try {
+    return await withSlothLorebookWriteLane(selection.book, async () => {
     if (!entryBulkEditor.isCurrentSelection(selection)) return;
     const baseline = await verifiedWorldSaver.prepare(selection.book);
     const data = structuredClone(baseline);
@@ -4430,6 +4532,7 @@ async function deleteSelectedEntries(selection) {
         affectedUIs.forEach(ui => { ui.flags.deleted = false; });
         throw error;
     }
+    try {
     await translationFiles.ensureBook(selection.book);
     const settings = getSettings();
     for (const uid of uids) {
@@ -4440,13 +4543,20 @@ async function deleteSelectedEntries(selection) {
     translationFallbackLookup.invalidate(settings.translations);
     saveBookTranslations(selection.book);
     await translationFiles.flushBook(selection.book);
+    } catch (error) {
+        throw new Error('원문 항목은 삭제되었지만 번역 기록 정리를 완료하지 못했습니다. ' + String(error?.message || error), { cause: error });
+    }
     // WORLDINFO_UPDATED and the verified native rebind own the new rows.
     // A second filter redraw can reuse the obsolete native data object.
     notify(uiText("선택한 {0}개 항목을 삭제했습니다.", uids.length), 'success');
     });
+    } finally {
+        state.activeWorldDeletes--;
+    }
 }
 
 async function translateCurrentLorebook(mode = 'all', selection = null, selectedBook = null, sharedJob = null) {
+    if (state.translationBlocked) return;
     if (sharedJob) {
         if (sharedJob.cancelled || state.bulkTranslation !== sharedJob) return;
     } else if (state.bulkTranslation) {
@@ -6533,7 +6643,7 @@ function syncSourceVisibility(ui) {
 }
 
 function markTranslationSynced(ui, source, translation) {
-    if (ui.flags.deleted) return;
+    if (state.translationBlocked || ui.flags.deleted) return;
     syncSourceVisibility(ui);
     ui.reflectionBaseline = {
         text: String(translation ?? ''),
@@ -6548,7 +6658,7 @@ function markTranslationSynced(ui, source, translation) {
 }
 
 function savePendingTranslation(ui, translation) {
-    if (ui.flags.deleted) return;
+    if (state.translationBlocked || ui.flags.deleted) return;
     syncSourceVisibility(ui);
     saveTranslationRecord(ui.book, ui.uid, ui.source.value, translation, {
         baseline: ui.reflectionBaseline,
@@ -6558,6 +6668,7 @@ function savePendingTranslation(ui, translation) {
 }
 
 function scheduleSourceTranslation(ui) {
+    if (state.translationBlocked) return;
     const key = `${ui.book}:${ui.uid}`;
     clearTimeout(state.sourceTimers.get(key));
     state.sourceTimers.set(key, setTimeout(() => {
@@ -6567,6 +6678,7 @@ function scheduleSourceTranslation(ui) {
 }
 
 function scheduleTranslationReflection(ui) {
+    if (state.translationBlocked) return;
     const key = `${ui.book}:${ui.uid}`;
     clearTimeout(state.translationTimers.get(key));
     state.translationTimers.set(key, setTimeout(() => {
@@ -6644,6 +6756,8 @@ async function translateChangedSourceLines(previousSource, source, translation, 
 // request when the source is short enough. Partial source edits deliberately
 // retain the old segment-preserving path below.
 async function translateEntryCombinedFields(ui, pair, sources, metadataFields, background) {
+    if (state.translationBlocked) return;
+    const translationEpoch = state.translationEpoch;
     const fields = ['content', ...metadataFields];
     const source = ui.source.value;
     const translationBefore = ui.translation.value;
@@ -6662,7 +6776,7 @@ async function translateEntryCombinedFields(ui, pair, sources, metadataFields, b
         if (!completedFields.length) throw new Error('번역 결과가 없어 기존 번역본을 유지했습니다.');
         const results = Object.fromEntries(completedFields.map(field => [field, returnedResults[field]]));
         const latestSources = getEntryTranslationSources(entryData(ui.uid), ui);
-        if (ui.flags.deleted || !ui.root.isConnected || currentBookName() !== ui.book
+        if (state.translationBlocked || state.translationEpoch !== translationEpoch || ui.flags.deleted || !ui.root.isConnected || currentBookName() !== ui.book
             || ui.source.value !== source || ui.translation.value !== translationBefore
             || ui.sourceLanguage !== pair.sourceLanguage || ui.translationLanguage !== pair.translationLanguage
             || getSettings().translations[translationKey(ui.book, ui.uid)] !== savedBefore
@@ -6688,13 +6802,15 @@ async function translateEntryCombinedFields(ui, pair, sources, metadataFields, b
         ui.flags.translating = false;
         ui.translationPane.classList.remove('slb-pane-busy');
         if (!background) setEntryBusy(ui,false);
-        if (ui.source.value !== source && getSettings().autoTranslateSource && ui.root.isConnected) {
+        if (!(state.translationBlocked || state.translationEpoch !== translationEpoch) && ui.source.value !== source && getSettings().autoTranslateSource && ui.root.isConnected) {
             scheduleSourceTranslation(ui);
         }
     }
 }
 
 async function translateEntrySource(ui, force = false, background = false) {
+    if (state.translationBlocked) return;
+    const translationEpoch = state.translationEpoch;
     if (ui.flags.deleted || ui.flags.writingSource || state.bulkTranslation?.book === ui.book) return;
     if (ui.flags.translating) {
         if (!force && getSettings().autoTranslateSource) scheduleSourceTranslation(ui);
@@ -6726,7 +6842,7 @@ async function translateEntrySource(ui, force = false, background = false) {
     if (shouldTranslateBody) {
         await translateEntryBodySource(ui, force, background);
     }
-    if (!fields.length || ui.flags.deleted || currentBookName() !== ui.book) return;
+    if (state.translationBlocked || state.translationEpoch !== translationEpoch || !fields.length || ui.flags.deleted || currentBookName() !== ui.book) return;
     const metadataBefore = getSettings().translations[translationKey(ui.book, ui.uid)];
     ui.flags.translating = true;
     setEntryBusy(ui, true, uiText("제목·호출 키워드를 번역하는 중…"));
@@ -6739,7 +6855,7 @@ async function translateEntrySource(ui, force = false, background = false) {
         const liveEntry = renderedEntries().find(row => getUid(row) === String(ui.uid)) || ui.entry;
         const liveUI = liveEntry.querySelector('.world_entry_edit')?.slbTranslationUI || ui;
         const latestSources = getEntryTranslationSources(entryData(ui.uid), liveUI, liveEntry);
-        if (ui.flags.deleted || currentBookName() !== ui.book
+        if (state.translationBlocked || state.translationEpoch !== translationEpoch || ui.flags.deleted || currentBookName() !== ui.book
             || getSettings().translations[translationKey(ui.book, ui.uid)] !== metadataBefore
             || ui.sourceLanguage !== pair.sourceLanguage || ui.translationLanguage !== pair.translationLanguage
             || liveUI.sourceLanguage !== pair.sourceLanguage || liveUI.translationLanguage !== pair.translationLanguage
@@ -6758,12 +6874,14 @@ async function translateEntrySource(ui, force = false, background = false) {
     } finally {
         ui.flags.translating = false;
         setEntryBusy(ui, false);
-        if (fields.some(field => getEntryTranslationSources(entryData(ui.uid), ui)[field] !== sources[field])
+        if (!(state.translationBlocked || state.translationEpoch !== translationEpoch) && fields.some(field => getEntryTranslationSources(entryData(ui.uid), ui)[field] !== sources[field])
             && getSettings().autoTranslateSource && ui.root.isConnected) scheduleSourceTranslation(ui);
     }
 }
 
 async function translateEntryBodySource(ui, force = false, background = false) {
+    if (state.translationBlocked) return;
+    const translationEpoch = state.translationEpoch;
     if (ui.flags.deleted || state.bulkTranslation?.book === ui.book) return;
     if (ui.flags.writingSource) return;
     if (ui.flags.translating) {
@@ -6773,6 +6891,7 @@ async function translateEntryBodySource(ui, force = false, background = false) {
     const settings = getSettings();
     const source = ui.source.value;
     const translationBefore = ui.translation.value;
+    const savedBefore = settings.translations[translationKey(ui.book, ui.uid)];
     const sourceLanguage = ui.sourceLanguage;
     const translationLanguage = ui.translationLanguage;
     const sourceBadge = entryLanguageBadge(sourceLanguage);
@@ -6826,9 +6945,10 @@ async function translateEntryBodySource(ui, force = false, background = false) {
                 if (total > 1) ui.status.textContent = uiText("긴 {0} 원문 분할 번역 중… {1}/{2}", sourceBadge, current, total);
             }), changedRegions: 0 };
         const translated = result.text;
-        if (ui.flags.deleted) return;
+        if (state.translationBlocked || state.translationEpoch !== translationEpoch || ui.flags.deleted) return;
         if (
-            ui.source.value !== source
+            getSettings().translations[translationKey(ui.book, ui.uid)] !== savedBefore
+            || ui.source.value !== source
             || ui.translation.value !== translationBefore
             || ui.sourceLanguage !== sourceLanguage
             || ui.translationLanguage !== translationLanguage
@@ -6851,16 +6971,18 @@ async function translateEntryBodySource(ui, force = false, background = false) {
         ui.flags.translating = false;
         ui.translationPane.classList.remove('slb-pane-busy');
         if (!background) setEntryBusy(ui, false);
-        if (ui.source.value !== source && settings.autoTranslateSource && ui.root.isConnected) {
+        if (!(state.translationBlocked || state.translationEpoch !== translationEpoch) && ui.source.value !== source && settings.autoTranslateSource && ui.root.isConnected) {
             scheduleSourceTranslation(ui);
         }
-        if (!appliedTranslation && ui.translation.value !== translationBefore && settings.autoSyncToSource && ui.root.isConnected) {
+        if (!(state.translationBlocked || state.translationEpoch !== translationEpoch) && !appliedTranslation && ui.translation.value !== translationBefore && settings.autoSyncToSource && ui.root.isConnected) {
             scheduleTranslationReflection(ui);
         }
     }
 }
 
 async function reflectEntryTranslation(ui, { manual = false } = {}) {
+    if (state.translationBlocked) return;
+    const translationEpoch = state.translationEpoch;
     if (ui.flags.deleted || state.bulkTranslation?.book === ui.book) return;
     if (ui.flags.writingTranslation || ui.flags.composingTranslation) return;
     if (ui.flags.translating) {
@@ -6900,7 +7022,7 @@ async function reflectEntryTranslation(ui, { manual = false } = {}) {
                 if (total > 1) ui.status.textContent = uiText("긴 {0} 번역 분할 처리 중… {1}/{2}", translationBadge, current, total);
             });
             if (
-                ui.flags.deleted || ui.translation.value !== translation
+                state.translationBlocked || state.translationEpoch !== translationEpoch || ui.flags.deleted || ui.translation.value !== translation
                 || ui.source.value !== source
                 || ui.sourceLanguage !== sourceLanguage
                 || ui.translationLanguage !== translationLanguage
@@ -6920,7 +7042,7 @@ async function reflectEntryTranslation(ui, { manual = false } = {}) {
                 if (backup?.status !== 'created' && backup?.status !== 'unchanged') {
                     throw new Error('원문 교체 전 안전 백업을 완료하지 못해 원문을 유지했습니다.');
                 }
-                if (ui.flags.deleted || !ui.root.isConnected || currentBookName() !== ui.book
+                if (state.translationBlocked || state.translationEpoch !== translationEpoch || ui.flags.deleted || !ui.root.isConnected || currentBookName() !== ui.book
                     || ui.translation.value !== translation || ui.source.value !== source
                     || ui.sourceLanguage !== sourceLanguage || ui.translationLanguage !== translationLanguage) {
                     ui.status.textContent = uiText("반영 중 내용이나 언어 방향이 변경되어 이전 결과를 적용하지 않았습니다.");
@@ -6951,7 +7073,7 @@ async function reflectEntryTranslation(ui, { manual = false } = {}) {
             translationLanguage,
         );
         if (
-            ui.flags.deleted || ui.translation.value !== translation
+            state.translationBlocked || state.translationEpoch !== translationEpoch || ui.flags.deleted || ui.translation.value !== translation
             || ui.source.value !== source
             || ui.sourceLanguage !== sourceLanguage
             || ui.translationLanguage !== translationLanguage
@@ -6983,13 +7105,15 @@ async function reflectEntryTranslation(ui, { manual = false } = {}) {
     } finally {
         ui.flags.translating = false;
         setEntryBusy(ui, false);
-        if (ui.translation.value !== translation && getSettings().autoSyncToSource && ui.root.isConnected) {
+        if (!(state.translationBlocked || state.translationEpoch !== translationEpoch) && ui.translation.value !== translation && getSettings().autoSyncToSource && ui.root.isConnected) {
             scheduleTranslationReflection(ui);
         }
     }
 }
 
 async function runSourceRevision(ui, savedSelection = null) {
+    if (state.translationBlocked) return;
+    const translationEpoch = state.translationEpoch;
     const sourceSnapshot = ui.source.value;
     const start = savedSelection?.start ?? ui.source.selectionStart;
     const end = savedSelection?.end ?? ui.source.selectionEnd;
@@ -7003,7 +7127,7 @@ async function runSourceRevision(ui, savedSelection = null) {
     setEntryBusy(ui, true, uiText("AI가 선택한 원문만 수정하는 중…"));
     try {
         const revised = await reviseSelectedText(sourceSnapshot, start, end, instruction.trim(), 'source');
-        if (ui.flags.deleted || ui.source.value !== sourceSnapshot) {
+        if (state.translationBlocked || state.translationEpoch !== translationEpoch || ui.flags.deleted || ui.source.value !== sourceSnapshot) {
             ui.status.textContent = uiText("수정 중 원문이 다시 변경되어 이전 결과를 적용하지 않았습니다.");
             return;
         }
@@ -7026,6 +7150,8 @@ async function runSourceRevision(ui, savedSelection = null) {
 }
 
 async function runTranslationRevision(ui, savedSelection = null) {
+    if (state.translationBlocked) return;
+    const translationEpoch = state.translationEpoch;
     const translationSnapshot = ui.translation.value;
     const start = savedSelection?.start ?? ui.translation.selectionStart;
     const end = savedSelection?.end ?? ui.translation.selectionEnd;
@@ -7039,7 +7165,7 @@ async function runTranslationRevision(ui, savedSelection = null) {
     setEntryBusy(ui, true, uiText("AI가 선택한 번역문만 수정하는 중…"));
     try {
         const revised = await reviseSelectedText(translationSnapshot, start, end, instruction.trim(), 'translation');
-        if (ui.flags.deleted || ui.translation.value !== translationSnapshot) {
+        if (state.translationBlocked || state.translationEpoch !== translationEpoch || ui.flags.deleted || ui.translation.value !== translationSnapshot) {
             ui.status.textContent = uiText("수정 중 번역본이 다시 변경되어 이전 결과를 적용하지 않았습니다.");
             return;
         }
@@ -7141,6 +7267,8 @@ function refreshUnassignedEntryLanguages() {
 }
 
 async function translateEntryWithConfiguredLanguages(ui) {
+    if (state.translationBlocked) return;
+    const translationEpoch = state.translationEpoch;
     if (ui.flags.deleted || ui.flags.translating || state.bulkTranslation?.book === ui.book) return;
     const pair = resolveConfiguredLorePair(getSettings(), typeof getCurrentLocale === 'function' ? getCurrentLocale() : 'en');
     if (ui.sourceLanguage === pair.sourceLanguage && ui.translationLanguage === pair.translationLanguage) {
@@ -7167,7 +7295,7 @@ async function translateEntryWithConfiguredLanguages(ui) {
         uiText("언어 변경"),
         uiHtml("이 항목을 {0} → {1}로 번역할까요? 성공한 경우에만 기존 번역을 교체합니다.", loreLanguageName(pair.sourceLanguage), loreLanguageName(pair.translationLanguage)),
     );
-    if (confirmation !== POPUP_RESULT.AFFIRMATIVE || ui.flags.translating || ui.flags.deleted
+    if (state.translationBlocked || state.translationEpoch !== translationEpoch || confirmation !== POPUP_RESULT.AFFIRMATIVE || ui.flags.translating || ui.flags.deleted
         || ui.sourceLanguage !== oldPair.sourceLanguage || ui.translationLanguage !== oldPair.translationLanguage
         || ui.translation.value !== oldText || getSettings().translations[translationKey(ui.book,ui.uid)] !== previous
         || fields.some(field=>getEntryTranslationSources(entryData(ui.uid),ui)[field]!==sources[field])) return;
@@ -7180,7 +7308,7 @@ async function translateEntryWithConfiguredLanguages(ui) {
         const results = await translateLoreFieldsForEntry(sources, fields, pair.translationLanguage);
         if (fields.some(field=>typeof results?.[field]!=='string'||!results[field].trim()))
             throw new Error(uiText("일부 번역에 실패해 기존 번역을 유지했습니다."));
-        if (ui.flags.deleted || !ui.root.isConnected || currentBookName() !== ui.book
+        if (state.translationBlocked || state.translationEpoch !== translationEpoch || ui.flags.deleted || !ui.root.isConnected || currentBookName() !== ui.book
             || ui.sourceLanguage !== oldPair.sourceLanguage || ui.translationLanguage !== oldPair.translationLanguage
             || ui.translation.value !== oldText || getSettings().translations[translationKey(ui.book,ui.uid)] !== previous
             || fields.some(field=>getEntryTranslationSources(entryData(ui.uid),ui)[field]!==sources[field]))
@@ -7213,6 +7341,7 @@ async function translateEntryWithConfiguredLanguages(ui) {
 }
 
 function toggleEntryLanguageDirection(ui) {
+    if (state.translationBlocked) return;
     if (ui.flags.translating) {
         ui.status.textContent = uiText("진행 중인 번역이 끝난 뒤 언어 방향을 바꿔주세요.");
         return;
@@ -8005,7 +8134,7 @@ function enhanceEntry(entry) {
         if (getSettings().autoTranslateSource) scheduleSourceTranslation(ui);
     });
     translation.addEventListener('input', () => {
-        if (ui.flags.writingTranslation) return;
+        if (ui.flags.writingTranslation || state.translationBlocked) return;
         if (ui.flags.composingTranslation) return;
         clearTimeout(state.sourceTimers.get(`${ui.book}:${ui.uid}`));
         state.sourceTimers.delete(`${ui.book}:${ui.uid}`);
@@ -8021,6 +8150,7 @@ function enhanceEntry(entry) {
     });
     translation.addEventListener('compositionend', () => {
         ui.flags.composingTranslation = false;
+        if (state.translationBlocked) return;
         savePendingTranslation(ui, ui.translation.value);
         ui.status.textContent = getSettings().autoSyncToSource
             ? uiText("{0} 번역 변경 감지 · {1} 원문 반영 대기 중", entryLanguageBadge(ui.translationLanguage), entryLanguageBadge(ui.sourceLanguage))
@@ -8762,6 +8892,7 @@ function pauseEditorUiWork() {
 }
 
 function syncEditorActivity() {
+    if (state.extensionStopping) return;
     const suspended = isNativeLorebookMode() || document.visibilityState === 'hidden' || !isWorldInfoDrawerOpen();
     const changed = state.editorUiSuspended !== suspended;
     state.editorUiSuspended = suspended;
@@ -9400,6 +9531,7 @@ function enhanceAll() {
 }
 
 function scheduleEnhance() {
+    if (state.extensionStopping) return;
     if (state.managerMode === 'native') return;
     if (state.editorUiSuspended) {
         state.deferredEditorEnhance = true;
@@ -9501,14 +9633,17 @@ function bindConnectedWorldFilter() {
     jQuery(select).on('select2:close.slbConnectedWorlds', stopResultsObserver);
     let linkedOptionsQueued = false;
     const queueLinkedOptionsSync = () => {
-        if (linkedOptionsQueued) return;
+        if (state.extensionStopping || linkedOptionsQueued) return;
         linkedOptionsQueued = true;
         queueMicrotask(() => {
             linkedOptionsQueued = false;
+            if (state.extensionStopping) return;
             syncConnectedWorldOptions();
+            standaloneLibrary?.refreshShelfContext();
         });
     };
-    new MutationObserver(queueLinkedOptionsSync).observe(select, { childList: true });
+    state.linkedBookOptionObserver = new MutationObserver(queueLinkedOptionsSync);
+    state.linkedBookOptionObserver.observe(select, { childList: true });
     for (const name of ['CHAT_CHANGED', 'CHARACTER_SELECTED', 'CHARACTER_EDITED', 'CHARACTER_DELETED', 'WORLDINFO_SETTINGS_UPDATED']) {
         if (event_types[name]) eventSource.on(event_types[name], () => {
             // ST updates this_chid/character data first in its own event flow.
@@ -9672,7 +9807,7 @@ function bindEvents() {
     bindLoreInfoEvents();
     for (const name of ['SETTINGS_UPDATED', 'CHATCOMPLETION_MODEL_CHANGED', 'API_CHANGED']) {
         if (event_types[name]) eventSource.on(event_types[name], () => {
-            if (syncTokenCacheScope()) scheduleTokenSummary(null, 180);
+            if (!state.extensionStopping && syncTokenCacheScope()) scheduleTokenSummary(null, 180);
         });
     }
     const worldSelect = document.getElementById('world_editor_select');
@@ -9689,8 +9824,8 @@ function bindEvents() {
     const worldInfoDrawerToggle = document.querySelector('#WI-SP-button > .drawer-toggle');
     const worldInfoDrawer = document.getElementById('WorldInfo');
     if (worldInfoDrawer) {
-        const observer = new MutationObserver(syncEditorActivity);
-        observer.observe(worldInfoDrawer, { attributes: true, attributeFilter: ['class', 'hidden', 'style'] });
+        state.drawerActivityObserver = new MutationObserver(syncEditorActivity);
+        state.drawerActivityObserver.observe(worldInfoDrawer, { attributes: true, attributeFilter: ['class', 'hidden', 'style'] });
     }
     document.addEventListener('visibilitychange', syncEditorActivity);
     window.addEventListener('slb-manager-mode-change', syncEditorActivity);
@@ -9794,6 +9929,7 @@ function bindEvents() {
 
     if (event_types.WORLDINFO_UPDATED) {
         eventSource.on(event_types.WORLDINFO_UPDATED, (name, data) => {
+            if (state.extensionStopping) return;
             if (name === currentBookName()) releaseNativePageCache();
             standaloneLibrary?.onExternalWorldUpdate(name, data);
             if (name !== currentBookName() || isNativeLorebookMode()) return;
@@ -9935,7 +10071,10 @@ async function saveLibraryOriginal(book, uid, original, nextContent) {
 }
 
 async function saveLibraryTranslation(book, entry, nextText, originalText) {
+    if (state.translationBlocked) throw new Error('번역 저장소 초기화 또는 종료 중입니다.');
+    const translationEpoch = state.translationEpoch;
     await translationFiles.ensureBook(book);
+    if (state.translationBlocked || state.translationEpoch !== translationEpoch) throw new Error('번역 저장소가 초기화되거나 종료되었습니다. 다시 편집해주세요.');
     translationFiles.assertBookReady(book);
     const uid = String(entry.uid);
     const pair = getEntryLanguagePair(book, uid);
@@ -9951,6 +10090,12 @@ async function saveLibraryTranslation(book, entry, nextText, originalText) {
     if (!live || String(live.content || '') !== String(entry.content || '')) {
         throw new Error('원문이 변경되었습니다. 번역 편집을 다시 여세요.');
     }
+    const livePair = getEntryLanguagePair(book, uid);
+    if (state.translationBlocked || state.translationEpoch !== translationEpoch
+        || getSettings().translations[translationKey(book, uid)] !== current
+        || livePair.sourceLanguage !== pair.sourceLanguage || livePair.translationLanguage !== pair.translationLanguage) {
+        throw new Error('다른 화면에서 번역문 또는 언어 방향이 변경되어 덮어쓰지 않았습니다.');
+    }
     const baseline = getTranslationReflectionBaseline(current, entry.content, pair.translationLanguage);
     saveTranslationRecord(book, uid, entry.content, nextText, {
         baseline,
@@ -9961,8 +10106,11 @@ async function saveLibraryTranslation(book, entry, nextText, originalText) {
 }
 
 async function translateLibraryEntry(book, entry) {
+    if (state.translationBlocked) throw new Error('번역 저장소 초기화 또는 종료 중입니다.');
+    const translationEpoch = state.translationEpoch;
     if (!canTranslate()) throw new Error('확장 설정에서 AI 연결 프로필 또는 구글 번역을 먼저 설정하세요.');
     await translationFiles.ensureBook(book);
+    if (state.translationBlocked || state.translationEpoch !== translationEpoch) throw new Error('번역 저장소가 초기화되거나 종료되었습니다.');
     translationFiles.assertBookReady(book);
     const uid = String(entry.uid);
     const pair = getEntryLanguagePair(book, uid);
@@ -9976,7 +10124,9 @@ async function translateLibraryEntry(book, entry) {
     if (!live || String(live.content || '') !== source) {
         throw new Error('번역 중 원문이 변경되어 새 결과를 저장하지 않았습니다.');
     }
-    if (getSettings().translations[translationKey(book, uid)] !== previous) {
+    const livePair = getEntryLanguagePair(book, uid);
+    if (state.translationBlocked || state.translationEpoch !== translationEpoch || getSettings().translations[translationKey(book, uid)] !== previous
+        || livePair.sourceLanguage !== pair.sourceLanguage || livePair.translationLanguage !== pair.translationLanguage) {
         throw new Error('번역 중 다른 화면에서 번역이 변경되어 새 결과를 저장하지 않았습니다.');
     }
     saveTranslationRecord(book, uid, source, translated, {
@@ -10463,6 +10613,7 @@ function bindStandaloneLibraryMenu() {
 }
 
 function init() {
+    if (state.extensionStopping || state.extensionDataCleaning) return;
     const worldInfo = document.getElementById('WorldInfo');
     if (!worldInfo) {
         setTimeout(init, 250);
@@ -10565,6 +10716,7 @@ jQuery(() => {
     // 확장이 두 폴더로 중복 설치되면(예: simple-lorebook + lore-manager-main)
     // 두 인스턴스가 서로의 개조 마커를 부정하며 헤더를 이중 개조해
     // 네이티브 필드가 실종된다. 두 번째 인스턴스는 기동 자체를 막는다.
+    if (state.extensionStopping || state.extensionDataCleaning) return;
     if (window.__slbLoreManagerActive) {
         console.warn('🦥 Lorebook Manager', `[로어북 매니저] v${VERSION} 로드가 무시되었습니다: 이미 다른 사본(v${window.__slbLoreManagerActive})이 실행 중입니다. extensions 폴더에 로어북 매니저 폴더가 두 개 이상 있는지 확인하고 하나만 남겨주세요.`);
         if (typeof toastr !== 'undefined') {

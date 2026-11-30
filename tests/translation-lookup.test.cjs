@@ -70,6 +70,7 @@ test('legacy fallback still copies a matching record to the current book once', 
         'old':{book:'Old',uid:'8',sourceHash:'source-hash',language:'ko',text:'keep me'}
     }};
     const context = vm.createContext({
+        state: {},
         getSettings:()=>settings,
         translationKey:(book,uid)=>book+'\u241f'+uid,
         hashText:source=>source,

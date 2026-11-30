@@ -130,6 +130,7 @@ export function createLoreTranslationStorage({getRequestHeaders,saveSettings,rea
     const dirty=new Map();
     let settingsRef=null,index=null,initializing=null,started=false;
     let legacyArchive=null;
+    let clearing=false;
     let indexWrites=Promise.resolve();
 
     async function request(url,payload) {
@@ -397,6 +398,7 @@ export function createLoreTranslationStorage({getRequestHeaders,saveSettings,rea
         await start();
         if(loaded.has(book))return;
         if(loading.has(book))return loading.get(book);
+        if(clearing)throw new Error('번역 저장소 초기화 중입니다.');
         const work=(async()=>{
             const file=await read(translationBookPath(book));
             const snapshot=file?validateBook(book,file):null;
@@ -413,7 +415,7 @@ export function createLoreTranslationStorage({getRequestHeaders,saveSettings,rea
         try{await work}finally{loading.delete(book)}
     }
     function isBookReady(book) {
-        return Boolean(book && started && !legacyArchive && loaded.has(book));
+        return Boolean(book && started && !clearing && !legacyArchive && loaded.has(book));
     }
     function assertBookReady(book) {
         if(!isBookReady(book)){
@@ -487,8 +489,10 @@ export function createLoreTranslationStorage({getRequestHeaders,saveSettings,rea
     async function backupFullStore() {
         await start();
         await flushAll();
-        const books=[...(await ensureIndex()).books];
-        const files={};
+        await Promise.all(loading.values());
+        const snapshot=validateIndex(await read(TRANSLATION_INDEX_PATH)||emptyIndex());
+        const books=[...snapshot.books];
+        const files=Object.create(null);
         for(const book of books){
             const file=await read(translationBookPath(book));
             if(!file)throw new Error('기존 번역 파일이 없어 삭제를 중단했습니다: '+book);
@@ -496,29 +500,65 @@ export function createLoreTranslationStorage({getRequestHeaders,saveSettings,rea
         }
         const path='/user/files/lore-manager-recovery-'+Date.now()+'-'+Math.floor(Math.random()*1e9).toString(36)+'.json';
         await write(path,{format:TRANSLATION_RECOVERY_FORMAT,createdAt:Date.now(),files});
-        return {books,path};
+        return {books,path,snapshot,files};
     }
     async function clearAll({onlyTranslations=false}={}) {
-        const {books}=await backupFullStore();
-        for(const book of books) {
-            if(onlyTranslations){
-                await ensureBook(book);
-                for(const [key,record] of Object.entries(memory.records)) {
-                    if(bookOf(key,record)===book)delete memory.records[key];
+        if(clearing)throw new Error('번역 저장소 초기화가 이미 진행 중입니다.');
+        clearing=true;
+        try {
+            const {books,path,snapshot,files}=await backupFullStore();
+            let expectedIndex=snapshot;
+            const assertIndex=async()=>{
+                const actual=validateIndex(await read(TRANSLATION_INDEX_PATH)||emptyIndex());
+                if(!equal(actual,expectedIndex))throw new Error('다른 기기에서 번역 색인이 변경되었습니다.');
+            };
+            const assertBook=async book=>{
+                if(!equal(await read(translationBookPath(book)),files[book]))
+                    throw new Error('다른 기기에서 번역 파일이 변경되었습니다: '+book);
+            };
+            let changed=0;
+            try {
+                // Check the entire backed-up snapshot before any destructive
+                // action; also narrow the compare/write window for each file.
+                await assertIndex();
+                for(const book of books)await assertBook(book);
+                index=expectedIndex;
+                for(const book of books) {
+                    await assertIndex();
+                    await assertBook(book);
+                    const file=files[book];
+                    if(onlyTranslations) {
+                        const next=Object.keys(file.records).length
+                            ? {...file,revision:file.revision+1,updatedAt:Date.now(),records:{}}
+                            : file;
+                        if(next!==file)await write(translationBookPath(book),next);
+                        replaceMemoryBook(book,memory,next);
+                        revisions.set(book,next.revision);
+                        loaded.add(book);
+                    } else {
+                        await remove(translationBookPath(book));
+                        replaceMemoryBook(book,memory,{records:{},pairs:{}});
+                        revisions.delete(book);loaded.delete(book);
+                    }
+                    changed++;
+                    await assertIndex();
+                    const hints=Object.fromEntries(Object.entries(expectedIndex.hints).filter(([,owner])=>owner!==book));
+                    const nextIndex={...expectedIndex,books:onlyTranslations?expectedIndex.books:expectedIndex.books.filter(name=>name!==book),hints};
+                    if(!equal(nextIndex,expectedIndex))await writeIndex(nextIndex);
+                    expectedIndex=nextIndex;
                 }
-                scheduleSave(book);
-                await flushBook(book);
-            } else {
-                await remove(translationBookPath(book));
-                revisions.delete(book);loaded.delete(book);
+                await assertIndex();
+                if(!onlyTranslations) {
+                    await remove(TRANSLATION_INDEX_PATH);
+                    index=emptyIndex();
+                    loaded.clear();revisions.clear();
+                    for(const k of Object.keys(memory.records))delete memory.records[k];
+                    for(const k of Object.keys(memory.pairs))delete memory.pairs[k];
+                }
+            } catch(error) {
+                throw new Error('번역 초기화 중단 (처리된 책 '+changed+'개). 복구 백업: '+path+' · '+String(error?.message||error),{cause:error});
             }
-        }
-        if(!onlyTranslations) {
-            await remove(TRANSLATION_INDEX_PATH);
-            index=emptyIndex();
-            for(const k of Object.keys(memory.records))delete memory.records[k];
-            for(const k of Object.keys(memory.pairs))delete memory.pairs[k];
-        }
+        } finally { clearing=false; }
     }
     return {attach,start,ensureBook,isBookReady,assertBookReady,scheduleSave,flushBook,flushAll,
         clearAll,hintFor,memory,hasPending:()=>dirty.size>0 || saving.size>0 || timers.size>0,

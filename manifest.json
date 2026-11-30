@@ -6,10 +6,11 @@
   "js": "index.js",
   "css": "style.css",
   "author": "AmbasaS2 (fork; original by foreverharibo-boop)",
-  "version": "1.4.85-ambasa.104",
+  "version": "1.4.85-ambasa.105",
   "homePage": "https://github.com/AmbasaS2/lore-manager",
   "auto_update": false,
   "hooks": {
-    "delete": "deleteExtensionData"
+    "delete": "deleteExtensionData",
+    "disable": "disableExtensionRuntime"
   }
 }

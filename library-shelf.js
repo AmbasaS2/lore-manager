@@ -302,6 +302,7 @@ export function createStandaloneLibrary({
     let bookNames = [];
     let bookToneByName = new Map();
     let linkedNames = null;
+    let shelfContextDirty = false;
     let shelfTag = 'all';
     let shelfSelectedTags = new Set();
     let shelfRows = [1, 2, 3].includes(Number(getShelfRows())) ? Number(getShelfRows()) : 3;
@@ -679,6 +680,8 @@ export function createStandaloneLibrary({
                 deferredInitialShelf = false;
                 readInitialShelfState();
                 bookList();
+            } else {
+                refreshShelfContext();
             }
             // Coalesce saves while hidden and update the reader once when restored.
             // Match replacement scroll containers by their original selector order.
@@ -1698,6 +1701,7 @@ export function createStandaloneLibrary({
     }
     function bookList({ resultsOnly = false, resetShelfScroll = false } = {}) {
         if (!isOpen()) return;
+        if (shelfContextDirty) { resultsOnly = false; shelfContextDirty = false; }
         clearGlobalSearch();
         const body = overlay.querySelector('.slb-library-body');
         const oldScroll = !resetShelfScroll && body.dataset.type === 'books' ? body.scrollTop : 0;
@@ -3543,7 +3547,8 @@ export function createStandaloneLibrary({
         const serial = ++externalOpenSerial;
         const name = typeof book === 'string' ? book : '';
         const entryUid = typeof uid === 'string' || typeof uid === 'number' ? String(uid) : '';
-        if (!name || !/^\d+$/.test(entryUid) || !listBooks().includes(name)) return false;
+        const liveNames = listBooks();
+        if (!name || !/^\d+$/.test(entryUid) || !liveNames.includes(name)) return false;
         let data;
         try {
             data = isOpen() && currentBook === name && currentData ? currentData : await loadBook(name);
@@ -3558,6 +3563,7 @@ export function createStandaloneLibrary({
         if (!wasOpen) open();
         else if (minimized) setMinimized(false);
         if (!isOpen()) return false;
+        updateShelfContext(liveNames);
         if (currentBook !== name || !currentData) {
             suppressRecent = true;
             try { await selectBook(name, data); }
@@ -3599,12 +3605,26 @@ export function createStandaloneLibrary({
             ?.scrollIntoView?.({ block: 'nearest', behavior: 'auto' });
         return true;
     }
+    function updateShelfContext(names = listBooks()) {
+        const linked = linkedBooks();
+        const sameNames = names.length === bookNames.length && names.every((name, i) => name === bookNames[i]);
+        const sameLinks = linked === linkedNames || (linked instanceof Set && linkedNames instanceof Set
+            && linked.size === linkedNames.size && [...linked].every(name => linkedNames.has(name)));
+        if (sameNames && sameLinks) return;
+        bookNames = [...names];
+        linkedNames = linked instanceof Set ? new Set(linked) : linked;
+        bookToneByName = new Map(bookNames.map((book, index) => [book, index % 12]));
+        shelfContextDirty = true;
+    }
+    function refreshShelfContext() {
+        if (!isOpen() || deferredInitialShelf) return;
+        updateShelfContext();
+        if (!minimized && !currentBook && shelfContextDirty) bookList();
+    }
     function readInitialShelfState() {
-        bookNames = listBooks();
+        updateShelfContext();
         favorites = new Set((getFavorites() || []).filter(book => bookNames.includes(book)));
         recent = getRecent();
-        bookToneByName = new Map(bookNames.map((book, index) => [book, index % 12]));
-        linkedNames = linkedBooks();
         allBooks = !Boolean(getLinkedOnly());
     }
     function open({ resumePosition = null } = {}) {
@@ -3679,6 +3699,12 @@ export function createStandaloneLibrary({
             shell.focus({ preventScroll: true });
         }
     }
+    function onTranslationsCleared() {
+        invalidateTranslationSearch();
+        if (!isOpen() || !currentBook || !currentData) return;
+        if (edit?.kind === 'translation') resetEdit();
+        refreshTranslations(currentBook);
+    }
     function refreshTranslations(book) {
         if (isOpen() && book && currentBook === book && currentData) {
             invalidateTranslationSearch(book);
@@ -3751,5 +3777,5 @@ export function createStandaloneLibrary({
         syncAppearanceControls();
         if (previous !== overlay.dataset.libraryTheme && !currentBook) { shelfType = 'all'; bookList(); }
     }
-    return { open, openEntry, close, isOpen, refreshTranslations, invalidateTranslationSearch, onExternalWorldUpdate, updateTheme, updateLauncherSize };
+    return { open, openEntry, close, isOpen, refreshTranslations, onTranslationsCleared, refreshShelfContext, invalidateTranslationSearch, onExternalWorldUpdate, updateTheme, updateLauncherSize };
 }
