@@ -100,6 +100,7 @@ try{
    const log=fs.openSync(path.join(evidence,caseId+'-host.log'),'w');
    const server=spawn(process.execPath,['server.js','--configPath',cfg,'--dataRoot',data,'--port',String(port),'--browserLaunchEnabled','false'],{cwd:host,stdio:['ignore',log,log]});
    const result={caseId,decisions:[],rp:[],errors:[]};
+   let phase='startup';
    const context=await browser.newContext({viewport:{width:caseId==='mobile'?390:1280,height:900},locale:'en-US',serviceWorkers:'block'});
    const page=await context.newPage();page.setDefaultTimeout(15000);
    let fail=caseId==='cancel',delay=caseId==='stop',pending=false;
@@ -107,7 +108,11 @@ try{
      let ready=false;
      for(let n=0;n<180;n++){if(await fetch(url+'/version',{signal:AbortSignal.timeout(1500)}).then(r=>r.ok).catch(()=>false)){ready=true;break;}if(server.exitCode!==null)break;await pause(500);}
      assert.ok(ready,'host startup');
-     page.on('pageerror',e=>result.errors.push(e.message.slice(0,250)));
+     page.on('pageerror',e=>{
+       const error={phase,message:String(e.message??e),stack:String(e.stack??e)};
+       result.errors.push(error);
+       console.error('Uncaught browser error:',JSON.stringify(error));
+     });
      await context.route('**/*',async route=>{
        const u=new URL(route.request().url());
        if(u.origin!==url)return route.abort();
@@ -145,6 +150,7 @@ try{
        await pause(500);
        for(const close of await page.locator('dialog[open] .popup-button-cancel:visible').all())await close.evaluate(b=>b.click()).catch(()=>{});
      }
+     phase="open host";
      await openPage();
      await page.evaluate(()=>{
        const c=SillyTavern.getContext();window.drafts=[];window.ends=[];
@@ -167,6 +173,7 @@ try{
        },title);
        await waitDisk(aBook,book=>book.entries[uid]?.comment===title,'native title '+uid);
      };
+     phase="normalize fixture schema";
      // Match the real host's full entry schema before exercising native handlers.
      // All files and writes in this test are synthetic and disposable.
      await page.evaluate(async({aBook,bBook,memoryBook})=>{
@@ -181,6 +188,7 @@ try{
      await row(1).waitFor({state:'attached'});
      await row(3).waitFor({state:'attached'});
      const memoryDigest=digest(bookPath(memoryBook)),alternateDigest=digest(bookPath(bBook));
+     phase="STLO settings then native save";
      // STLO settings UI -> actual native input handler -> full disk file.
      await page.locator('#stlo_budget_menu_item').evaluate(e=>e.click());
      const budget=page.locator('.stlo-book-manager [data-stlo-field="lorebook_budget_value"]').first();
@@ -194,6 +202,7 @@ try{
      assert.equal(readBook(aBook).stlo.budget,650,'native editor must retain saved STLO budget');
      result.stloThenNative=true;
 
+     phase="initial generation and WorldInfo Info link";
      // Core + three constant Scenes + past vector-marked Scene selected by Jev.
      // Intercepted model requests are deterministic; no embedding or provider traffic.
      await send();await done();
@@ -209,6 +218,7 @@ try{
      await detail.waitFor({state:'attached'});
      assert.equal((await page.locator('.slb-library-current').textContent()).trim(),aBook,'same UID in another book must not be opened');
      result.worldInfoToLibrary=true;
+     phase="Manager shelf edit then native save";
      await detail.locator('[data-action="more-tools"]').evaluate(e=>e.click());
      await detail.locator('[data-action="edit"]').evaluate(e=>e.click());
      await detail.locator('.slb-library-editor-text').fill(newCore);
@@ -222,6 +232,7 @@ try{
      assert.equal(readBook(aBook).stlo.budget,650);
      result.shelfThenNative=true;
 
+     phase="Manager bulk delete then native save";
      // Manager's actual selection/delete path, then the native save handler.
      await page.locator('#slb-entry-selection-toolbar .slb-bulk-mode').evaluate(e=>{if(!e.checked)e.click()});
      for(const uid of [2,3]){
@@ -241,12 +252,14 @@ try{
      assert.equal(finalBook.entries[1].content,newCore);
      assert.equal(finalBook.stlo.budget,650);
      result.deleteThenNative=true;
+     phase="generation after edit and deletion";
      await send();await done();
      assert.equal(result.rp.length,2);
      assert.ok(mandatory.every(x=>result.rp[1].markers.includes(x)),'post-edit Core/Memory prompt');
      assert.equal(result.rp[1].editedCore,true);
      assert.ok(!result.rp[1].markers.includes('HARBOR_PROMISE')&&!result.rp[1].markers.includes('HARBOR_DETAIL'),'deleted memory not injected');
 
+     phase="character switch and generation";
      // Distinct character and linked book. Same numeric UIDs, different source.
      await page.evaluate(async()=>{
        const c=SillyTavern.getContext();const i=c.characters.findIndex(x=>x.avatar==='Nora.png');
@@ -262,8 +275,9 @@ try{
      assert.equal(digest(bookPath(memoryBook)),memoryDigest,'read-only Memory preserved');
      assert.equal(digest(bookPath(bBook)),alternateDigest,'unrelated book preserved');
      result.characterIsolation=true;
+     assert.equal(result.errors.length,0,'Uncaught browser errors: '+JSON.stringify(result.errors));
      result.pass=true;
-   }catch(error){result.pass=false;result.failure=String(error?.message??error).slice(0,500);failures.push(caseId);}
+   }catch(error){result.pass=false;result.failure=String(error?.stack??error?.message??error);failures.push(caseId);}
    finally{
      write(path.join(evidence,caseId+'.json'),result);
      console.log(JSON.stringify(result));
