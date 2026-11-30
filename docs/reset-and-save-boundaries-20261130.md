@@ -11,3 +11,7 @@ Base: 9513d76b38118ea82ae0c99093cfe9a27a363761 (includes PR #48). Version 1.4.85
 ## .107 follow-up
 
 Backup reason labels and the stale-lorebook save notice follow the SillyTavern interface language. The same conflict still blocks saving, and current-book restore still creates a safety backup of the verified current source. Rollback baseline: `3a8b92867bab10bc837754df1c108e5bf38b3023`.
+
+## .108 follow-up
+
+Ignore pointer exits from ordinary World Info elements in the Manager help tooltip handler. Hovering and leaving a help icon still opens and dismisses the tooltip. Rollback baseline `b16d6c9a5fbbce0fcbb42bd3039dce6332a31396`.

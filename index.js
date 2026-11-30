@@ -45,7 +45,7 @@ function slothToastTitle(detail = '') {
 
 const EXTENSION_NAME = 'simple-lorebook';
 const translationFallbackLookup = createTranslationFallbackLookup();
-const VERSION = '1.4.85-ambasa.107';
+const VERSION = '1.4.85-ambasa.108';
 const verifiedWorldSaver = createVerifiedWorldSaver({
     read: readServerLorebookForSave,
     list: readServerLorebookNamesForSave,
@@ -7536,7 +7536,7 @@ function bindLoreInfoEvents() {
     });
     root.addEventListener('pointerout', event => {
         const icon = findIcon(event.target);
-        if (icon === activeLoreHelpIcon && !icon.contains(event.relatedTarget)
+        if (icon && icon === activeLoreHelpIcon && !icon.contains(event.relatedTarget)
             && document.activeElement !== icon) closeLoreInfoTooltip();
     });
     root.addEventListener('focusin', event => {

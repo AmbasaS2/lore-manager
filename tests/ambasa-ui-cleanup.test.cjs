@@ -31,9 +31,15 @@ test('one shared tooltip serves hover, keyboard and touch without changing check
         const icons=w.document.querySelectorAll('.slb-lore-info-icon');
         assert.equal(icons.length,2);
         assert.equal(icons[0].hasAttribute('title'),false);
+        const errors=[];
+        w.addEventListener('error',event=>{errors.push(event.error);event.preventDefault();});
+        first.dispatchEvent(new w.MouseEvent('pointerout',{bubbles:true,relatedTarget:second}));
+        assert.deepEqual(errors,[],'Pointer motion leaving an ordinary control must not throw');
         icons[0].dispatchEvent(new w.Event('pointerover',{bubbles:true}));
         assert.equal(w.document.querySelectorAll('#slb-lore-tooltip').length,1);
         assert.match(w.document.getElementById('slb-lore-tooltip').textContent,/First hint/);
+        icons[0].dispatchEvent(new w.MouseEvent('pointerout',{bubbles:true,relatedTarget:second}));
+        assert.equal(w.document.getElementById('slb-lore-tooltip'),null);
         icons[1].dispatchEvent(new w.Event('pointerover',{bubbles:true}));
         assert.equal(w.document.querySelectorAll('#slb-lore-tooltip').length,1,'one tooltip, not one per row');
         assert.match(w.document.getElementById('slb-lore-tooltip').textContent,/Second hint/);
