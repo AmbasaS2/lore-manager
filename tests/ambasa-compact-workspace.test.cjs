@@ -114,8 +114,12 @@ test('native ST option text and data-i18n remain untouched',()=>{
     }finally{dom.window.close();}
 });
 
-test('clicking one of four dropdown choices saves original filters and closes the menu',()=>{
-    const dom=new JSDOM('<div id="WorldInfo"></div>',{runScripts:'outside-only',pretendToBeVisual:true});
+test('clicking one of four dropdown choices saves original filters and closes the menu',{timeout:5000},async()=>{
+    const {VirtualConsole}=require('jsdom');
+    const virtualConsole=new VirtualConsole();
+    const errors=[];
+    virtualConsole.on('jsdomError',error=>errors.push(error));
+    const dom=new JSDOM('<div id="WorldInfo"></div>',{runScripts:'outside-only',pretendToBeVisual:true,virtualConsole});
     const w=dom.window;
     const stubs=[
       'const settings={entryFilter:"all"};let saves=0;const calls=[];',
@@ -135,9 +139,18 @@ test('clicking one of four dropdown choices saves original filters and closes th
       w.api.bindEntryFilterControls(filter);
       w.api.syncFilterButtons();
       assert.equal(filter.querySelector('button[data-filter="all"]').getAttribute('aria-pressed'),'true');
+      // Native <details> toggle events are queued, not synchronous. Let each
+      // open/close handler finish while the document still exists.
+      const nextToggle=()=>new Promise(resolve=>filter.addEventListener('toggle',resolve,{once:true}));
       for(const option of ['constant','normal','vectorized','all']){
+        const opened=nextToggle();
         filter.open=true;
+        await opened;
+        assert.equal(filter.querySelector('summary').getAttribute('aria-expanded'),'true');
+        const closed=nextToggle();
         filter.querySelector('button[data-filter="'+option+'"]').click();
+        await closed;
+        assert.equal(filter.querySelector('summary').getAttribute('aria-expanded'),'false');
         assert.equal(filter.open,false);
         assert.equal(w.api.settings.entryFilter,option);
         assert.equal(filter.querySelectorAll('button[aria-pressed="true"]').length,1);
@@ -149,5 +162,6 @@ test('clicking one of four dropdown choices saves original filters and closes th
       const result=w.api.getResult();
       assert.equal(result.saves,4,'delegated handler is bound only once');
       assert.deepEqual(Array.from(result.calls,call=>call.value),['constant','normal','vectorized','all']);
+      assert.deepEqual(errors,[],'Unexpected asynchronous JSDOM errors in filter handlers');
     }finally{dom.window.close();}
 });
