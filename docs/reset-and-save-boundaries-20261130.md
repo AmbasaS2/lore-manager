@@ -1,6 +1,6 @@
 # Manager reset, save and shelf boundaries — 2026-11-30
 
-Base: 9513d76b38118ea82ae0c99093cfe9a27a363761 (includes PR #48). Version 1.4.85-ambasa.105. No CSS, lore schema, translation prompts, generation-path or production data changes.
+Base: 9513d76b38118ea82ae0c99093cfe9a27a363761 (includes PR #48). Version 1.4.85-ambasa.106 (supersedes .105; corrected test harness synchronization and stale cached-record eviction). No CSS, lore schema, translation prompts, generation-path or production data changes.
 
 - Recheck exact saved translation and language pair after the source read. Block old async translation/reflection/revision results across a reset epoch; cancel existing bulk job and its existing timers, prevent new translation writes while resetting, and clear the detached native-page cache once.
 - Reset backs up the newest server index and files, checks them before destructive operations, and updates index membership as books are processed. Keep language pairs for translation-only reset. Fail explicitly with the recovery backup path on detected conflicts. ST file endpoints still have no atomic CAS; cross-device writes strictly between comparison and mutation remain a limit.

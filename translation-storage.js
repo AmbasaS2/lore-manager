@@ -548,7 +548,19 @@ export function createLoreTranslationStorage({getRequestHeaders,saveSettings,rea
                     expectedIndex=nextIndex;
                 }
                 await assertIndex();
-                if(!onlyTranslations) {
+                if(onlyTranslations) {
+                    if(Object.keys(expectedIndex.hints).length) {
+                        expectedIndex={...expectedIndex,hints:{}};
+                        await writeIndex(expectedIndex);
+                    }
+                    const liveBooks=new Set(expectedIndex.books);
+                    for(const book of loaded) {
+                        if(liveBooks.has(book))continue;
+                        loaded.delete(book);revisions.delete(book);
+                        replaceMemoryBook(book,memory,{records:{},pairs:{}});
+                    }
+                    for(const k of Object.keys(memory.records))delete memory.records[k];
+                } else {
                     await remove(TRANSLATION_INDEX_PATH);
                     index=emptyIndex();
                     loaded.clear();revisions.clear();

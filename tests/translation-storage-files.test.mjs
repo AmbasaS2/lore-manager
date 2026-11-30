@@ -505,3 +505,16 @@ test('reset refuses an index change after the verified recovery upload without d
         assert.deepEqual(a.files.get(TRANSLATION_INDEX_PATH).books,['A','B']);
     }finally{globalThis.fetch=fetchHost;}
 });
+
+test('translation-only reset evicts cached translations for a book already removed from the server index',async()=>{
+    const a=host({});await a.store.start();await a.store.ensureBook('A');
+    a.store.memory.records['A␟1']=fakeRecord('A',1);
+    a.store.memory.pairs['A␟1']=pair;
+    a.store.scheduleSave('A');await a.store.flushBook('A');
+    a.files.delete(translationBookPath('A'));
+    a.files.set(TRANSLATION_INDEX_PATH,{format:TRANSLATION_INDEX_FORMAT,books:[],hints:{}});
+    await a.store.clearAll({onlyTranslations:true});
+    assert.deepEqual(a.store.memory.records,{});
+    assert.deepEqual(a.store.memory.pairs,{});
+    assert.equal(a.store.isBookReady('A'),false);
+});

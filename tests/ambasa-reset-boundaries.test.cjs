@@ -21,9 +21,9 @@ test('library save succeeds normally and refuses a changed record during the ori
  const f=fixture();
  await f.ctx.saveLibraryTranslation('A',f.entry,'normal','old');
  assert.deepEqual(f.saves,['normal']);
- const gate=deferred();f.ctx.loadWorldInfo=()=>gate.promise;
+ const gate=deferred(),entered=deferred();f.ctx.loadWorldInfo=()=>{entered.resolve();return gate.promise;};
  const pending=f.ctx.saveLibraryTranslation('A',f.entry,'stale','normal');
- await Promise.resolve();await Promise.resolve();
+ await entered.promise;
  f.settings.translations['A:1']={text:'newer'};
  gate.resolve({entries:{1:f.entry}});
  await assert.rejects(pending,/덮어쓰지 않았습니다/);
@@ -32,9 +32,9 @@ test('library save succeeds normally and refuses a changed record during the ori
 });
 test('late library translation cannot recreate a previously missing record after reset',async()=>{
  const f=fixture();delete f.settings.translations['A:1'];
- const gate=deferred();f.ctx.translateText=()=>gate.promise;
+ const gate=deferred(),entered=deferred();f.ctx.translateText=()=>{entered.resolve();return gate.promise;};
  const pending=f.ctx.translateLibraryEntry('A',f.entry);
- await Promise.resolve();await Promise.resolve();
+ await entered.promise;
  f.state.translationBlocked=true;f.state.translationEpoch++;f.state.translationBlocked=false;
  gate.resolve('late');
  await assert.rejects(pending,/변경/);
@@ -42,9 +42,9 @@ test('late library translation cannot recreate a previously missing record after
  assert.deepEqual(f.saves,[]);
 });
 test('library save rejects language-pair changes while awaiting source',async()=>{
- const f=fixture();const gate=deferred();f.ctx.loadWorldInfo=()=>gate.promise;
+ const f=fixture();const gate=deferred(),entered=deferred();f.ctx.loadWorldInfo=()=>{entered.resolve();return gate.promise;};
  const pending=f.ctx.saveLibraryTranslation('A',f.entry,'stale','old');
- await Promise.resolve();await Promise.resolve();f.pair.translationLanguage='ja';
+ await entered.promise;f.pair.translationLanguage='ja';
  gate.resolve({entries:{1:f.entry}});
  await assert.rejects(pending,/덮어쓰지 않았습니다/);
  assert.deepEqual(f.saves,[]);

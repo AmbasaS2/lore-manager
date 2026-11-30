@@ -16,6 +16,7 @@ function fixture(html) {
         "const VERSION = '1.4.85-ambasa.33';",
         "const event_types = { APP_READY: 'APP_READY' };",
         "const events = new Map();",
+        "const state = { extensionStopping: false, extensionDataCleaning: false };",
         "const eventSource = { on: (name, listener) => events.set(name, listener) };",
         "const jQuery = callback => callback();",
         "const createElement = (tag, className = '', text = '') => { const el = document.createElement(tag); if(className) el.className=className; if(text) el.textContent=text; return el; };",
