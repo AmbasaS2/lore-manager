@@ -3,8 +3,14 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - '*.js'
+      - '*.mjs'
+      - '*.css'
+      - 'manifest.json'
       - 'ci/sloth-memory-host-regression.mjs'
       - '.github/workflows/sloth-memory-host-regression.yml'
+  schedule:
+    - cron: '17 1 * * 1'
   workflow_dispatch:
 jobs:
   host:
@@ -26,15 +32,21 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: AmbasaS2/SillyTavern-LorebookOrdering
-          ref: e0082f46209a7f8837dcb6abf8e4a27753d073cd
+          ref: main
           path: .stlo-fixture
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: AmbasaS2/SillyTavern-WorldInfoInfo
-          ref: 64ccdf24e65ac4ac7f06eb68db33453d13c73d98
+          ref: master
           path: .wii-fixture
           persist-credentials: false
+      - name: Record tested revisions
+        run: |
+          git rev-parse HEAD
+          git -C .host-fixture rev-parse HEAD
+          git -C .stlo-fixture rev-parse HEAD
+          git -C .wii-fixture rev-parse HEAD
       - name: Prepare isolated host and browser
         run: |
           cd .host-fixture

@@ -9496,6 +9496,9 @@ function bindConnectedWorldFilter() {
 }
 
 
+// ST 1.19.1's i18n observer translates attribute changes even after removal.
+// Keep an empty (no-op) attribute on elements whose captions the Manager owns;
+// removing it causes the host to call split() on null in a later microtask.
 function localizeNativeSortingPopup() {
     const input = document.getElementById('wi_sort_start');
     const popup = input?.closest('.popup');
@@ -9526,14 +9529,14 @@ function localizeNativeSortingPopup() {
         const textNode = label?.querySelector('span');
         if (textNode) {
             textNode.textContent = labelText;
-            textNode.removeAttribute('data-i18n');
+            if (textNode.hasAttribute('data-i18n')) textNode.setAttribute('data-i18n', '');
         }
         const field = popup.querySelector('#' + id);
         if (field && field.type !== 'checkbox') field.title = helpText;
         const helpIcon = label?.querySelector('.fa-circle-info');
         if (helpIcon) {
             helpIcon.title = helpText;
-            helpIcon.removeAttribute('data-i18n');
+            if (helpIcon.hasAttribute('data-i18n')) helpIcon.setAttribute('data-i18n', '');
         }
     }
     for (const [selector, caption] of [
@@ -9543,7 +9546,7 @@ function localizeNativeSortingPopup() {
         const button = popup.querySelector(selector);
         if (!button) continue;
         button.textContent = caption;
-        button.removeAttribute('data-i18n');
+        if (button.hasAttribute('data-i18n')) button.setAttribute('data-i18n', '');
     }
     return true;
 }
@@ -9555,7 +9558,7 @@ function bindNativeSortingHelp() {
     button.dataset.slbSortHelpBound = 'true';
     button.title = uiText("현재 정렬을 순서값에 적용 · 로어북 전체 항목의 순서 숫자를 변경합니다");
     button.setAttribute('aria-label', uiText("현재 정렬을 순서값에 적용"));
-    button.removeAttribute('data-i18n');
+    if (button.hasAttribute('data-i18n')) button.setAttribute('data-i18n', '');
 
     // ST constructs its own popup and retains its original values / save
     // listener. Translate only the resulting labels; never override onclick.
