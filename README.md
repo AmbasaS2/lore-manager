@@ -4,7 +4,7 @@ A fork of **[Lorebook Manager (로어북 매니저)](https://github.com/foreverh
 
 The original extension provides the foundation for lorebook editing, translation, token statistics and backups. This fork retains that foundation and adds an independent reading library, alternative display modes and changes suited to my own resource-constrained setup.
 
-**Current version:** 1.4.85-ambasa.94 · Based on upstream 1.4.85
+**Current version:** 1.4.85-ambasa.103 · Based on upstream 1.4.85
 
 [한국어 안내 ↓](#-로어북-매니저-나무늘보씨) · [Original project](https://github.com/foreverharibo-boop/lore-manager) · [Upstream documentation](docs/UPSTREAM_README.md) · [Fork development notes](AMBASA_FORK_NOTES.md)
 
@@ -21,7 +21,7 @@ The original extension provides the foundation for lorebook editing, translation
 > [!IMPORTANT]
 > Do not run the original and this fork together. When switching versions, preserve your data and replace only the extension code. Do not use data reset or uninstall to migrate.
 
-- Based on SillyTavern 1.18. Other versions and extension combinations may behave differently.
+- Originally based on SillyTavern 1.18; the current three-extension combination was tested on 1.19.1. Other versions and extension combinations may behave differently.
 - The extension follows SillyTavern's interface language automatically. Korean is unchanged; English, Japanese, Simplified Chinese, Traditional Chinese, and Spanish are available for the main settings, library, and editor controls. Some secondary messages use English fallback.
 
 ## Who is this for?
@@ -38,7 +38,7 @@ The original editing, translation, token and backup tools are still available. I
 
 ## ⚡ Quick start
 
-**Current version: 1.4.85-ambasa.94.**
+**Current version: 1.4.85-ambasa.103.**
 
 > **Open your library → choose a book → read.**
 >
@@ -156,7 +156,7 @@ Open the library gear icon → **Memory reading mode**.
 - TOC and search still jump to individual records.
 - No new AI request is made.
 
-The optional WorldInfo Info integration uses the book/entry UID bridge to open an exact record.
+The optional WorldInfo Info integration uses the book/entry UID bridge to open an exact record (Manager .65+ with a compatible WorldInfo Info build; use .22 for the current multilingual saved-translation integration).
 
 ### 4. Themes and window settings
 
@@ -198,8 +198,9 @@ Use **−** to minimize the library to a draggable button. The four themes use d
 
 1. Open **번역 설정 (Translation)**.
 2. Choose a separate AI connection profile or Google translation.
-3. Choose the content to translate: body, title, keywords.
-4. Decide whether to display translations instead of originals.
+3. Choose the source and target lore languages (23 built-in languages, a custom language for AI, or the SillyTavern interface language as the target). Google translation requires a supported built-in language pair.
+4. Choose the content to translate: body, title, keywords.
+5. Decide whether to display translations instead of originals. Changing display language does not rewrite saved lore or translations.
 
 AI revision and keyword recommendations require an AI profile even with Google translation. Translated titles and keywords are reading aids; the actual trigger keywords do not change.
 
@@ -304,6 +305,8 @@ During RP: library → choose a book and entry → read original or translation 
 
 [Lorebook Ordering for Sloths](https://github.com/AmbasaS2/SillyTavern-LorebookOrdering) · [Sloth's Memory Books / 게으름뱅이의 메모리북](https://github.com/AmbasaS2/SillyTavern-MemoryBooks) · [WorldInfo Info of Sloth / 게으름뱅이가 읽는 월드인포인포](https://github.com/AmbasaS2/SillyTavern-WorldInfoInfo)
 
+**Tested together (2026-11-30):** SillyTavern 1.19.1 / Chromium (desktop and 390px mobile width), Lorebook Manager 1.4.85-ambasa.103, STLO 2.2.4-ambasa.13, WorldInfo Info 1.7.1-ambasa.22. [Joint stability evidence and limits](docs/sloth-suite-stability-20261130.md). The STLO and Manager checkpoint version commits follow the verified runtime fixes. The tests use deterministic provider/vector fixtures, not live services. Real-device Safari/Termux and cross-device atomic writes are not certified; avoid simultaneous edits of the same book in separate tabs or devices.
+
 The detailed sections below explain optional settings. Compatibility is version-dependent; it does not guarantee every third-party extension or device.
 
 ## Credits and license
@@ -327,7 +330,7 @@ Licensed under **AGPL-3.0-only**. See [LICENSE](LICENSE) and [NOTICE](NOTICE). T
 
 원작자님의 허락을 받아 **[로어북 매니저](https://github.com/foreverharibo-boop/lore-manager)** 를 제 사용 환경에 맞춰 수정한 포크입니다. 원작의 편집·번역·토큰 계산·백업 기능을 기반으로 독립 서재와 표시 방식, 번역 저장 구조 등을 추가하고 조정했습니다.
 
-**현재 버전:** 1.4.85-ambasa.94 (원작 1.4.85 기반)
+**현재 버전:** 1.4.85-ambasa.103 (원작 1.4.85 기반)
 
 
 **서재에서 읽고, 월드 인포에서 설정하세요.** 서재는 따로 열 수 있으므로 기본 월드 인포를 그대로 사용해도 됩니다. 번역과 일괄 편집까지 필요하면 통합 화면을 선택하세요.
@@ -341,7 +344,7 @@ Licensed under **AGPL-3.0-only**. See [LICENSE](LICENSE) and [NOTICE](NOTICE). T
 > [!IMPORTANT]
 > 원작과 이 포크를 동시에 실행하지 마세요. 기존 설치에서 전환할 때는 데이터를 유지하고 확장 코드만 교체합니다. 삭제·전체 초기화를 전환 방법으로 사용하지 마세요.
 
-SillyTavern 1.18 기반입니다. 다른 버전 및 확장 조합에서는 동작이 다를 수 있습니다.
+SillyTavern 1.18 기반이며 현재 세 확장 조합은 1.19.1에서 검증했습니다. 다른 버전 및 확장 조합에서는 동작이 다를 수 있습니다.
 
 ## 💗 이 확장 누가 쓰지?
 
@@ -357,7 +360,7 @@ SillyTavern 1.18 기반입니다. 다른 버전 및 확장 조합에서는 동�
 
 ## ⚡ 간단 사용 설명
 
-**현재 버전: 1.4.85-ambasa.94.**
+**현재 버전: 1.4.85-ambasa.103.**
 
 > **확장 메뉴 → 서재 → 원하는 책 → 읽기!**
 >
@@ -447,7 +450,7 @@ SillyTavern 1.18 기반입니다. 다른 버전 및 확장 조합에서는 동�
 - **… 메뉴:** 수정 / 번역 / 월드 인포의 해당 로어 열기 / 참고 이미지 추가.
 - 책 표지·태그로 서재 정리.
 
-호환되는 WorldInfo Info의 로어북 서가 연동으로도 정확한 책·항목을 열 수 있어요. 다른 확장 설치는 필수가 아닙니다.
+호환 월드인포인포의 로어북 서가 연동으로도 정확한 책과 항목을 열 수 있어요 (매니저 .65 이상, 다국어 저장 번역 연동은 현재 월드인포인포 .22 권장). 다른 확장 설치는 필수가 아닙니다.
 
 #### 목차와 정렬
 
@@ -518,8 +521,9 @@ SillyTavern 1.18 기반입니다. 다른 버전 및 확장 조합에서는 동�
 
 1. **번역 설정** 열기.
 2. AI 전용 연결 프로필 또는 구글 번역(무료) 선택.
-3. 번역 대상: 본문 / 제목 / 호출 키워드.
-4. 원문 대신 번역본을 표시할지 선택.
+3. 원문 및 번역 언어 선택 (기본 23종, AI용 사용자 지정 언어 또는 번역 언어를 실리태번 화면 언어로 설정). 구글 번역은 지원하는 기본 언어 조합이 필요합니다.
+4. 번역 대상: 본문 / 제목 / 호출 키워드.
+5. 원문 대신 번역본을 표시할지 선택. 화면 언어를 바꿔도 저장된 원본과 번역문은 바뀌지 않습니다.
 
 AI 수정·키워드 추천에는 AI 프로필이 필요합니다. 읽기용 제목·키워드 번역은 실제 호출 키워드를 바꾸지 않습니다.
 
@@ -649,6 +653,8 @@ RP 중 확장 메뉴 → 로어북 매니저 → 책·항목 → 원문 또는 �
 > AI나 STLO·메모리북 없이도 서재는 작동합니다. 메모리북이 만든 기억도 다른 로어북처럼 읽습니다. 호환 월드인포인포에서 로어북 서가 연동을 켜면 책 이름과 UID로 정확한 항목을 열 수 있습니다. STLO의 주입 순서와 서재의 읽기 순서는 별개입니다.
 
 [Lorebook Ordering for Sloths](https://github.com/AmbasaS2/SillyTavern-LorebookOrdering) · [Sloth's Memory Books / 게으름뱅이의 메모리북](https://github.com/AmbasaS2/SillyTavern-MemoryBooks) · [WorldInfo Info of Sloth / 게으름뱅이가 읽는 월드인포인포](https://github.com/AmbasaS2/SillyTavern-WorldInfoInfo)
+
+**함께 검증한 버전 (2026-11-30):** 실리태번 1.19.1 / Chromium (PC 및 모바일 폭 390px), 로어북 매니저 1.4.85-ambasa.103, STLO 2.2.4-ambasa.13, 월드인포인포 1.7.1-ambasa.22. [통합 안정성 검증과 한계](docs/sloth-suite-stability-20261130.md)를 참고하세요. STLO와 매니저의 버전 표기 갱신은 검증한 기능 수정 이후에 이루어졌습니다. 모의 AI 및 벡터 응답으로 검증했으며 실제 Safari/Termux, 기기 간 동시 저장은 보장하지 않습니다. 별도 탭이나 기기에서 같은 로어북을 동시에 편집하는 것은 피하세요.
 
 아래에서 필요한 설정만 자세히 읽으세요. 지원 버전 기준이며 모든 기기·다른 확장 조합을 보장하는 것은 아닙니다.
 
