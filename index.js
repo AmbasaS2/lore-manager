@@ -45,7 +45,7 @@ function slothToastTitle(detail = '') {
 
 const EXTENSION_NAME = 'simple-lorebook';
 const translationFallbackLookup = createTranslationFallbackLookup();
-const VERSION = '1.4.85-ambasa.106';
+const VERSION = '1.4.85-ambasa.107';
 const verifiedWorldSaver = createVerifiedWorldSaver({
     read: readServerLorebookForSave,
     list: readServerLorebookNamesForSave,
@@ -3389,12 +3389,12 @@ async function restoreLorebookBackup(id, mode) {
 }
 
 function backupReasonLabel(reason) {
-    if (reason === 'before-restore') return '복원 전 안전 백업';
-    if (reason === 'before-source-replace') return '원문 전체 교체 전 안전 백업';
-    if (reason === 'manual') return '수동 백업';
-    if (reason === 'imported') return '가져온 백업';
-    if (reason === 'opened') return '열 때 기준 백업';
-    return '수정 후 자동 백업';
+    if (reason === 'before-restore') return uiText('복원 전 안전 백업');
+    if (reason === 'before-source-replace') return uiText('원문 전체 교체 전 안전 백업');
+    if (reason === 'manual') return uiText('수동 백업');
+    if (reason === 'imported') return uiText('가져온 백업');
+    if (reason === 'opened') return uiText('열 때 기준 백업');
+    return uiText('수정 후 자동 백업');
 }
 
 async function importLorebookBackupFile(file) {

@@ -7,3 +7,7 @@ Base: 9513d76b38118ea82ae0c99093cfe9a27a363761 (includes PR #48). Version 1.4.85
 - Refresh an open library shelf only when its book names/character link set changed. Preserve an open reader and source draft while updating context; no new observer or periodic refresh.
 - Explicit partial-result messages for native deletion followed by translation cleanup failure and failed local reset cleanup. Disable hook quiesces existing background work and flushes pending translation saves without clearing data; ST's page reload remains responsible for final page-lifetime listener/DOM cleanup. ST 1.19.1 limits extension hook waits to five seconds; long network writes can outlast that limit.
 - Revert this commit (not user data) if regression occurs. Restore translation recovery files only by an explicit, separately verified recovery operation.
+
+## .107 follow-up
+
+Backup reason labels and the stale-lorebook save notice follow the SillyTavern interface language. The same conflict still blocks saving, and current-book restore still creates a safety backup of the verified current source. Rollback baseline: `3a8b92867bab10bc837754df1c108e5bf38b3023`.
