@@ -344,6 +344,7 @@ export function createStandaloneLibrary({
     let appearanceSaving = false;
     let minimized = false;
     let pendingExternalWorldUpdate = null;
+    let pendingTranslationRefresh = null;
     let pendingExternalWorldFlush = false;
     let minimizedLauncherPosition = null;
     // Desired top-left anchor, independent of viewport clamping.
@@ -548,9 +549,12 @@ export function createStandaloneLibrary({
         const pending = pendingExternalWorldUpdate;
         pendingExternalWorldUpdate = null;
         if (pending?.book === currentBook) onExternalWorldUpdate(pending.book, pending.data);
+        // A structural world update may already have redrawn the reader.
+        // Render once only if the translation refresh is still outstanding.
+        if (pendingTranslationRefresh === currentBook && currentData && !edit && !saving) renderBook();
     }
     function queuePendingExternalWorldUpdate() {
-        if (!pendingExternalWorldUpdate || pendingExternalWorldFlush) return;
+        if ((!pendingExternalWorldUpdate && !pendingTranslationRefresh) || pendingExternalWorldFlush) return;
         pendingExternalWorldFlush = true;
         queueMicrotask(() => {
             pendingExternalWorldFlush = false;
@@ -756,6 +760,7 @@ export function createStandaloneLibrary({
         ++externalOpenSerial;
         ++globalSearchSerial;
         pendingExternalWorldUpdate = null;
+        pendingTranslationRefresh = null;
         globalSearchOpen = false;
         resizeCleanup?.();
         resizeCleanup = null;
@@ -2118,6 +2123,7 @@ export function createStandaloneLibrary({
         closeReaderTools();
         const version = ++loadVersion;
         pendingExternalWorldUpdate = null;
+        pendingTranslationRefresh = null;
         currentBook = book;
         readerSearchOpen = false;
         pendingImages.clear();
@@ -2338,6 +2344,7 @@ export function createStandaloneLibrary({
     }
     function renderBook() {
         if (!currentData || !isOpen()) return;
+        if (pendingTranslationRefresh === currentBook) pendingTranslationRefresh = null;
         const type = getType(currentBook) || 'general';
         const body = overlay.querySelector('.slb-library-body');
         body.dataset.type = type;
@@ -3675,7 +3682,10 @@ export function createStandaloneLibrary({
     function refreshTranslations(book) {
         if (isOpen() && book && currentBook === book && currentData) {
             invalidateTranslationSearch(book);
-            if (!edit && !saving) renderBook();
+            // Translation completion can arrive during bulk translation or
+            // while the reader is minimized. Reuse its existing deferred flush.
+            if (minimized || edit || saving) pendingTranslationRefresh = book;
+            else renderBook();
         }
     }
     function onExternalWorldUpdate(book, data) {
