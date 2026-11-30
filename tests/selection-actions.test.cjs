@@ -5,6 +5,7 @@ const vm = require('node:vm');
 const { JSDOM, uiText, uiHtml } = require('./fixture-ui-language.cjs');
 const makeJQuery = require('jquery');
 const { withSlothLorebookWriteLane } = require('../slothWriteLane.js');
+const { createVerifiedWorldSaver } = require('../verified-world-save.js');
 const code = readFileSync(require('node:path').join(__dirname, '../index.js'), 'utf8');
 const fn = name => code.match(new RegExp(`^(?:async )?function ${name}\\([^]*?^}`, 'm'))[0];
 const flush = () => new Promise(resolve => setImmediate(resolve));
@@ -30,9 +31,21 @@ function fixture(groupModule = null) {
         return JSON.stringify({entries});
     };
     let save = async () => { events.push('save'); };
+    const cache = new Map();
+    const verifiedWorldSaver = createVerifiedWorldSaver({
+        read: async () => structuredClone(data),
+        list: async () => ['A'],
+        load: async () => structuredClone(cache.get('A') ?? data),
+        cache,
+        save: async (name, next, immediate) => {
+            cache.set(name, structuredClone(next));
+            const result = await save(name, next, immediate);
+            if (result !== false) Object.assign(data, structuredClone(next));
+        },
+    });
     let debounceCalls = 0, backupCalls = 0;
     const context = vm.createContext({
-        uiText, uiHtml, withSlothLorebookWriteLane,
+        uiText, uiHtml, withSlothLorebookWriteLane, verifiedWorldSaver, structuredClone,
         console: { warn() {} }, clearTimeout, document: dom.window.document, AbortController,
         toastr: { info: message => events.push(['toast',message]) },
         state: { sourceTimers: new Map(), translationTimers: new Map(), bulkTranslation: null },
@@ -137,6 +150,22 @@ test('failed delete save restores entries and original export data without erasi
         assert.equal(JSON.stringify(f.data), before);
         assert.equal(ui.flags.deleted, false);
         assert.equal(f.settings.translations['A:0'].text, 'keep');
+    } finally { f.close(); }
+});
+
+test('silent HTTP delete failure preserves disk, translations and reports no success', async () => {
+    const f = fixture();
+    try {
+        const before = JSON.stringify(f.data);
+        const ui = f.ui(0);
+        f.settings.translations['A:0'] = { text: 'keep' };
+        f.save(async () => false);
+        await assert.rejects(f.context.deleteSelectedEntries(f.selection), /저장 결과를 확인하지 못했습니다/);
+        assert.equal(JSON.stringify(f.data), before);
+        assert.equal(ui.flags.deleted, false);
+        assert.equal(f.settings.translations['A:0'].text, 'keep');
+        assert.equal(f.events.includes('file-flush'), false);
+        assert.equal(f.events.some(event => Array.isArray(event) && event[1] === 'success'), false);
     } finally { f.close(); }
 });
 
