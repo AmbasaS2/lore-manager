@@ -4964,6 +4964,10 @@ function bindWorkspaceEntries(entries) {
         '.drag-handle',
     ].join(',');
     state.observer = new MutationObserver(mutations => {
+        // A hidden editor that already owes a full repair need not inspect
+        // further row mutations. Preserve all pending book-switch evidence.
+        if (state.editorUiSuspended && state.deferredEditorEnhance
+            && state.deferredEntryRecheck && state.navigatorDirty && !state.bookSwitch) return;
         const linkedMode = isFoldyLinkedMode();
         // Foldy owns its folder chrome. Ignore count text, menus, styles and
         // other folder-only mutations; retain real row/root/folder changes and
@@ -5203,6 +5207,7 @@ function bindWorkspacePopupObserver(popup) {
     state.workspaceObserverTarget = observerTarget;
     state.workspaceObserverNodes = watched;
     state.workspaceObserver = new MutationObserver(mutations => {
+        if (state.editorUiSuspended && state.deferredEditorEnhance) return;
         const relevantMutation = mutations.some(mutation => {
             if (mutation.type !== 'childList') return false;
             if (watched.has(mutation.target)) return true;
@@ -7276,6 +7281,7 @@ function useNativeConnectionFilterLists(root) {
         select.classList.add('slb-themed-filter-source');
         select.insertAdjacentElement('afterend', list);
         let signature = '';
+        let applyingSelection = false;
         const sync = () => {
             const options = Array.from(select.options);
             const next = JSON.stringify(options.map(option => [option.value, option.text, option.disabled]));
@@ -7309,10 +7315,19 @@ function useNativeConnectionFilterLists(root) {
             if (!option || option.disabled) return;
             option.selected = input.checked;
             // Character/tag filters save on change; generation filters on input.
-            jQuery(select).trigger('input').trigger('change');
-            sync();
+            // Both native save events are required, but our own renderer only
+            // needs the final selection once those synchronous handlers finish.
+            applyingSelection = true;
+            try {
+                jQuery(select).trigger('input').trigger('change');
+            } finally {
+                applyingSelection = false;
+                sync();
+            }
         });
-        jQuery(select).on('input.slbNativeFilter change.slbNativeFilter', sync);
+        jQuery(select).on('input.slbNativeFilter change.slbNativeFilter', () => {
+            if (!applyingSelection) sync();
+        });
         new MutationObserver(mutations => {
             if (mutations.some(mutation => mutation.type !== 'attributes'
                 || mutation.target.matches?.('option, optgroup'))) sync();
@@ -9484,11 +9499,20 @@ function bindConnectedWorldFilter() {
     jQuery(select).on('select2:opening.slbConnectedWorlds', syncConnectedWorldOptions);
     jQuery(select).on('select2:open.slbConnectedWorlds', startResultsObserver);
     jQuery(select).on('select2:close.slbConnectedWorlds', stopResultsObserver);
-    new MutationObserver(syncConnectedWorldOptions).observe(select, { childList: true });
+    let linkedOptionsQueued = false;
+    const queueLinkedOptionsSync = () => {
+        if (linkedOptionsQueued) return;
+        linkedOptionsQueued = true;
+        queueMicrotask(() => {
+            linkedOptionsQueued = false;
+            syncConnectedWorldOptions();
+        });
+    };
+    new MutationObserver(queueLinkedOptionsSync).observe(select, { childList: true });
     for (const name of ['CHAT_CHANGED', 'CHARACTER_SELECTED', 'CHARACTER_EDITED', 'CHARACTER_DELETED', 'WORLDINFO_SETTINGS_UPDATED']) {
         if (event_types[name]) eventSource.on(event_types[name], () => {
             // ST updates this_chid/character data first in its own event flow.
-            queueMicrotask(syncConnectedWorldOptions);
+            queueLinkedOptionsSync();
         });
     }
     syncConnectedWorldOptions();
