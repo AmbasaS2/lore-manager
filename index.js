@@ -7536,7 +7536,7 @@ function bindLoreInfoEvents() {
     });
     root.addEventListener('pointerout', event => {
         const icon = findIcon(event.target);
-        if (icon === activeLoreHelpIcon && !icon.contains(event.relatedTarget)
+        if (icon && icon === activeLoreHelpIcon && !icon.contains(event.relatedTarget)
             && document.activeElement !== icon) closeLoreInfoTooltip();
     });
     root.addEventListener('focusin', event => {
