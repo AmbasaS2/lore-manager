@@ -67,7 +67,7 @@ test('single-backup export reads the complete record, not the header; deleting t
         'const renderBackupList = async()=>{};',
         'const restoreLorebookBackup = async()=>{};',
         'const notify = ()=>{};',
-        'window.confirm = message=>{confirmations.push(message);return true};',
+        'const showSlbActionDialog = async ({message})=>{confirmations.push(message);return true};',
     ].join('\n');
     w.eval(stub + '\n' + extract('createBackupRecordRow') +
         '\nwindow.makeRow=createBackupRecordRow;window.result=()=>({saved,deleted,confirmations});');

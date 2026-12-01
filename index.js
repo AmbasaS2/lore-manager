@@ -2511,6 +2511,55 @@ function createElement(tag, className = '', text = '') {
     return element;
 }
 
+let slbActionDialogOpen = false;
+
+// A native ST popup, created only by an explicit user action.
+async function showSlbActionDialog({ title, message, action, icon = 'fa-circle-info', input = null, value = '', destructive = false }) {
+    if (slbActionDialogOpen) return null;
+    slbActionDialogOpen = true;
+    try {
+        const form = createElement('div', 'slb-action-dialog');
+        const heading = createElement('h3', 'slb-action-dialog-heading');
+        const pictogram = createElement('i', 'fa-solid ' + icon);
+        pictogram.setAttribute('aria-hidden', 'true');
+        heading.append(pictogram, createElement('span', '', title));
+        form.append(heading);
+        const label = createElement(input ? 'label' : 'div', 'slb-action-dialog-copy');
+        for (const line of String(message || '').split('\n').filter(Boolean)) {
+            label.append(createElement('p', '', line));
+        }
+        let field = null;
+        if (input) {
+            field = createElement(input === 'name' ? 'input' : 'textarea', 'text_pole slb-action-dialog-field');
+            if (input === 'name') field.type = 'text';
+            else field.rows = 4;
+            field.value = value;
+            field.setAttribute('aria-label', message);
+            label.append(field);
+        }
+        form.append(label);
+        const popup = new Popup(form, POPUP_TYPE.CONFIRM, '', {
+            okButton: action, cancelButton: uiText("취소"), defaultResult: POPUP_RESULT.CANCELLED,
+            allowVerticalScrolling: true,
+            onClosing: dialog => dialog.result !== POPUP_RESULT.AFFIRMATIVE || !field || Boolean(field.value.trim()),
+        });
+        popup.dlg.classList.add('slb-action-popup');
+        if (destructive) popup.dlg.classList.add('slb-action-danger');
+        if (field) {
+            const update = () => { popup.okButton.disabled = !field.value.trim(); };
+            field.addEventListener('input', update);
+            update();
+        }
+        const result = await popup.show();
+        return result === POPUP_RESULT.AFFIRMATIVE ? (field ? field.value.trim() || null : true) : null;
+    } catch (error) {
+        notify(uiText("오류 상세: {0}", error.message || String(error)), 'error');
+        return null;
+    } finally {
+        slbActionDialogOpen = false;
+    }
+}
+
 function createMenuButton(iconClass, label, title) {
     const button = createElement('button', 'menu_button slb-action');
     button.type = 'button';
@@ -3176,7 +3225,11 @@ async function exportAllLorebooks(button) {
 }
 
 function showLorebookExportSelection() {
-    document.getElementById('slb-lorebook-export-modal')?.remove();
+    const existing = document.getElementById('slb-lorebook-export-modal');
+    if (existing) {
+        existing.querySelector('button:not([disabled])')?.focus();
+        return;
+    }
     const names = availableLorebookNames();
     if (!names.length) {
         toastr.warning(uiText("선택할 로어북이 없습니다."), slothToastTitle(uiText("로어북 내보내기")));
@@ -3236,7 +3289,9 @@ function showLorebookExportSelection() {
         count.textContent = uiText("{0}개 선택", `${selected} / ${names.length}`);
         exportButton.disabled = selected === 0;
     };
+    let exporting = false;
     const close = () => {
+        if (exporting) return;
         document.removeEventListener('keydown', onKeyDown);
         overlay.remove();
     };
@@ -3260,7 +3315,9 @@ function showLorebookExportSelection() {
     });
     exportButton.addEventListener('click', async () => {
         const selected = checkboxes().filter(input => input.checked).map(input => input.value);
-        if (!selected.length) return;
+        if (!selected.length || exporting) return;
+        exporting = true;
+        checkboxes().forEach(input => { input.disabled = true; });
         setBulkExportButtonBusy(exportButton, true);
         closeButton.disabled = true;
         cancelButton.disabled = true;
@@ -3271,8 +3328,11 @@ function showLorebookExportSelection() {
                 status.textContent = uiText("로어북 준비 중 · {0} / {1}", done, total);
             });
             reportBulkExportResult(result);
+            exporting = false;
             close();
         } catch (error) {
+            exporting = false;
+            checkboxes().forEach(input => { input.disabled = false; });
             status.textContent = error.message ? uiText("오류 상세: {0}", uiText(error.message)) : uiText("선택한 로어북 내보내기에 실패했습니다.");
             toastr.error(status.textContent, slothToastTitle(uiText("로어북 내보내기")));
             setBulkExportButtonBusy(exportButton, false);
@@ -3343,17 +3403,25 @@ async function restoreLorebookBackup(id, mode) {
 
     if (mode === 'current') {
         if (!targetBook) throw new Error('복원할 현재 로어북을 먼저 선택해주세요.');
-        const confirmed = window.confirm(uiText("현재 로어북 “{0}”을 “{1}” 백업 상태로 복원할까요?\n복원 직전 상태도 자동으로 안전 백업됩니다.", targetBook, backup.book));
-        if (!confirmed) return false;
+        const confirmed = await showSlbActionDialog({
+            title: uiText("현재 로어북 복원"),
+            message: uiText("현재 로어북 “{0}”을 “{1}” 백업 상태로 복원할까요?\n복원 직전 상태도 자동으로 안전 백업됩니다.", targetBook, backup.book),
+            action: uiText("현재 로어북 복원"), icon: 'fa-rotate-left',
+        });
+        if (!confirmed || state.translationBlocked || currentBookName() !== targetBook) return false;
     } else {
         const suggested = uniqueRestoredLorebookName(backup.book);
-        const entered = window.prompt(uiText("새 로어북 이름을 입력해주세요."), suggested);
+        const entered = await showSlbActionDialog({
+            title: uiText("새 로어북으로 복원"), message: uiText("새 로어북 이름을 입력해주세요."),
+            action: uiText("새 로어북으로 복원"), icon: 'fa-book', input: 'name', value: suggested,
+        });
         if (!entered?.trim()) return false;
         targetBook = safeBackupFilename(entered);
         if (existingLorebookNames().includes(targetBook)) throw new Error('같은 이름의 로어북이 이미 있습니다.');
     }
 
     return withSlothLorebookWriteLane(targetBook, async () => {
+    if (state.translationBlocked || state.backupRestoreInProgress || (mode === 'current' && currentBookName() !== targetBook)) return false;
     const baseline = await verifiedWorldSaver.prepare(targetBook, { create: mode !== 'current' });
     if (mode === 'current') {
         const safety = await createLorebookBackup(targetBook, { reason: 'before-restore', force: true, data: baseline });
@@ -3483,9 +3551,13 @@ function createBackupRecordRow(record) {
         }
     });
     deleteButton.addEventListener('click', async () => {
-        if (!window.confirm(uiText("“{0}”의 {1} 1개를 이 브라우저의 백업 저장소에서 삭제할까요? 실제 로어북 원본은 유지됩니다.", record.book, backupReasonLabel(record.reason)))) return;
         deleteButton.disabled = true;
         try {
+            if (!await showSlbActionDialog({
+                title: uiText("백업 삭제"),
+                message: uiText("“{0}”의 {1} 1개를 이 브라우저의 백업 저장소에서 삭제할까요? 실제 로어북 원본은 유지됩니다.", record.book, backupReasonLabel(record.reason)),
+                action: uiText("백업 삭제"), icon: 'fa-trash-can', destructive: true,
+            })) return;
             await deleteLorebookBackup(record.id);
             await renderBackupList();
         } catch (error) {
@@ -3899,10 +3971,14 @@ function createAIBar() {
         else state.backupRenderRunId++;
     });
     document.getElementById('slb-clear-translations')?.addEventListener('click', async event => {
-        if (!confirm(uiText("이 확장이 저장한 모든 로어북 번역본을 삭제할까요? 실제 로어북 원문과 백업은 유지됩니다."))) return;
         const button = event.currentTarget;
         button.disabled = true;
         try {
+            if (!await showSlbActionDialog({
+                title: uiText("번역본 초기화"),
+                message: uiText("이 확장이 저장한 모든 로어북 번역본을 삭제할까요? 실제 로어북 원문과 백업은 유지됩니다."),
+                action: uiText("번역본 초기화"), icon: 'fa-trash-can', destructive: true,
+            })) return;
             await clearTranslationStorage();
             notify(uiText("저장된 번역본을 모두 초기화했습니다."), 'success');
         } catch (error) {
@@ -3924,7 +4000,10 @@ function createAIBar() {
             }
             const warning = uiText("이 브라우저의 로어북 매니저 백업 {0}개를 모두 삭제할까요?\n실제 로어북·번역 기록·확장 설정은 유지됩니다.", existing.length)
                 + (getSettings().autoBackupEnabled ? uiText("\n자동 백업이 켜져 있어 이후 새로운 백업은 다시 생성될 수 있습니다.") : '');
-            if (!window.confirm(warning)) return;
+            if (!await showSlbActionDialog({
+                title: uiText("백업 초기화"), message: warning,
+                action: uiText("저장된 백업 모두 삭제"), icon: 'fa-trash-can', destructive: true,
+            })) return;
             clearAllAutomaticBackupSchedules();
             await clearAllLorebookBackups();
             await renderBackupList();
@@ -3940,10 +4019,17 @@ function createAIBar() {
         document.getElementById(id)?.addEventListener('click', clearBackupsHandler);
     }
     document.getElementById('slb-reset-extension')?.addEventListener('click', async event => {
-        if (!confirm(uiText("로어북 매니저가 저장한 번역본, 백업, 연결 프로필 선택, 표시 설정과 캐시를 모두 삭제할까요? 실제 로어북 원문은 삭제되지 않습니다."))) return;
         const button = event.currentTarget;
         button.disabled = true;
         try {
+            if (!await showSlbActionDialog({
+                title: uiText("전체 데이터 초기화"),
+                message: uiText("로어북 매니저가 저장한 번역본, 백업, 연결 프로필 선택, 표시 설정과 캐시를 모두 삭제할까요? 실제 로어북 원문은 삭제되지 않습니다."),
+                action: uiText("전체 데이터 초기화"), icon: 'fa-triangle-exclamation', destructive: true,
+            })) {
+                button.disabled = false;
+                return;
+            }
             const warnings = await resetExtensionStorage({ refreshUI: true });
             if (warnings.length) toastr.warning(uiText("일부 로컬 데이터 정리에 실패했습니다.") + ' ' + warnings.join('; '), slothToastTitle());
             else toastr.success(uiText("로어북 매니저 데이터를 모두 초기화했습니다. 화면을 새로고침합니다."), slothToastTitle());
@@ -4493,12 +4579,12 @@ function hasEntryTranslation(book, entry) {
 }
 
 async function deleteSelectedEntries(selection) {
-    const confirmed = await Popup.show.confirm(
-        uiText("선택한 {0}개 항목을 삭제할까요?", selection.uids.length),
-        uiText("선택한 항목의 원문과 저장된 번역본을 함께 삭제합니다."),
-        { okButton: uiText("삭제"), cancelButton: uiText("취소"), defaultResult: POPUP_RESULT.CANCELLED },
-    );
-    if (confirmed !== POPUP_RESULT.AFFIRMATIVE) return;
+    const confirmed = await showSlbActionDialog({
+        title: uiText("선택한 {0}개 항목을 삭제할까요?", selection.uids.length),
+        message: uiText("선택한 항목의 원문과 저장된 번역본을 함께 삭제합니다."),
+        action: uiText("삭제"), icon: 'fa-trash-can', destructive: true,
+    });
+    if (!confirmed) return;
     if (state.translationBlocked) throw new Error('번역 저장소 초기화 또는 종료 중입니다.');
     state.activeWorldDeletes = (state.activeWorldDeletes || 0) + 1;
     try {
@@ -7122,12 +7208,20 @@ async function runSourceRevision(ui, savedSelection = null) {
         notify(ui.status.textContent, 'warning');
         return;
     }
-    const instruction = window.prompt(uiText("선택한 원문을 어떻게 수정할까요?"));
-    if (!instruction?.trim()) return;
+    const sourceLanguage = ui.sourceLanguage, translationLanguage = ui.translationLanguage;
+    const stillCurrent = () => !state.translationBlocked && state.translationEpoch === translationEpoch
+        && !ui.flags.deleted && ui.root.isConnected && ui.root.slbTranslationUI === ui && currentBookName() === ui.book
+        && ui.sourceLanguage === sourceLanguage && ui.translationLanguage === translationLanguage
+        && ui.source.value === sourceSnapshot;
+    const instruction = await showSlbActionDialog({
+        title: uiText("원문 수정"), message: uiText("선택한 원문을 어떻게 수정할까요?"),
+        action: uiText("수정"), icon: 'fa-wand-magic-sparkles', input: 'instruction',
+    });
+    if (!instruction || !stillCurrent() || ui.root.classList.contains('slb-busy')) return;
     setEntryBusy(ui, true, uiText("AI가 선택한 원문만 수정하는 중…"));
     try {
         const revised = await reviseSelectedText(sourceSnapshot, start, end, instruction.trim(), 'source');
-        if (state.translationBlocked || state.translationEpoch !== translationEpoch || ui.flags.deleted || ui.source.value !== sourceSnapshot) {
+        if (!stillCurrent()) {
             ui.status.textContent = uiText("수정 중 원문이 다시 변경되어 이전 결과를 적용하지 않았습니다.");
             return;
         }
@@ -7160,12 +7254,20 @@ async function runTranslationRevision(ui, savedSelection = null) {
         notify(ui.status.textContent, 'warning');
         return;
     }
-    const instruction = window.prompt(uiText("선택한 번역문을 어떻게 수정할까요?"));
-    if (!instruction?.trim()) return;
+    const sourceLanguage = ui.sourceLanguage, translationLanguage = ui.translationLanguage;
+    const stillCurrent = () => !state.translationBlocked && state.translationEpoch === translationEpoch
+        && !ui.flags.deleted && ui.root.isConnected && ui.root.slbTranslationUI === ui && currentBookName() === ui.book
+        && ui.sourceLanguage === sourceLanguage && ui.translationLanguage === translationLanguage
+        && ui.translation.value === translationSnapshot;
+    const instruction = await showSlbActionDialog({
+        title: uiText("번역 수정"), message: uiText("선택한 번역문을 어떻게 수정할까요?"),
+        action: uiText("수정"), icon: 'fa-wand-magic-sparkles', input: 'instruction',
+    });
+    if (!instruction || !stillCurrent() || ui.root.classList.contains('slb-busy')) return;
     setEntryBusy(ui, true, uiText("AI가 선택한 번역문만 수정하는 중…"));
     try {
         const revised = await reviseSelectedText(translationSnapshot, start, end, instruction.trim(), 'translation');
-        if (state.translationBlocked || state.translationEpoch !== translationEpoch || ui.flags.deleted || ui.translation.value !== translationSnapshot) {
+        if (!stillCurrent()) {
             ui.status.textContent = uiText("수정 중 번역본이 다시 변경되어 이전 결과를 적용하지 않았습니다.");
             return;
         }
@@ -7291,11 +7393,12 @@ async function translateEntryWithConfiguredLanguages(ui) {
     if (!fields.length || existingFields.some(field=>!sources[field]?.trim())) {
         notify(uiText("원문이 비어 있어 기존 번역을 유지했습니다."), 'warning'); return;
     }
-    const confirmation = await Popup.show.confirm(
-        uiText("언어 변경"),
-        uiHtml("이 항목을 {0} → {1}로 번역할까요? 성공한 경우에만 기존 번역을 교체합니다.", loreLanguageName(pair.sourceLanguage), loreLanguageName(pair.translationLanguage)),
-    );
-    if (state.translationBlocked || state.translationEpoch !== translationEpoch || confirmation !== POPUP_RESULT.AFFIRMATIVE || ui.flags.translating || ui.flags.deleted
+    const confirmation = await showSlbActionDialog({
+        title: uiText("언어 변경"),
+        message: uiText("이 항목을 {0} → {1}로 번역할까요? 성공한 경우에만 기존 번역을 교체합니다.", loreLanguageName(pair.sourceLanguage), loreLanguageName(pair.translationLanguage)),
+        action: uiText("언어 변경"), icon: 'fa-language',
+    });
+    if (state.translationBlocked || state.translationEpoch !== translationEpoch || !confirmation || ui.flags.translating || ui.flags.deleted
         || ui.sourceLanguage !== oldPair.sourceLanguage || ui.translationLanguage !== oldPair.translationLanguage
         || ui.translation.value !== oldText || getSettings().translations[translationKey(ui.book,ui.uid)] !== previous
         || fields.some(field=>getEntryTranslationSources(entryData(ui.uid),ui)[field]!==sources[field])) return;
@@ -8184,9 +8287,19 @@ function enhanceEntry(entry) {
         runTranslationRevision(ui, selection);
     });
     recommendButton.addEventListener('click', () => runKeywordRecommendation());
-    refineKeywordsButton.addEventListener('click', () => {
-        const instruction = window.prompt(uiText("추천 키워드를 어떻게 다시 고칠까요?"));
-        if (instruction?.trim()) runKeywordRecommendation(instruction.trim());
+    refineKeywordsButton.addEventListener('click', async () => {
+        const sourceSnapshot = ui.source.value, candidatesSnapshot = keywordTextarea.value;
+        const epoch = state.translationEpoch;
+        const instruction = await showSlbActionDialog({
+            title: uiText("AI 키워드 추천"), message: uiText("추천 키워드를 어떻게 다시 고칠까요?"),
+            action: uiText("AI 키워드 추천"), icon: 'fa-tags', input: 'instruction',
+        });
+        if (instruction && !state.translationBlocked && state.translationEpoch === epoch
+            && ui.root.isConnected && ui.root.slbTranslationUI === ui && !ui.flags.deleted
+            && currentBookName() === ui.book && ui.source.value === sourceSnapshot
+            && keywordTextarea.value === candidatesSnapshot && !keywordAssistant.classList.contains('slb-busy')) {
+            runKeywordRecommendation(instruction);
+        }
     });
     keywordTextarea.addEventListener('input', () => {
         const keywords = parseEditedKeywords(keywordTextarea.value);

@@ -50,7 +50,7 @@ function fixture(groupModule = null) {
         console: { warn() {} }, clearTimeout, document: dom.window.document, AbortController,
         toastr: { info: message => events.push(['toast',message]) },
         state: { sourceTimers: new Map(), translationTimers: new Map(), bulkTranslation: null },
-        Popup: { show: { confirm: (...args) => { events.push(args); return confirm(); } } },
+        showSlbActionDialog: async options => { events.push([options.title, options.message, {okButton:options.action,cancelButton:uiText('취소')}]); return (await confirm()) === 1; },
         POPUP_RESULT: { AFFIRMATIVE: 1, CANCELLED: null },
         entryBulkEditor: { isCurrentSelection: () => current, prune: () => events.push('prune') },
         loadWorldInfo: async () => data, currentBookName: () => book, getSettings: () => settings,

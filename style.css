@@ -514,9 +514,9 @@
 }
 
 .slb-export-modal-controls {
-    display: grid;
-    grid-template-columns: max-content max-content;
-    justify-content: start;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
     align-items: center;
 }
 
@@ -543,11 +543,10 @@
 }
 
 .slb-export-selected-count {
-    grid-column: 1 / -1;
-    justify-self: start;
+    flex: 0 0 100%;
+    min-width: 0;
     margin-left: 0;
     opacity: 0.75;
-    white-space: nowrap;
 }
 
 .slb-export-book-list {
@@ -593,7 +592,7 @@
 .slb-export-modal-footer {
     display: flex !important;
     flex-direction: row !important;
-    flex-wrap: nowrap !important;
+    flex-wrap: wrap !important;
     justify-content: flex-end;
     width: 100%;
 }
@@ -628,9 +627,13 @@
         padding: 10px;
     }
 
-    .slb-export-modal-footer .menu_button {
-        flex: 1 1 0;
-        min-width: max-content !important;
+    .slb-export-modal-footer > .menu_button,
+    .slb-export-modal-controls > .menu_button {
+        flex: 1 1 auto;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        white-space: normal !important;
+        overflow-wrap: anywhere !important;
     }
 }
 
@@ -4498,3 +4501,73 @@
 #slb-ai-tools .slb-language-custom[hidden] { display:none; }
 #slb-ai-tools .slb-language-help { grid-column:1/-1; opacity:.72; }
 #WorldInfo.slb-active .slb-change-language { flex:0 0 auto; }
+
+/* On-demand native ST dialogs. No changes to the independent library or
+   native editor's ordinary rendering path. */
+.popup.slb-action-popup {
+    box-sizing: border-box;
+    width: min(420px, calc(100dvw - 24px));
+    max-width: calc(100dvw - 24px);
+    min-width: 0;
+}
+.slb-action-dialog {
+    display: grid;
+    width: 100%;
+    min-width: 0;
+    gap: 12px;
+    text-align: start;
+    font: inherit;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+.slb-action-dialog-heading {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin: 0;
+    font-size: 1.08em;
+    font-weight: 600;
+}
+.slb-action-dialog-heading i { flex: 0 0 auto; }
+.slb-action-dialog-copy {
+    display: grid;
+    min-width: 0;
+    gap: 9px;
+}
+.slb-action-dialog-copy p { margin: 0; }
+.slb-action-dialog-field {
+    box-sizing: border-box;
+    display: block;
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 8px 10px;
+    font: inherit;
+    line-height: 1.5;
+}
+textarea.slb-action-dialog-field { min-height: 92px; resize: vertical; }
+.popup.slb-action-popup .popup-controls {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    min-width: 0;
+}
+.popup.slb-action-popup .popup-controls > .menu_button {
+    display: inline-flex;
+    box-sizing: border-box;
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 34px;
+    padding: 6px 12px;
+    margin: 0;
+    justify-content: center;
+    align-items: center;
+    font: inherit;
+    line-height: 1.3;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    writing-mode: horizontal-tb;
+}
+.popup.slb-action-danger .slb-action-dialog-heading i { color: #c46a62; }
