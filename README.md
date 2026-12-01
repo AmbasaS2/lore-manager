@@ -1,4 +1,4 @@
-# 🦦 Sloth the Lorebook Manager
+# 🦦 Lorebook Manager (Sloth)
 
 A fork of **[Lorebook Manager (로어북 매니저)](https://github.com/foreverharibo-boop/lore-manager)** for SillyTavern, made with the original author's permission.
 
@@ -342,7 +342,7 @@ Translations are stored in separate JSON files in the server's user directory, r
 > Reset translations clears translation records; reset backups clears the backups in that browser; reset all data clears extension settings, translations, backups and cache. Original lorebooks are kept, but recovery records may be lost. Never reset data to switch versions.
 
 <details>
-<summary>⚡ How Sloth the Lorebook Manager stays lightweight</summary>
+<summary>⚡ How Lorebook Manager (Sloth) stays lightweight</summary>
 
 Existing translations are archived and verified before migration to separate JSON files, so saving settings does not repeatedly process every translation. The library reads books on demand and paginates lists. The native editor reuses up to two eligible recently visited pages. Actual improvements vary by device.
 
@@ -390,7 +390,7 @@ Licensed under **AGPL-3.0-only**. See [LICENSE](LICENSE) and [NOTICE](NOTICE). T
 <a id="korean"></a>
 <a id="-로어북-매니저"></a>
 
-# 🦦 로어북 매니저: 게으름뱅이
+# 🦦 게으름뱅이 로어북 매니저
 
 **화면 언어:** 실리태번 화면 언어를 자동으로 따릅니다. 주요 설정·서재·편집 조작은 한국어·영어·일본어·중국어 간체/번체·스페인어로 표시되며 일부 안내는 영어로 대체됩니다. 원본 로어와 번역 기록은 변경하지 않습니다.
 

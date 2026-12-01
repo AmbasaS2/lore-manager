@@ -7,6 +7,13 @@ export const SETTINGS_UI = Object.freeze({
     "最小化按鈕大小",
     "Tamaño del botón minimizado"
   ],
+  "게으름뱅이 로어북 매니저": [
+    "Lorebook Manager (Sloth)",
+    "ロアブックマネージャー (Sloth)",
+    "世界书管理器 (Sloth)",
+    "世界書管理器 (Sloth)",
+    "Gestor de lorebooks (Sloth)"
+  ],
   "로어북 매니저": [
     "Lorebook Manager",
     "ロアブックマネージャー",
