@@ -222,6 +222,7 @@ export function createStandaloneLibrary({
     loadBook,
     saveContent,
     loadTranslations,
+    probeTranslationFiles = null,
     translationFor,
     searchTranslationFor = translationFor,
     renderReadMarkdown = null,
@@ -1740,7 +1741,9 @@ export function createStandaloneLibrary({
         if (value === 'blackberry' && !device) {
             const bezel = element(doc, 'div', 'slb-library-device-bezel');
             bezel.setAttribute('aria-hidden', 'true');
-            bezel.append(element(doc, 'span', '', 'BlackBerry'));
+            const wordmark = element(doc, 'span', 'slb-library-device-wordmark');
+            wordmark.append(blackBerryMark(), doc.createTextNode('BlackBerry'));
+            bezel.append(wordmark);
             shell.prepend(bezel);
             shell.append(blackBerryKeys());
         } else if (value !== 'blackberry' && device) {
@@ -2188,6 +2191,7 @@ export function createStandaloneLibrary({
                 + ' slb-library-binding-' + binding, '', 'select-book');
             spine.dataset.book = item.name;
             spine.dataset.bookType = type;
+            spine.classList.toggle('is-recent-book', recent?.book === item.name);
             spine.title = item.name;
             spine.setAttribute('aria-label', item.name + uiText(" · 로어북 열기"));
             const adornment = { general: 'F', memory: 'J', world: 'W', people: 'A–Z' };
@@ -2649,6 +2653,15 @@ export function createStandaloneLibrary({
         chrome.append(dots, readerBookLine());
         return chrome;
     }
+    function blackBerryMark() {
+        const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 20 16');
+        svg.setAttribute('aria-hidden', 'true');
+        const mark = doc.createElementNS(svg.namespaceURI, 'path');
+        mark.setAttribute('d', 'M2 1h5l-1.4 3.5h-5zm8 0h5l-1.4 3.5h-5zM2 6h5l-1.4 3.5h-5zm8 0h5l-1.4 3.5h-5zm-4 5h5l-1.4 3.5h-5zm8 0h5l-1.4 3.5h-5z');
+        svg.append(mark);
+        return svg;
+    }
     function blackBerryKeys() {
         const keyboard = element(doc, 'div', 'slb-library-device-keyboard');
         keyboard.setAttribute('aria-hidden', 'true');
@@ -2657,7 +2670,8 @@ export function createStandaloneLibrary({
         for (const [icon, name] of [['phone', 'call'], ['bars', 'menu'], ['', 'trackpad'],
             ['rotate-left', 'back'], ['phone', 'end']]) {
             const key = element(doc, 'span', 'slb-library-device-' + name);
-            if (icon) key.append(faIcon(doc, icon));
+            if (name === 'menu') key.append(blackBerryMark());
+            else if (icon) key.append(faIcon(doc, icon));
             nav.append(key);
         }
         keyboard.append(nav);
@@ -2768,7 +2782,9 @@ export function createStandaloneLibrary({
         overlay.querySelector('[data-action="reader-search-toggle"]')?.setAttribute('aria-expanded', String(readerSearchOpen));
         if (type === 'memory' && memoryView === 'timeline') activeToolsUid = null;
         const found = filtered();
+        const catalogTocOpen = type === 'general' && body.querySelector('.slb-library-catalog-toc')?.open;
         const inner = prepareReaderPage(body, type);
+        if (type === 'memory') inner.dataset.memoryView = memoryView;
         updateBookHeader(found);
         if (!found.length) {
             inner.append(element(doc, 'p', 'slb-library-empty', uiText("검색 결과가 없습니다.")));
@@ -2781,13 +2797,32 @@ export function createStandaloneLibrary({
         }
         else if (type === 'world') renderIndex(inner, found, 'world');
         else if (type === 'people') renderPeople(inner, found);
-        else if (['mac', 'blackberry'].includes(libraryTheme())) renderCleanCatalog(inner, found);
-        else renderCatalog(inner, found);
-        const selector = type !== 'memory' ? '.slb-library-detail'
-            : memoryView === 'page' ? '.slb-library-diary-page' : '.slb-library-memory-record';
+        else {
+            const toc = element(doc, 'details', 'slb-library-catalog-toc');
+            toc.append(element(doc, 'summary', '', uiText("목차") + ' · ' + found.length + uiText("개 항목")));
+            toc.open = Boolean(catalogTocOpen);
+            const fillToc = () => {
+                if (!toc.open || toc.children.length > 1) return;
+                const info = pageData(found.length, catalogPage);
+                for (const entry of found.slice(info.start, info.start + info.size)) {
+                    const row = button(doc, 'slb-library-toc-entry', titleOf(entry), 'catalog-jump', String(entry.uid));
+                    row.append(activationMark(entry));
+                    toc.append(row);
+                }
+            };
+            toc.addEventListener('toggle', fillToc);
+            inner.append(toc);
+            fillToc();
+            if (['mac', 'blackberry'].includes(libraryTheme())) renderCleanCatalog(inner, found);
+            else renderCatalog(inner, found);
+        }
+        const selector = type === 'memory'
+            ? (memoryView === 'page' ? '.slb-library-diary-page' : '.slb-library-memory-record')
+            : type === 'world' ? '.slb-library-detail,.slb-library-reference-leaf'
+                : inner.querySelector('.slb-library-detail') ? '.slb-library-detail' : '.slb-library-person-row,.slb-library-catalog-card';
         readingNodes = [...inner.querySelectorAll(selector)];
         if (readingNodes.length) resumeReadingPosition(); else pauseReadingPosition();
-        const uid = type === 'memory' ? found[diaryIndex]?.uid : readingNodes[0]?.dataset.uid;
+        const uid = type === 'memory' ? found[diaryIndex]?.uid : selectedUid || readingNodes[0]?.dataset.uid;
         if (remember && uid != null) rememberEntry(uid);
     }
     function renderCatalog(body, found) {
@@ -3271,10 +3306,10 @@ export function createStandaloneLibrary({
     function readView(entry, info) {
         const selected = entryReadViews.get(String(entry.uid));
         if (selected || bookReadView === 'source') return selected || 'source';
-        return (info || translationFor(currentBook, entry))?.text ? 'translated' : 'source';
+        return (info || translationFor(currentBook, entry, { titleOnly: true }))?.text ? 'translated' : 'source';
     }
     function cardExcerpt(entry) {
-        const info = translationFor(currentBook, entry) || {};
+        const info = translationFor(currentBook, entry, { titleOnly: true }) || {};
         const text = readView(entry, info) === 'translated' ? info.text : entry.content;
         return String(text || '').trimStart().slice(0, 240).replace(/\s+/g, ' ').trim();
     }
@@ -3644,10 +3679,19 @@ export function createStandaloneLibrary({
         const limit = 100;
         // Read on submit only. ST caches original books, and ensureBook caches
         // the translation files; no separate persistent corpus or polling.
-        for (const book of bookNames) {
+        const names = bookNames;
+        let existence;
+        for (const [index, book] of names.entries()) {
             if (!alive()) return;
+            if (probeTranslationFiles && index % 12 === 0) {
+                // The host verifies an array of paths in one request. Keep
+                // original reads sequential and stop between books on close.
+                try { existence = await probeTranslationFiles(names.slice(index, index + 12)); }
+                catch { existence = null; } // Older hosts retain the per-file verification path.
+                if (!alive()) return;
+            }
             try {
-                const [source, translated] = await Promise.allSettled([loadBook(book), loadTranslations(book)]);
+                const [source, translated] = await Promise.allSettled([loadBook(book), loadTranslations(book, existence?.get(book))]);
                 if (!alive()) return;
                 if (source.status !== 'fulfilled' || !source.value?.entries) { failed++; continue; }
                 if (translated.status !== 'fulfilled' || translated.value === false) translationFailed++;
@@ -3893,7 +3937,7 @@ export function createStandaloneLibrary({
             selectedUid = null;
             resetEdit();
             renderBook();
-        } else if (action === 'entry') showEntry(uid);
+        } else if (action === 'entry' || action === 'catalog-jump') showEntry(uid);
         else if (action === 'book-language') {
             if (!currentData || !discardOrStay({ allowTags: true })) return;
             resetEdit();

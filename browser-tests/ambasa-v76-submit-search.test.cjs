@@ -81,7 +81,7 @@ test('Chromium: full-width shelf search, in-flow reader search and explicit bili
                     if(width===360)await readerAction.tap();else await reader.press('Enter');
                     assert.equal(await page.locator('.slb-library-index-item').count(),1,msg);
                     assert.equal(await page.locator('.slb-library-index-item').getAttribute('data-uid'),'0',msg);
-                    assert.equal(await frame.evaluate(node=>node.isConnected),false,msg);
+                    assert.equal(await frame.evaluate(node=>node.isConnected),true,msg+' the reader chrome is stable');
                     assert.equal(await reader.isVisible(),true,msg);
                     await assertField(reader,readerAction);
                     await page.locator('.slb-library-reader-frame').click({position:{x:5,y:5}});

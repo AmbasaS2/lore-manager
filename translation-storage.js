@@ -144,8 +144,8 @@ export function createLoreTranslationStorage({getRequestHeaders,saveSettings,rea
         if (typeof response?.[path]!=='boolean') throw new Error('번역 파일 존재 확인 결과가 올바르지 않습니다.');
         return response[path];
     }
-    async function read(path) {
-        if(!await exists(path))return null;
+    async function read(path, knownExists) {
+        if(!(knownExists ?? await exists(path)))return null;
         const response=await fetch(path,{method:'GET',headers:getRequestHeaders(),cache:'no-store'});
         if(!response.ok)throw new Error('번역 파일 읽기 실패 '+response.status+' ('+path+')');
         try{return await response.json()}catch{throw new Error('번역 JSON 읽기 오류: '+path)}
@@ -393,14 +393,23 @@ export function createLoreTranslationStorage({getRequestHeaders,saveSettings,rea
         });
         return initializing;
     }
-    async function ensureBook(book) {
+    async function probeBookFiles(books) {
+        await start();
+        const names = books.filter(name => !loaded.has(name) && !loading.has(name));
+        if (!names.length) return new Map();
+        const urls = names.map(translationBookPath);
+        const status = await request('/api/files/verify', { urls });
+        return new Map(names.map((name, i) => [name,
+            typeof status?.[urls[i]] === 'boolean' ? status[urls[i]] : undefined]));
+    }
+    async function ensureBook(book, knownExists) {
         if(!book)return;
         await start();
         if(loaded.has(book))return;
         if(loading.has(book))return loading.get(book);
         if(clearing)throw new Error('번역 저장소 초기화 중입니다.');
         const work=(async()=>{
-            const file=await read(translationBookPath(book));
+            const file=await read(translationBookPath(book), knownExists);
             const snapshot=file?validateBook(book,file):null;
             if(snapshot){
                 replaceMemoryBook(book,memory,snapshot);
@@ -572,7 +581,7 @@ export function createLoreTranslationStorage({getRequestHeaders,saveSettings,rea
             }
         } finally { clearing=false; }
     }
-    return {attach,start,ensureBook,isBookReady,assertBookReady,scheduleSave,flushBook,flushAll,
+    return {attach,start,probeBookFiles,ensureBook,isBookReady,assertBookReady,scheduleSave,flushBook,flushAll,
         clearAll,hintFor,memory,hasPending:()=>dirty.size>0 || saving.size>0 || timers.size>0,
         getIndex:()=>index};
 }

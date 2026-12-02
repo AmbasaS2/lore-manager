@@ -2,6 +2,7 @@
 export const LIBRARY_UI = Object.freeze({
   "서재": ["Shelf", "書庫", "书架", "書架", "Biblioteca"],
   "열람": ["Reader", "閲覧", "阅读", "閱讀", "Lectura"],
+  "목차": ["Contents", "目次", "目录", "目錄", "Índice"],
   "카드파일": [
     "Card file",
     "カードファイル",

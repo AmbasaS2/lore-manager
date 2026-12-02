@@ -7650,6 +7650,7 @@
 /* V10 standalone library: a single screen scrolls between the window controls
    and any device trim. The DOM still renders only the active shelf/reader page. */
 #slb-library-overlay .slb-library-screen-scroll {
+    container-type: inline-size;
     flex: 1 1 auto;
     min-width: 0;
     min-height: 0;
@@ -8588,7 +8589,7 @@
 #slb-library-overlay .slb-library-resume-icon { border: 0; background: transparent; }
 @container (max-width: 400px) {
     #slb-library-overlay .slb-library-top .slb-library-header-actions { gap: 2px; }
-    #slb-library-overlay .slb-library-header-actions > button { min-width: 20px; width: 20px; padding: 1px; }
+    #slb-library-overlay .slb-library-header-actions > button { flex: 0 0 22px; min-width: 22px; width: 22px; padding: 1px; }
     #slb-library-overlay .slb-library-window-views button { padding-inline: 3px; font-size: 10px; }
 }
 #slb-library-overlay .slb-library-reader-frame .slb-library-navigation .slb-library-reader-book-title {
@@ -8681,7 +8682,7 @@
 #slb-library-overlay[data-library-theme="ebook"] .slb-library-cover-grid { gap: 19px 10px; }
 #slb-library-overlay[data-library-theme="ebook"] .slb-library-cover-open .slb-library-cover-art {
     display: grid; grid-template: auto 1fr auto / 1fr; align-items: center; text-align: center;
-    padding: 8px; width: min(78px,100%); height: auto; aspect-ratio: 2/3;
+    padding: 8px; width: min(94px,100%); height: auto; aspect-ratio: 2/3;
     color: var(--cover-ink); border: 1px solid color-mix(in srgb,var(--cover-paper),#292d29 25%);
     background: var(--cover-design),var(--cover-paper) !important;
 }
@@ -8726,7 +8727,7 @@
 }
 #slb-library-overlay .slb-library-reader-classic .slb-library-classic-banner { padding: 0 clamp(5px,1.5cqw,14px); }
 #slb-library-overlay .slb-library-reader-classic .slb-library-reader-inner { width: min(100%,650px); margin: 9px auto; }
-#slb-library-overlay .slb-library-reader-classic .slb-library-reader-inner:has(.slb-library-journal) { width: 100%; }
+#slb-library-overlay .slb-library-reader-classic .slb-library-reader-inner[data-memory-view="page"] { width: 100%; }
 #slb-library-overlay .slb-library-window-views { margin-inline-start: auto; }
 #slb-library-overlay .slb-library-window-views + .slb-library-header-actions { margin-inline-start: 0; }
 #slb-library-overlay[data-library-theme="blackberry"] .slb-library-top {
@@ -8762,3 +8763,38 @@
     #slb-library-overlay .slb-library-reader-classic .slb-library-reader-inner { margin-inline: 0; }
 }
 
+
+#slb-library-overlay[data-library-theme="antique"] button.slb-library-book-spine.slb-library-spine-type-general { --ll-spine-color: #d0c0a4; --ll-spine-ink: #37312a; }
+#slb-library-overlay[data-library-theme="antique"] button.slb-library-book-spine.slb-library-spine-type-general.slb-library-type-variant-1 { --ll-spine-color: #beb4a5; --ll-spine-ink: #27231f; }
+#slb-library-overlay[data-library-theme="antique"] button.slb-library-book-spine.slb-library-spine-type-general.slb-library-type-variant-2 { --ll-spine-color: #e2d8c5; --ll-spine-ink: #292825; }
+#slb-library-overlay[data-library-theme="antique"] button.slb-library-book-spine.slb-library-spine-type-memory { --ll-spine-color: #74533c; --ll-spine-ink: #f5e4c6; }
+#slb-library-overlay[data-library-theme="antique"] button.slb-library-book-spine.slb-library-spine-type-memory.slb-library-type-variant-1 { --ll-spine-color: #3c2d2b; --ll-spine-ink: #f1d5a7; }
+#slb-library-overlay[data-library-theme="antique"] button.slb-library-book-spine.slb-library-spine-type-memory.slb-library-type-variant-2 { --ll-spine-color: #52647b; --ll-spine-ink: #f2e6d4; }
+#slb-library-overlay[data-library-theme="antique"] button.slb-library-book-spine.slb-library-spine-type-world { --ll-spine-color: #1d3148; --ll-spine-ink: #eadbb8; }
+#slb-library-overlay[data-library-theme="antique"] button.slb-library-book-spine.slb-library-spine-type-world.slb-library-type-variant-1 { --ll-spine-color: #344635; --ll-spine-ink: #f5e4cd; }
+#slb-library-overlay[data-library-theme="antique"] button.slb-library-book-spine.slb-library-spine-type-world.slb-library-type-variant-2 { --ll-spine-color: #27272a; --ll-spine-ink: #f0e8d9; }
+#slb-library-overlay[data-library-theme="antique"] button.slb-library-book-spine.slb-library-spine-type-people { --ll-spine-color: #59636b; --ll-spine-ink: #f2eadf; }
+#slb-library-overlay[data-library-theme="antique"] button.slb-library-book-spine.slb-library-spine-type-people.slb-library-type-variant-1 { --ll-spine-color: #444747; --ll-spine-ink: #f4f0df; }
+#slb-library-overlay[data-library-theme="antique"] button.slb-library-book-spine.slb-library-spine-type-people.slb-library-type-variant-2 { --ll-spine-color: #303137; --ll-spine-ink: #ece2d4; }
+#slb-library-overlay[data-library-theme="antique"] .slb-library-book-spine.is-recent-book { outline: 1px solid #f5e4bd; outline-offset: -3px; }
+#slb-library-overlay .slb-library-device-wordmark { display: inline-flex; align-items: center; gap: 4px; }
+#slb-library-overlay :is(.slb-library-device-wordmark,.slb-library-device-menu) svg { width: 15px; height: 12px; fill: #d7dce0; }
+#slb-library-overlay .slb-library-device-controls .slb-library-device-menu { color: #d7dce0; }
+#slb-library-overlay .slb-library-catalog-toc {
+    margin: 4px 0 10px; border: 1px solid var(--ll-line); border-radius: 6px; color: var(--ll-ink); font-size: 12px;
+}
+#slb-library-overlay .slb-library-catalog-toc summary { padding: 7px 10px; cursor: pointer; }
+#slb-library-overlay .slb-library-catalog-toc .slb-library-toc-entry {
+    display: block; width: 100%; position: relative; padding: 6px 24px 6px 12px; border: 0; text-align: start;
+    color: inherit; background: transparent;
+}
+#slb-library-overlay[data-library-theme="antique"] .slb-library-catalog-toc { background: var(--archive-surface); border-color: var(--archive-metal); }
+#slb-library-overlay[data-library-theme="ebook"] .slb-library-catalog-toc { border-width: 0 0 1px; border-radius: 0; }
+@container (min-width: 560px) {
+    #slb-library-overlay[data-library-theme="mac"] .slb-library-reader-inner:has(> .slb-library-catalog-toc[open]) {
+        display: grid; grid-template-columns: minmax(130px,26%) minmax(0,1fr); gap: 8px;
+    }
+    #slb-library-overlay[data-library-theme="mac"] .slb-library-reader-inner > .slb-library-catalog-toc[open] {
+        grid-column: 1; grid-row: 1/4; margin: 0; background: #f1f1f4; border-radius: 0;
+    }
+}

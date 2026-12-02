@@ -83,7 +83,8 @@ for(const type of ['general','memory','world','people']) test(type+' reader uses
         assert.equal(f.q('.slb-library-reader-frame'),frame);
         assert.deepEqual(f.stats(),initial);
         f.click('[data-action="reader-search-toggle"]');
-        assert.notEqual(f.q('.slb-library-reader-frame'),frame);
+        assert.equal(f.q('.slb-library-reader-frame'),frame,'search only replaces the active page contents');
+        assert.equal(f.q('#slb-library-search'),field,'the keyboard remains bound to the same input');
         const selectors={general:'.slb-library-clean-list-row',memory:'.slb-library-diary-page',world:'.slb-library-index-item',people:'.slb-library-person-row'};
         assert.equal(f.all(selectors[type]).length,1);
         assert.equal(f.q(selectors[type]).dataset.uid,'0');

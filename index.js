@@ -10521,9 +10521,10 @@ function initStandaloneLibrary({ createStandaloneLibrary, LIBRARY_BOOK_TYPES, ca
             pendingBookReads.set(book, pending);
             return pending;
         },
-        loadTranslations: async book => {
+        probeTranslationFiles: books => translationFiles.probeBookFiles(books),
+        loadTranslations: async (book, knownExists) => {
             try {
-                await translationFiles.ensureBook(book);
+                await translationFiles.ensureBook(book, knownExists);
                 return true;
             } catch (error) {
                 // Failed translated-file reads must not prevent the user from
