@@ -61,20 +61,22 @@ test('reset boundary increments epoch, cancels existing bulk and clears both exi
  assert.throws(()=>ctx.beginTranslationReset(),/진행 중/);
 });
 
-test('shelf context change does not repaint minimized or open reader; refreshes shelf once',()=>{
+test('hidden shelf and reader skip context scans; reappearing shelf refreshes changed context once',()=>{
  const shelf=require('node:fs').readFileSync(require('node:path').join(__dirname,'../library-shelf.js'),'utf8');
- const functions=['updateShelfContext','refreshShelfContext'].map(n=>shelf.match(new RegExp('^    function '+n+'\\([^]*?^    }','m'))[0]);
- const api=new Function(`let bookNames=['A'],linkedNames=new Set(['A']),shelfContextDirty=false,bookToneByName=new Map(),
-   deferredInitialShelf=false,minimized=true,currentBook='',renders=0,names=['A'],links=new Set(['A']);
-   const isOpen=()=>true,listBooks=()=>names,linkedBooks=()=>links;
+ const functions=['isShelfVisible','updateShelfContext','refreshShelfContext'].map(n=>shelf.match(new RegExp('^    function '+n+'\\([^]*?^    }','m'))[0]);
+ const api=new Function(`let characterName='',getCharacterName=()=>'',bookNames=['A'],linkedNames=new Set(['A']),shelfContextDirty=false,bookToneByName=new Map(),
+   deferredInitialShelf=false,minimized=true,currentBook='',renders=0,scans=0,names=['A'],links=new Set(['A']);
+   const isOpen=()=>true,listBooks=()=>{scans++;return names;},linkedBooks=()=>links;
    function bookList(){renders++;shelfContextDirty=false;}
    `+functions.join('\n')+`
    return {refresh:refreshShelfContext,update(n,l){names=n;links=new Set(l);},
-     visible(v){minimized=!v;},reading(v){currentBook=v;},stats(){return [bookNames,[...linkedNames],renders]}};`)();
- api.update(['A','B'],['B']);api.refresh();assert.deepEqual(api.stats(),[['A','B'],['B'],0]);
- api.visible(true);api.refresh();api.refresh();assert.deepEqual(api.stats(),[['A','B'],['B'],1]);
+     visible(v){minimized=!v;},reading(v){currentBook=v;},stats(){return [bookNames,[...linkedNames],renders,scans]}};`)();
+ api.update(['A','B'],['B']);api.refresh();assert.deepEqual(api.stats(),[['A'],['A'],0,0]);
+ api.visible(true);api.refresh();api.refresh();assert.deepEqual(api.stats(),[['A','B'],['B'],1,2]);
  api.reading('B');api.update(['A','B','C'],['C']);api.refresh();
- assert.deepEqual(api.stats(),[['A','B','C'],['C'],1]);
+ assert.deepEqual(api.stats(),[['A','B'],['B'],1,2]);
+  api.reading('');api.refresh();api.refresh();
+  assert.deepEqual(api.stats(),[['A','B','C'],['C'],2,4]);
 });
 test('disable cancels work and flushes without invoking destructive reset',async()=>{
  const events=[],state={};

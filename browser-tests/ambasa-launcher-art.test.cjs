@@ -32,7 +32,7 @@ test('Chromium: all four actual SVG launchers at phone and desktop widths, with 
     await page.addScriptTag({content:library});
     const palettes={
       mac:['rgb(245, 247, 250)','rgb(48, 61, 76)','rgb(203, 213, 225)','light'],
-      blackberry:['rgb(240, 245, 245)','rgb(52, 71, 78)','rgb(188, 205, 209)','light'],
+      blackberry:['rgb(32, 56, 67)','rgb(238, 242, 244)','rgb(69, 97, 109)','dark'],
       ebook:['rgb(244, 245, 239)','rgb(48, 53, 51)','rgb(199, 204, 196)','light'],
       antique:['rgb(255, 253, 250)','rgb(56, 50, 43)','rgb(215, 207, 197)','light']
     };
@@ -60,7 +60,7 @@ test('Chromium: all four actual SVG launchers at phone and desktop widths, with 
       return {samples,tag};
      },theme);
      await prepared;
-     assert.equal(await page.locator('.slb-library-heading').locator('h2').textContent(),'THE LORE LIBRARY');
+     assert.equal(await page.locator('.slb-library-heading').locator('h2').textContent(),theme==='mac'?'Preview':'THE LORE LIBRARY');
      assert.equal(await page.locator('.slb-library-heading').locator('.slb-library-crest').count(),0);
      assert.equal(await page.locator('.slb-library-heading > :first-child').evaluate(el=>el.tagName),'H2');
      assert.equal(await page.locator('[data-action="restore"]').isVisible(),false);
@@ -159,7 +159,9 @@ test('Chromium: actual library gear panel exposes levels 1–7, saves on change,
 test('Chromium: shared anchor survives drag, reload, and explicit close without eager shelf reads', async()=>{
  const index=readFileSync(join(root,'index.js'),'utf8');
  const restoreSource=index.match(/^async function restoreStandaloneLibraryAfterReload\([^]*?^}/m)?.[0];
+ const lazySource=index.match(/^async function loadStandaloneLibrary\([^]*?^}/m)?.[0];
  assert.ok(restoreSource);
+ assert.ok(lazySource);
  assert.match(index,/void restoreStandaloneLibraryAfterReload\(\);/);
  const browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH,args:['--no-sandbox']}: {})});
  try{
@@ -177,6 +179,7 @@ test('Chromium: shared anchor survives drag, reload, and explicit close without 
      await page.addStyleTag({content:css});
      const harness=[
        'let standaloneLibrary=null;',
+       'const state={extensionStopping:false};',
        'window.listReads=0;window.bookReads=0;window.styleReads=0;',
        'const ensureLibraryStyles=async()=>{window.styleReads++;};',
        'function initStandaloneLibrary(){return standaloneLibrary??=createStandaloneLibrary({',
@@ -185,10 +188,11 @@ test('Chromium: shared anchor survives drag, reload, and explicit close without 
        'loadTranslations:async()=>{},translationFor:()=>({}),saveContent:async()=>{},saveTranslation:async()=>{},translateOne:async()=>{},openAdvanced:()=>{},',
        'getType:()=> "general",getTheme:()=> "mac",getLauncherSize:()=>44,getLinkedOnly:()=>true,notify:()=>{}});}',
        'window.bootLibrary=restoreStandaloneLibraryAfterReload;',
-       'window.openLibrary=()=>initStandaloneLibrary().open();',
+       'window.openLibrary=async()=>(await loadStandaloneLibrary()).open();',
        'window.sessionAnchor=()=>readLibrarySessionPosition(document);'
      ].join('\n');
-     await page.addScriptTag({content:library+'\n'+restoreSource+'\n'+harness});
+     const loadSource=lazySource.replace("import('./library-shelf.js')",'Promise.resolve({createStandaloneLibrary})');
+     await page.addScriptTag({content:library+'\n'+loadSource+'\n'+restoreSource+'\n'+harness});
      await page.evaluate(()=>window.bootLibrary());
     }
     await page.goto('http://library.test/');
@@ -246,7 +250,7 @@ test('Chromium: shelf filter palettes, untagged/empty results, and reader classi
  const browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH,args:['--no-sandbox']}: {})});
  const palettes={
   mac:['rgb(245, 247, 250)','rgb(48, 61, 76)','rgb(203, 213, 225)','rgb(220, 232, 245)','rgb(51, 91, 131)'],
-  blackberry:['rgb(240, 245, 245)','rgb(52, 71, 78)','rgb(188, 205, 209)','rgb(198, 214, 218)','rgb(37, 54, 62)'],
+  blackberry:['rgb(32, 56, 67)','rgb(238, 242, 244)','rgb(69, 97, 109)','rgb(22, 93, 118)','rgb(255, 255, 255)'],
   ebook:['rgb(244, 245, 239)','rgb(48, 53, 51)','rgb(199, 204, 196)','rgb(217, 223, 214)','rgb(48, 59, 50)'],
   antique:['rgb(255, 253, 250)','rgb(56, 50, 43)','rgb(215, 207, 197)','rgb(56, 50, 43)','rgb(255, 253, 250)']
  };
@@ -273,6 +277,7 @@ test('Chromium: shelf filter palettes, untagged/empty results, and reader classi
       window.skinSample=el=>{const x=getComputedStyle(el);return [x.backgroundColor,x.color,x.borderTopColor,x.colorScheme];};
      },theme);
      const p=palettes[theme],pick=page.locator('#slb-library-shelf-tag-select');
+     const scheme=theme==='blackberry'?'dark':'light';
      async function checkShelf(active,expectedCount){
       const result=await page.evaluate(()=>{
        const q=s=>document.querySelector(s),body=q('.slb-library-body'),toolbar=q('.slb-library-shelf-toolbar');
@@ -285,7 +290,7 @@ test('Chromium: shelf filter palettes, untagged/empty results, and reader classi
         bookReads:window.bookReads};
       });
       assert.deepEqual(result.active,[active==='all',active==='untagged'],theme);
-      assert.deepEqual(result.samples[2], [...p.slice(0,3),'light']);
+      assert.deepEqual(result.samples[2], [...p.slice(0,3),scheme]);
       assert.deepEqual(result.samples[3].slice(0,2),p.slice(0,2));
       for(let i=0;i<2;i++)assert.deepEqual(result.samples[i].slice(0,2),result.active[i]?p.slice(3,5):p.slice(0,2),theme);
       assert.ok(result.geometry,JSON.stringify({theme,width,result}));
@@ -307,7 +312,11 @@ test('Chromium: shelf filter palettes, untagged/empty results, and reader classi
      await checkShelf('all',2);
      await page.locator('[data-action="settings"]').click();
      const gearColors=await page.locator('#slb-library-settings-panel select').evaluateAll(els=>els.map(window.skinSample));
-     assert.ok(gearColors.length>=3);for(const c of gearColors)assert.deepEqual(c,[...p.slice(0,3),'light'],theme);
+     assert.equal(gearColors.length,2);
+     for(const c of gearColors)assert.deepEqual(c,[...p.slice(0,3),scheme],theme);
+     const themePicker=page.locator('.slb-library-top #slb-library-theme-mode');
+     assert.ok(await themePicker.isVisible());
+     assert.deepEqual(await themePicker.evaluate(windowPicker=>window.skinSample(windowPicker)),[...p.slice(0,3),scheme],theme);
      await page.locator('[data-action="settings"]').click();
      await page.locator('[data-action="select-book"][data-book="Tagged"]').click();
      await page.waitForSelector('.slb-library-reader-frame');
@@ -322,9 +331,18 @@ test('Chromium: shelf filter palettes, untagged/empty results, and reader classi
        return {type:frame.dataset.bookType,nav:window.skinSample(type),options:window.skinSample(type.options[0]),controls:selectors.map(window.skinSample),selected:suggestions.filter(x=>x.classList.contains('is-selected')).map(window.skinSample),panel:details&&window.skinSample(details.querySelector('.slb-library-book-tag-picker'))};
       });
       assert.equal(result.type,type);
-      assert.deepEqual(result.nav,[...p.slice(0,3),'light']);
-      assert.deepEqual(result.options.slice(0,2),p.slice(0,2));
-      const inner=theme==='blackberry'?['rgb(37, 61, 74)','rgb(225, 234, 240)','rgb(69, 99, 113)','dark']:theme==='antique'?['rgb(41, 63, 73)','rgb(230, 237, 240)','rgb(83, 105, 114)','dark']:[...p.slice(0,3),'light'];
+      const bindings={
+       general:['rgb(61, 53, 45)','rgb(172, 159, 131)'],
+       memory:['rgb(53, 41, 42)','rgb(168, 166, 163)'],
+       world:['rgb(40, 59, 56)','rgb(141, 155, 141)'],
+       people:['rgb(40, 50, 63)','rgb(156, 168, 174)'],
+      };
+      const nav=theme==='antique'
+       ? [bindings[type][0],'rgb(237, 231, 220)',bindings[type][1],'dark']
+       : [...p.slice(0,3),scheme];
+      assert.deepEqual(result.nav,nav,theme+' '+type);
+      assert.deepEqual(result.options.slice(0,2),nav.slice(0,2),theme+' '+type);
+      const inner=theme==='blackberry'?['rgb(37, 61, 74)','rgb(225, 234, 240)','rgb(69, 99, 113)','dark']:nav;
       assert.ok(result.panel,theme+' '+type);
       assert.deepEqual(result.panel,inner,theme+' '+type);
       for(const c of result.controls)assert.deepEqual(c,inner,theme+' '+type);

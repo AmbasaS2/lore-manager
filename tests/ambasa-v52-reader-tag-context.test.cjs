@@ -221,5 +221,5 @@ test('Markdown renders through optional ST callback and never mutates raw lore o
     assert.match(index, /DOMPurify\.sanitize\(loreLibraryMarkdown\.makeHtml/);
     assert.match(index, /renderReadMarkdown:\s*renderLibraryReadingMarkdown/);
     assert.match(js, /prose\.classList\.add\('is-markdown'\)/);
-    assert.doesNotMatch(css, /font-family\s*:/i);
+    assert.doesNotMatch(css, /@font-face\b|@import\b|url\(\s*['"]?(?:https?:)?\/\//i);
 });

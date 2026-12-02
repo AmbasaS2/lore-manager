@@ -49,7 +49,7 @@ test('bulk button changes to 번역 중… and cancel click immediately restores
         assert.equal(status.textContent,'','canceled progress removed');
         assert.equal(w.api.getToasts().length,1);
         assert.equal(w.api.getToasts()[0][0],'번역이 취소되었습니다.');
-        assert.equal(w.api.getToasts()[0][1],'🦥 로어북 매니저');
+        assert.equal(w.api.getToasts()[0][1],'🦥 게으름뱅이 로어북 매니저');
         button.click();
         assert.equal(w.api.getOpened(),1,'ready button opens picker rather than requesting cancellation');
     }finally{w.close();}

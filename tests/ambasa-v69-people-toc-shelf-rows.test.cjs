@@ -202,7 +202,7 @@ test('CSS layout stays narrow-friendly, all TOC controls use same real data and 
     assert.match(part, /slb-library-people-detail-layout .*\.slb-library-person-directory\[hidden\]/);
     assert.match(part, /slb-library-shelf-rows-setting/);
     assert.match(part, /select\.slb-library-shelf-rows-select/);
-    assert.doesNotMatch(part, /MutationObserver|ResizeObserver|setInterval|setTimeout|font-family/);
+    assert.doesNotMatch(part, /MutationObserver|ResizeObserver|setInterval|setTimeout|@font-face\b|@import\b|url\(\s*['"]?(?:https?:)?\/\//i);
     assert.match(code, /if \(selected\) \{/);
     assert.match(code, /peopleTocCollapsed/);
     assert.match(index, /libraryShelfRows: 3/);

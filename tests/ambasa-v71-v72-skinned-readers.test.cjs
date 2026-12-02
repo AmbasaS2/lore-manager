@@ -66,7 +66,9 @@ test('v72 visual identity: all 16 real reader combinations render their existing
                     assert.ok(f.q('.slb-library-clean-list-row') || f.q('.slb-library-catalog-card'));
                     if (theme === 'ebook' || theme === 'antique') {
                         const excerpt = f.q('.slb-library-card-excerpt');
-                        assert.ok(excerpt && excerpt.textContent.startsWith('Original story text'));
+                        assert.equal(excerpt?.textContent, '번역문 0');
+                        f.click('[data-action="book-language"]');
+                        assert.match(f.q('.slb-library-card-excerpt').textContent, /^Original story text/);
                         f.click('[data-action="entry"]');
                     }
                 } else if (type === 'memory') {

@@ -1,4 +1,5 @@
 import { getCurrentLocale } from '../../../i18n.js';
+import { getCurrentUserHandle } from '../../../user.js';
 import { configureUiLocale, uiText, uiHtml } from './ui-language.js';
 import { normalizeLoreLanguage, loreLanguageName, loreLanguageBadge, loreGoogleLanguageCode, resolveConfiguredLorePair, bindLoreLanguageSettings } from './lore-language.js';
 import {
@@ -35,7 +36,7 @@ import { planLoreEntryGroups, translateLoreEntryGroup } from './lore-entry-batch
 import { compactNativeSort, enableNativeEntryDrag } from './native-controls.js';
 import { prepareFirstNativePageHeaders } from './native-page-fastpath.js';
 import { attachNativePageCache } from './native-page-cache.js';
-import { createStandaloneLibrary, LIBRARY_BOOK_TYPES, canonicalLibraryBookNames, readLibrarySessionPosition, writeLibrarySessionPosition } from './library-shelf.js';
+import { normalizeLibraryRecent, readLibrarySessionPosition, writeLibrarySession } from './library-session.js';
 
 configureUiLocale(getCurrentLocale);
 function slothToastTitle(detail = '') {
@@ -45,7 +46,7 @@ function slothToastTitle(detail = '') {
 
 const EXTENSION_NAME = 'simple-lorebook';
 const translationFallbackLookup = createTranslationFallbackLookup();
-const VERSION = '1.4.85-ambasa.109';
+const VERSION = '1.4.85-ambasa.112';
 const verifiedWorldSaver = createVerifiedWorldSaver({
     read: readServerLorebookForSave,
     list: readServerLorebookNamesForSave,
@@ -191,6 +192,7 @@ const translationFiles = createLoreTranslationStorage({
     },
 });
 const pendingTranslationFallbackBooks = new Set();
+const pendingEditorTranslationBooks = new Set();
 let standaloneLibrary = null;
 let libraryStylesPromise = null;
 
@@ -229,10 +231,11 @@ function refreshTranslationFromLoadedBook(book, schedule = true) {
 }
 
 function loadTranslationBook(book) {
-    if (!book || state.translationBlocked) return;
+    if (!book || state.translationBlocked || translationFiles.isBookReady(book) || pendingEditorTranslationBooks.has(book)) return;
+    pendingEditorTranslationBooks.add(book);
     void translationFiles.ensureBook(book).catch(error => {
         console.warn('🦥 Lorebook Manager', '[로어북 매니저] 번역 로어북 파일을 불러오지 못했습니다', book, error);
-    });
+    }).finally(() => pendingEditorTranslationBooks.delete(book));
 }
 function saveBookTranslations(book) {
     if (book === currentBookName()) releaseNativePageCache();
@@ -286,6 +289,8 @@ const state = {
     navDragging: false,
     tokenCache: new Map(),
     tokenCacheTouched: new Map(),
+    tokenCacheNeedsHydration: true,
+    editorTranslationNeedsHydration: true,
     tokenCachePersistTimer: null,
     entryTokenTimers: new Map(),
     liveActiveStates: new Map(),
@@ -1005,7 +1010,7 @@ function applyManagerMode(requestedMode, {
         bindCombinedEntryToggle();
         document.getElementById('world_refresh')?.click();
     }
-    syncConnectedWorldOptions();
+    if (!initial) syncConnectedWorldOptions();
     state.navigatorDirty = true;
     if (persist || unavailable) void Promise.resolve(saveSettings());
 
@@ -1262,8 +1267,7 @@ function entryLanguageBadge(language) {
     return loreLanguageBadge(language);
 }
 
-function getEntryLanguagePair(book, uid) {
-    const settings = getSettings();
+function getEntryLanguagePair(book, uid, settings = getSettings()) {
     const key = translationKey(book, uid);
     const saved = settings.entryLanguagePairs[key];
     const savedSource = normalizeEntryLanguage(saved?.sourceLanguage);
@@ -2820,7 +2824,6 @@ async function resetExtensionStorage({ refreshUI = false } = {}) {
     state.foldyLinkedActivationTimer = null;
     removeObsoleteManagerFoldyUi();
     if (isFoldyLinkedMode()) leaveFoldyLinkedViewOnce();
-    writeLibrarySessionPosition(document, null);
     translationFallbackLookup.invalidate(getSettings().translations);
     if (refreshUI) clearVisibleTranslations();
     standaloneLibrary?.onTranslationsCleared();
@@ -2836,6 +2839,7 @@ async function resetExtensionStorage({ refreshUI = false } = {}) {
     }
     try { stopExtensionRuntime(); }
     catch (error) { warnings.push('종료 정리: ' + String(error?.message || error)); }
+    writeLibrarySession(document, {});
     return warnings;
     } catch (error) {
         state.resetSettingsSnapshot = null;
@@ -2874,6 +2878,7 @@ function stopExtensionRuntime() {
     state.linkedBookOptionObserver?.disconnect();
     state.drawerActivityObserver?.disconnect();
     state.libraryAdvancedCancel?.();
+    standaloneLibrary?.close({ force: true });
     clearAllAutomaticBackupSchedules();
     clearTimeout(state.foldyLinkedActivationTimer);
     state.foldyLinkedActivationTimer = null;
@@ -5532,7 +5537,15 @@ function installEntryStateFilter() {
             return data;
         };
     }
-    worldInfoFilter.setFilterData(ENTRY_STATE_FILTER, getSettings().entryFilter || 'all');
+    const value = getSettings().entryFilter || 'all';
+    if (state.editorUiSuspended && value !== 'all') {
+        state.editorFilterNeedsHydration = true;
+        return;
+    }
+    state.editorFilterNeedsHydration = false;
+    // The default filter is already a no-op for the host. Avoid invoking its
+    // editor update callback just because the stored value starts undefined.
+    worldInfoFilter.setFilterData(ENTRY_STATE_FILTER, value, value === 'all');
 }
 
 function syncFilterButtons() {
@@ -8391,6 +8404,10 @@ function syncTokenCacheScope() {
 }
 
 function getBookTokenCache(book) {
+    if (state.tokenCacheNeedsHydration) {
+        state.tokenCacheNeedsHydration = false;
+        loadPersistedTokenCache();
+    }
     syncTokenCacheScope();
     if (!state.tokenCache.has(book)) state.tokenCache.set(book, new Map());
     state.tokenCacheTouched.set(book, Date.now());
@@ -9016,6 +9033,7 @@ function syncEditorActivity() {
         return;
     }
     // Resume through the existing render path, not a new observer or timer.
+    if (state.editorFilterNeedsHydration) installEntryStateFilter();
     if (state.bookSwitch && !state.bookSwitch.ready) {
         state.bookSwitch.startedAt = Date.now();
         scheduleBookSwitchReadyCheck(0);
@@ -9284,7 +9302,8 @@ function scheduleBookSwitchReadyCheck(delay = 0) {
 function beginBookSwitch(book, suppliedBoundary = null) {
     releaseNativePageCache();
     if (state.managerMode === 'native') return;
-    if (book) loadTranslationBook(book);
+    if (book && !state.editorUiSuspended) loadTranslationBook(book);
+    else state.editorTranslationNeedsHydration = true;
     if (state.bulkTranslation && !state.bulkTranslation.independent) cancelBulkTranslation({ silent: true });
     // Do not hydrate editor UI from the previous book after its rows change.
     if (state.bulkEditorHydrationRaf) cancelAnimationFrame(state.bulkEditorHydrationRaf);
@@ -9443,6 +9462,10 @@ function enhanceAll() {
     hideNativeHeaderRows();
     const entries = renderedEntries();
     const bookAtStart = currentBookName();
+    if (state.editorTranslationNeedsHydration && bookAtStart) {
+        state.editorTranslationNeedsHydration = false;
+        loadTranslationBook(bookAtStart);
+    }
     const runId = ++state.enhanceRunId;
     // A partly rendered page no longer makes the whole book take the slow
     // recovery path. A completed row is reused, each new row is processed once.
@@ -9725,34 +9748,39 @@ function bindConnectedWorldFilter() {
     };
     const startResultsObserver = () => {
         stopResultsObserver();
-        syncConnectedWorldOptions();
         const results = document.getElementById('select2-world_editor_select-results');
         if (!results?.closest('.select2-container--open') || getSettings().managerMode === 'native'
             || getSettings().showOnlyLinkedLorebooks === false) return;
+        const syncResults = () => renderConnectedWorldResults(
+            getSettings().managerMode === 'native' || getSettings().showOnlyLinkedLorebooks === false
+                ? null : currentCharacterLinkedBooks()
+        );
+        syncResults();
         state.linkedBookResultContainer = results;
-        state.linkedBookResultObserver = new MutationObserver(() => {
-            renderConnectedWorldResults(
-                getSettings().managerMode === 'native' || getSettings().showOnlyLinkedLorebooks === false
-                    ? null : currentCharacterLinkedBooks()
-            );
-        });
+        state.linkedBookResultObserver = new MutationObserver(syncResults);
         state.linkedBookResultObserver.observe(results, { childList: true, subtree: true });
     };
 
-    select.addEventListener('pointerdown', syncConnectedWorldOptions, { passive: true });
-    select.addEventListener('focus', syncConnectedWorldOptions);
+    const syncNativeOptions = () => {
+        // Select2 already refreshes through its opening event. Keep the
+        // direct interaction path for SillyTavern's native mobile select.
+        if (!select.classList.contains('select2-hidden-accessible')) syncConnectedWorldOptions();
+    };
+    select.addEventListener('pointerdown', syncNativeOptions, { passive: true });
+    select.addEventListener('focus', syncNativeOptions);
     jQuery(select).on('select2:opening.slbConnectedWorlds', syncConnectedWorldOptions);
     jQuery(select).on('select2:open.slbConnectedWorlds', startResultsObserver);
     jQuery(select).on('select2:close.slbConnectedWorlds', stopResultsObserver);
     let linkedOptionsQueued = false;
     const queueLinkedOptionsSync = () => {
-        if (state.extensionStopping || linkedOptionsQueued) return;
+        if (state.extensionStopping || linkedOptionsQueued
+            || (state.editorUiSuspended && !standaloneLibrary?.isShelfVisible())) return;
         linkedOptionsQueued = true;
         queueMicrotask(() => {
             linkedOptionsQueued = false;
             if (state.extensionStopping) return;
-            syncConnectedWorldOptions();
-            standaloneLibrary?.refreshShelfContext();
+            if (!state.editorUiSuspended) syncConnectedWorldOptions();
+            if (standaloneLibrary?.isShelfVisible()) standaloneLibrary.refreshShelfContext();
         });
     };
     state.linkedBookOptionObserver = new MutationObserver(queueLinkedOptionsSync);
@@ -9763,7 +9791,7 @@ function bindConnectedWorldFilter() {
             queueLinkedOptionsSync();
         });
     }
-    syncConnectedWorldOptions();
+    if (!state.editorUiSuspended) syncConnectedWorldOptions();
 }
 
 
@@ -9915,12 +9943,13 @@ function bindCombinedEntryToggle() {
 }
 
 function bindEvents() {
-    bindCombinedEntryToggle();
     bindNativeSortingHelp();
     bindLoreInfoEvents();
     for (const name of ['SETTINGS_UPDATED', 'CHATCOMPLETION_MODEL_CHANGED', 'API_CHANGED']) {
         if (event_types[name]) eventSource.on(event_types[name], () => {
-            if (!state.extensionStopping && syncTokenCacheScope()) scheduleTokenSummary(null, 180);
+            if (state.extensionStopping || isNativeLorebookMode()) return;
+            if (state.editorUiSuspended) state.deferredTokenSummary = true;
+            else if (syncTokenCacheScope()) scheduleTokenSummary(null, 180);
         });
     }
     const worldSelect = document.getElementById('world_editor_select');
@@ -10087,9 +10116,9 @@ function bindEvents() {
 }
 
 
-function libraryTypeFor(book) {
+function libraryTypeFor(book, types) {
     const stored = getSettings().libraryBookTypes?.[book];
-    return Object.hasOwn(LIBRARY_BOOK_TYPES, stored) ? stored : 'general';
+    return Object.hasOwn(types, stored) ? stored : 'general';
 }
 
 function ensureLibraryStyles() {
@@ -10117,10 +10146,12 @@ function ensureLibraryStyles() {
     return libraryStylesPromise;
 }
 
-function librarySavedTranslation(book, entry) {
+function librarySavedTranslation(book, entry, { titleOnly = false } = {}) {
     const uid = String(entry.uid);
-    const pair = getEntryLanguagePair(book, uid);
-    const record = getSettings().translations[translationKey(book, uid)];
+    const settings = getSettings();
+    const record = settings.translations[translationKey(book, uid)];
+    if (titleOnly && !record) return null;
+    const pair = getEntryLanguagePair(book, uid, settings);
     if (!record || record.language !== pair.translationLanguage) return { pair, text: '', title: '' };
     const title = record.fields?.comment?.source === String(entry.comment || '')
         ? String(record.fields.comment.text || '')
@@ -10129,7 +10160,7 @@ function librarySavedTranslation(book, entry) {
         pair,
         text: String(record.text || ''),
         title,
-        stale: Boolean(record.text && record.sourceHash !== hashText(entry.content)),
+        stale: Boolean(!titleOnly && record.text && record.sourceHash !== hashEntryContent(entry)),
     };
 }
 
@@ -10473,18 +10504,27 @@ function renderLibraryReadingMarkdown(target, content) {
     });
 }
 
-function initStandaloneLibrary() {
+function initStandaloneLibrary({ createStandaloneLibrary, LIBRARY_BOOK_TYPES, canonicalLibraryBookNames }) {
     if (standaloneLibrary) return standaloneLibrary;
+    const pendingBookReads = new Map();
     standaloneLibrary = createStandaloneLibrary({
         document,
         // ST's canonical list excludes the empty-value native select placeholder.
         listBooks: () => canonicalLibraryBookNames(world_names),
         linkedBooks: () => currentCharacterLinkedBooks(),
-        loadBook: book => loadWorldInfo(book),
-        loadTranslations: async book => {
+        getCharacterName: () => characters?.[this_chid]?.name || '',
+        loadBook: book => {
+            // The host caches completed reads. A search, cover click, or
+            // direct entry jump can still overlap before the first response.
+            if (pendingBookReads.has(book)) return pendingBookReads.get(book);
+            const pending = loadWorldInfo(book).finally(() => pendingBookReads.delete(book));
+            pendingBookReads.set(book, pending);
+            return pending;
+        },
+        probeTranslationFiles: books => translationFiles.probeBookFiles(books),
+        loadTranslations: async (book, knownExists) => {
             try {
-                await translationFiles.start();
-                await translationFiles.ensureBook(book);
+                await translationFiles.ensureBook(book, knownExists);
                 return true;
             } catch (error) {
                 // Failed translated-file reads must not prevent the user from
@@ -10503,7 +10543,7 @@ function initStandaloneLibrary() {
         saveTranslation: saveLibraryTranslation,
         translateOne: translateLibraryEntry,
         openAdvanced: openLibraryAdvanced,
-        getType: libraryTypeFor,
+        getType: book => libraryTypeFor(book, LIBRARY_BOOK_TYPES),
         getTypeMap: () => getSettings().libraryBookTypes,
         setType: (book, type) => {
             if (!Object.hasOwn(LIBRARY_BOOK_TYPES, type)) return;
@@ -10635,11 +10675,16 @@ function initStandaloneLibrary() {
             try { await saveSettings(); } catch (error) { settings.libraryFavorites = previous; throw error; }
         },
         getRecent: () => getSettings().libraryRecent,
+        getResumeScope: getCurrentUserHandle,
         setRecent: value => {
-            if (!value || !world_names.includes(value.book) || !/^\d+$/.test(String(value.uid))) return;
+            if (state.extensionDataCleaning) return;
+            const next = normalizeLibraryRecent(value);
+            if (value != null && (!next || !world_names.includes(next.book))) return;
             const settings = getSettings();
-            if (settings.libraryRecent?.book === value.book && String(settings.libraryRecent.uid) === String(value.uid)) return;
-            settings.libraryRecent = { book: value.book, uid: String(value.uid) };
+            const previous = settings.libraryRecent;
+            if (!previous && !next || next && previous?.book === next.book && String(previous.uid) === next.uid
+                && previous.updatedAt === next.updatedAt) return;
+            settings.libraryRecent = next;
             saveSettingsDebounced();
         },
         getLinkedOnly: () => getSettings().libraryLinkedOnly !== false,
@@ -10663,10 +10708,17 @@ function initStandaloneLibrary() {
     return standaloneLibrary;
 }
 
+async function loadStandaloneLibrary() {
+    if (state.extensionStopping) return null;
+    if (standaloneLibrary) return standaloneLibrary;
+    const [reader] = await Promise.all([import('./library-shelf.js'), ensureLibraryStyles()]);
+    return state.extensionStopping ? null : initStandaloneLibrary(reader);
+}
+
 async function openStandaloneLibrary() {
     try {
-        await ensureLibraryStyles();
-        initStandaloneLibrary().open();
+        const library = await loadStandaloneLibrary();
+        library?.open();
     } catch (error) {
         notify(error?.message ? uiText("오류 상세: {0}", uiText(error?.message)) : uiText("독립 서재를 열지 못했습니다."), 'error');
     }
@@ -10677,10 +10729,10 @@ async function openStandaloneLibrary() {
 async function restoreStandaloneLibraryAfterReload() {
     if (!readLibrarySessionPosition(document) || standaloneLibrary?.isOpen()) return;
     try {
-        await ensureLibraryStyles();
+        const library = await loadStandaloneLibrary();
         const position = readLibrarySessionPosition(document);
-        if (position && !standaloneLibrary?.isOpen()) {
-            initStandaloneLibrary().open({ resumePosition: position });
+        if (position && library && !library.isOpen()) {
+            library.open({ resumePosition: position });
         }
     } catch (error) {
         console.warn('🦥 Lorebook Manager', '[로어북 매니저] 서재 버튼 복원 실패', error);
@@ -10693,8 +10745,8 @@ async function openStandaloneLibraryEntry({ book, uid } = {}) {
     if (typeof book !== 'string' || !world_names.includes(book) ||
         !/^\d+$/.test(String(uid ?? ''))) return false;
     try {
-        await ensureLibraryStyles();
-        return await initStandaloneLibrary().openEntry(book, uid);
+        const library = await loadStandaloneLibrary();
+        return library ? await library.openEntry(book, uid) : false;
     } catch (error) {
         console.warn('🦥 Lorebook Manager', '[로어북 매니저] 로어북 서가 외부 이동 실패', error);
         return false;
@@ -10735,12 +10787,6 @@ function init() {
     if (worldInfo.classList.contains('slb-active')) return;
 
     getSettings();
-    // Startup file reads are asynchronous; never hold the 1st render or
-    // preload all lorebooks merely to hydrate one selected book.
-    void translationFiles.start().then(() => {
-        loadTranslationBook(currentBookName());
-        scheduleEnhance();
-    }).catch(error => console.warn('🦥 Lorebook Manager', '[로어북 매니저] 번역 저장소 초기화 실패', error));
     // 1.4.51의 매니저 자체 폴더 UI 잔재만 일회 정리한다. Foldy 원본
     // 요소·설정·이벤트에는 손대지 않는다.
     removeObsoleteManagerFoldyUi();
@@ -10751,12 +10797,10 @@ function init() {
     });
     state.settingsMigrationNeeded = false;
     state.editorUiSuspended = isNativeLorebookMode() || document.visibilityState === 'hidden' || !isWorldInfoDrawerOpen();
-    loadPersistedTokenCache();
     installEntryStateFilter();
     if (!isNativeLorebookMode()) ensureCriticalLayoutStyles();
     createAIBar();
     createBulkLorebookExportControls();
-    createWorkspace();
     bindEvents();
     state.responsiveMedia = window.matchMedia('(max-width: 760px)');
     state.responsiveViewportWidth = window.innerWidth;
@@ -10776,7 +10820,7 @@ function init() {
             state.responsiveObserver?.disconnect();
             state.responsiveObserverTarget = null;
             state.responsiveObservedWidth = 0;
-        } else {
+        } else if (!state.editorUiSuspended) {
             const firstEntry = renderedEntries()[0];
             if (firstEntry) observeResponsiveHeader(firstEntry);
         }

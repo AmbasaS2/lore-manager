@@ -103,14 +103,18 @@ test('shelf typing preserves input and book cards; explicit search includes book
 });
 
 test('three-row initial shelf adapts to narrow widths and more shows two more rows',async()=>{
+ const {assertShelfRows,shelfColumns}=require('./fixture-v10-shelf.cjs');
  const f=await setup({nBooks:40,linkedOnly:false});
  try{
+   const grid=()=>f.q('.slb-library-book-spines');
+   const desktopColumns=shelfColumns(grid());
    Object.defineProperty(f.w,'innerWidth',{configurable:true,value:390});
    Object.defineProperty(f.q('.slb-library-body'),'clientWidth',{configurable:true,value:380});
    f.click('[data-action="shelf-tag"][data-filter="all"]');
-   assert.equal(f.all('.slb-library-book-spine').length,21);
+   assert.ok(shelfColumns(grid())<desktopColumns);
+   assertShelfRows(grid(),'.slb-library-book-spine',3,40);
    f.click('[data-action="shelf-more"]');
-   assert.equal(f.all('.slb-library-book-spine').length,35);
+   assertShelfRows(grid(),'.slb-library-book-spine',5,40);
    assert.equal(f.stats.bookReads,0);
  }finally{f.dom.window.close()}
 });
@@ -205,8 +209,9 @@ test('resize grip responds to pointer deltas without using observers or reloadin
  }finally{f.dom.window.close()}
 });
 
-test('independent reader inherits font family; only compact settings/pager use fixed small UI sizes',()=>{
- assert.doesNotMatch(css,/font-family\s*:/i);
+test('library chrome inherits the host font, with scoped system fonts for themed details',()=>{
+ const {assertScopedShelfFonts}=require('./fixture-v10-shelf.cjs');
+ assertScopedShelfFonts(css);
  assert.doesNotMatch(css,/@font-face|@import/i);
  const compactStart = css.indexOf('/* ambasa.54 — compact');
  const minimizeStart = css.indexOf('/* ambasa.54: KongTalk-style minimization');

@@ -4,7 +4,7 @@ A fork of **[Lorebook Manager (로어북 매니저)](https://github.com/foreverh
 
 The original extension provides the foundation for lorebook editing, translation, token statistics and backups. This fork retains that foundation and adds an independent reading library, alternative display modes and changes suited to my own resource-constrained setup.
 
-**Current version:** 1.4.85-ambasa.109 · Based on upstream 1.4.85
+**Current version:** 1.4.85-ambasa.112 · Based on upstream 1.4.85
 
 [한국어 안내 ↓](#korean) · [Four-extension guide / 4종 연동 설명서](docs/four-extensions-guide.md) · [Original project](https://github.com/foreverharibo-boop/lore-manager) · [Upstream documentation](docs/UPSTREAM_README.md) · [Fork development notes](AMBASA_FORK_NOTES.md)
 
@@ -40,11 +40,11 @@ The original extension provides the foundation for lorebook editing, translation
 **Extensions menu to the left of the chat input → Lorebook Manager → choose a lorebook → choose a reading format → select an entry title!**
 
 Looking for a particular lore entry?  
-Magnifier → type a search term → Enter!
+Enter a term in the shelf search field and press Enter. Inside a book, choose **Search**.
 
 ## 📖 How to use
 
-> The images use actual extension captures (.93) with Korean/English control labels, and illustrative diagrams updated for the current behavior. Sample books, values and settings are illustrative.
+> The library screenshots show the .112 extension with synthetic books in Korean and English. Unchanged settings and editor illustrations retain their existing captures.
 
 ### ① Choose whether to use only the library or change the World Info panel too
 
@@ -64,11 +64,11 @@ You can open the independent library from the extensions menu in any mode. The o
 
 Extensions menu to the left of the chat input → **Lorebook Manager (로어북 매니저)**
 
-<p align="left"><img src="assets/readme/guide/library-en-ko.svg" alt="독립 서재 / Lore library" width="440" /></p>
+<p align="left"><img src="assets/readme/v10/en-shelf-mac.webp" alt="독립 서재 / Lore library" width="440" /></p>
 
 #### Search the library
 
-Magnifier on the right → enter a word from the title, keywords or body → magnifier or Enter.
+Type a title, keyword or phrase in the shelf search field and press Enter or the magnifier. Inside a book, choose **Search** to open its search field.
 
 Search the entire library or just the book you are reading. Saved translations are searchable too!
 
@@ -76,21 +76,21 @@ Search the entire library or just the book you are reading. Saved translations a
 <summary>💡 Search scope</summary>
 
 - Shelf magnifier: search original entries and saved translations across all books (up to 100 entry results).
-- In-book magnifier: search only the current book.
-- Typing alone does not start a search. Click outside or press Esc to close the field.
+- **Search** inside a book searches its original entries and saved translations.
+- Typing alone does not start a search. The shelf search stays available; the in-book search can be closed with Esc.
 
 </details>
 
 #### Too many books to find the right one?
 
-Click the gear at the upper right of the shelf.
+Use **Current character**, **All** or **Favorites** on the shelf. The gear at the upper right opens the shelf settings.
 
-<p align="left"><img src="assets/readme/guide/library-settings-en-ko.svg" alt="서재 설정 / Library settings" width="440" /></p>
+<p align="left"><img src="assets/readme/v10/en-library-settings.webp" alt="서재 설정 / Library settings" width="440" /></p>
 
 - **Tags / categories:** filter books as you like.
 - **Favorites:** mark a book in its tag panel to show it first.
 - **Show only books linked to the current character:** shows all books when none are linked.
-- **Resume reading:** reopen the last entry.
+- **Resume reading:** the shelf shows the last book and entry. Select it to reopen that UID and return to your position in a long entry.
 
 ---
 
@@ -100,26 +100,26 @@ Open a book and choose a **reading format (보기 방식)**.
 
 #### 🗂️ Card file (카드파일)
 
-<p align="left"><img src="assets/readme/guide/reading-general-en-ko.svg" alt="카드파일 / Card file" width="440" /></p>
+<p align="left"><img src="assets/readme/v10/en-reading-general.webp" alt="카드파일 / Card file" width="440" /></p>
 
 Recommended for character settings, relationships, rules and individual records.
 
 #### 📕 Memory (메모리)
 
-<p align="left"><img src="assets/readme/guide/memory-format-en-ko.svg" alt="메모리 / Memory" width="440" /></p>
+<p align="left"><img src="assets/readme/v10/en-memory-format.webp" alt="메모리 / Memory" width="440" /></p>
 
 A format for reading memories as the story unfolds.  
 Memory also supports three separate reading modes!
 
 #### 🌍 Encyclopedia (백과사전)
 
-<p align="left"><img src="assets/readme/guide/reading-world-en-ko.svg" alt="백과사전 / Encyclopedia" width="440" /></p>
+<p align="left"><img src="assets/readme/v10/en-reading-world.webp" alt="백과사전 / Encyclopedia" width="440" /></p>
 
 A wiki-like way to read information about places, organizations, history and the world.
 
 #### 👥 Character directory (인물록)
 
-<p align="left"><img src="assets/readme/guide/reading-people-en-ko.svg" alt="인물록 / Character directory" width="440" /></p>
+<p align="left"><img src="assets/readme/v10/en-reading-people.webp" alt="인물록 / Character directory" width="440" /></p>
 
 A contact-list-like format for character settings and NPC relationships.
 
@@ -136,23 +136,23 @@ Read any book in whichever format you prefer. Reading formats and sorting do not
 
 #### Three memory reading modes
 
-Library gear → **Memory reading mode (메모리 보기 방식)**
+Choose the mode beside the reading format while a memory book is open, or use **Memory reading mode** in library settings.
 
 **Timeline (타임라인, default)**
 
-<p align="left"><img src="assets/readme/guide/memory-timeline-en-ko.svg" alt="타임라인 전문 펼치기 / Timeline full text in place" width="440" /></p>
+<p align="left"><img src="assets/readme/v10/en-memory-format.webp" alt="타임라인 전문 펼치기 / Timeline full text in place" width="440" /></p>
 
 Quickly scan dates, titles and body previews. Dates are shown when recognized in the body or title; the reader does not automatically sort by date.
 
 **Continuous journal (연속 기록장)**
 
-<p align="left"><img src="assets/readme/guide/memory-continuous-en-ko.svg" alt="연속 기록장 / Continuous journal" width="440" /></p>
+<p align="left"><img src="assets/readme/v10/en-memory-continuous.webp" alt="연속 기록장 / Continuous journal" width="440" /></p>
 
 Read the full text of consecutive events.
 
 **Page-by-page (페이지 넘김)**
 
-<p align="left"><img src="assets/readme/guide/memory-page-en-ko.svg" alt="페이지 넘김 / Page-by-page" width="440" /></p>
+<p align="left"><img src="assets/readme/v10/en-memory-page.webp" alt="페이지 넘김 / Page-by-page" width="440" /></p>
 
 Turn pages as if reading a diary.
 
@@ -165,9 +165,9 @@ Timeline and Continuous journal use the count and sort controls next to Contents
 
 #### Read and edit originals and translations
 
-<p align="left"><img src="assets/readme/guide/library-reader-en-ko.svg" alt="원문과 번역문 읽기 / Read originals and translations" width="440" /></p>
+<p align="left"><img src="assets/readme/v10/en-library-reader.webp" alt="원문과 번역문 읽기 / Read originals and translations" width="440" /></p>
 
-<p align="left"><img src="assets/readme/guide/library-reader-menu-en-ko.svg" alt="로어 메뉴 / Entry actions" width="440" /></p>
+<p align="left"><img src="assets/readme/v10/en-library-reader-menu.webp" alt="로어 메뉴 / Entry actions" width="440" /></p>
 
 1. Select an entry to read its original or saved translation.
 2. The **… menu** lets you edit, translate, open the corresponding World Info entry or add a reference image. For many entries at once, use bulk translation in the extension settings!
@@ -233,47 +233,47 @@ Shared across desktop and mobile.
 ### ⑤ Decorate your lore library!
 
 Shelf gear → **Theme (테마)**  
-The same book feels different in each theme!
+The same book feels different in each theme! Each reader uses one continuous scroll area including its heading, contents and page controls. BlackBerry stays within a 350px portrait chassis; the other shelves use the available width.
 
 #### 🍎 MacBook (맥북)
 
 **Bookshelf**
 
-<p align="left"><img src="assets/readme/guide/shelf-mac-en-ko.svg" alt="🍎 MacBook (맥북) / 서가" width="440" /></p>
+<p align="left"><img src="assets/readme/v10/en-shelf-mac.webp" alt="🍎 MacBook (맥북) / 서가" width="440" /></p>
 
 **When a book is open**
 
-<p align="left"><img src="assets/readme/guide/theme-mac-en-ko.svg" alt="🍎 MacBook (맥북) / 열람" width="440" /></p>
+<p align="left"><img src="assets/readme/v10/en-reading-general.webp" alt="🍎 MacBook (맥북) / 열람" width="440" /></p>
 
 #### 🌙 BlackBerry (블랙베리)
 
 **Bookshelf**
 
-<p align="left"><img src="assets/readme/guide/shelf-blackberry-en-ko.svg" alt="🌙 BlackBerry (블랙베리) / 서가" width="440" /></p>
+<p align="left"><img src="assets/readme/v10/en-shelf-blackberry.webp" alt="🌙 BlackBerry (블랙베리) / 서가" width="440" /></p>
 
 **When a book is open**
 
-<p align="left"><img src="assets/readme/guide/theme-blackberry-en-ko.svg" alt="🌙 BlackBerry (블랙베리) / 열람" width="440" /></p>
+<p align="left"><img src="assets/readme/v10/en-theme-blackberry.webp" alt="🌙 BlackBerry (블랙베리) / 열람" width="440" /></p>
 
 #### 📖 E-book Library (E북 서재)
 
 **Bookshelf**
 
-<p align="left"><img src="assets/readme/guide/shelf-ebook-en-ko.svg" alt="📖 E-book Library (E북 서재) / 서가" width="440" /></p>
+<p align="left"><img src="assets/readme/v10/en-shelf-ebook.webp" alt="📖 E-book Library (E북 서재) / 서가" width="440" /></p>
 
 **When a book is open**
 
-<p align="left"><img src="assets/readme/guide/theme-ebook-en-ko.svg" alt="📖 E-book Library (E북 서재) / 열람" width="440" /></p>
+<p align="left"><img src="assets/readme/v10/en-theme-ebook.webp" alt="📖 E-book Library (E북 서재) / 열람" width="440" /></p>
 
 #### 🕰️ Classic Archive (클래식 아카이브)
 
 **Bookshelf**
 
-<p align="left"><img src="assets/readme/guide/shelf-antique-en-ko.svg" alt="🕰️ Classic Archive (클래식 아카이브) / 서가" width="440" /></p>
+<p align="left"><img src="assets/readme/v10/en-shelf-antique.webp" alt="🕰️ Classic Archive (클래식 아카이브) / 서가" width="440" /></p>
 
 **When a book is open**
 
-<p align="left"><img src="assets/readme/guide/theme-antique-en-ko.svg" alt="🕰️ Classic Archive (클래식 아카이브) / 열람" width="440" /></p>
+<p align="left"><img src="assets/readme/v10/en-theme-antique.webp" alt="🕰️ Classic Archive (클래식 아카이브) / 열람" width="440" /></p>
 
 Themes and reading formats are independent. All four reading formats are available in every theme.
 
@@ -417,7 +417,7 @@ https://github.com/AmbasaS2/lore-manager
 
 입력창 왼쪽 확장 메뉴 → 로어북 매니저 → 읽고 싶은 로어북 누르기 → 보기 방식 선택 → 궁금한 로어 제목 누르기!
 
-찾고 싶은 로어가 있다면?<br />돋보기 누르기 → 검색어 입력 → Enter!
+찾고 싶은 로어가 있다면?<br />서재 검색칸에 단어를 입력하고 Enter를 누르세요. 책 안에서는 **검색**을 누릅니다.
 
 ## 📖 사용 설명서
 
@@ -439,11 +439,11 @@ https://github.com/AmbasaS2/lore-manager
 
 입력창 왼쪽 확장 메뉴 → <b>로어북 매니저</b>
 
-<img src="https://raw.githubusercontent.com/AmbasaS2/lore-manager/28b4e0a76f18c7629f82bd24fc243dab24cd958c/docs-ui-captures/library.png" width="440" alt="library" />
+<img src="assets/readme/v10/ko-shelf-mac.webp" width="440" alt="library" />
 
 <b>서가에서 검색하기</b>
 
-오른쪽 돋보기 → 제목, 키워드, 본문에서 찾을 단어 → 돋보기 또는 Enter
+서재 검색창에 제목, 키워드 또는 본문의 단어를 입력하고 돋보기나 Enter를 누르세요. 책 안에서는 **검색**을 눌러 검색창을 엽니다.
 
 서재 전체에서 찾거나, 읽고 있는 책 안에서만 찾을 수 있습니다. 저장된 번역도 검색 가능!
 
@@ -451,20 +451,20 @@ https://github.com/AmbasaS2/lore-manager
 <summary>💡 검색 범위?</summary>
 
 - 서가 돋보기: 전체 책의 원문+저장 번역 검색 (최대 100개 항목)
-- 책 안 돋보기: 현재 책만 검색
-- 입력 중 자동 검색은 하지 않으며, 바깥을 누르거나 Esc로 닫습니다
+- 책 안 **검색** 버튼은 현재 책의 원문과 저장 번역에서 검색합니다.
+- 입력 중 자동 검색하지 않습니다. 서재 검색창은 유지되며 책 내부 검색창은 Esc로 닫을 수 있습니다.
 </details>
 
 <b>책이 많아서 찾기 힘들다면?</b>
 
-서가 오른쪽 위 톱니바퀴를 눌러 보세요.
+서재 위에서 **현재 캐릭터**, **전체**, **즐겨찾기**를 고를 수 있어요. 오른쪽 위 톱니바퀴는 서재 설정을 엽니다.
 
-<img src="https://raw.githubusercontent.com/AmbasaS2/lore-manager/28b4e0a76f18c7629f82bd24fc243dab24cd958c/docs-ui-captures/library-settings.png" width="440" alt="library-settings" />
+<img src="assets/readme/v10/ko-library-settings.webp" width="440" alt="library-settings" />
 
 - <b>태그/분류:</b> 원하는 책만 모아 보기
 - <b>즐겨찾기:</b> 책의 태그 패널에서 지정하면 위쪽에 표시
 - <b>현재 캐릭터에 연결된 로어북만 보기:</b> 연결된 책이 없다면 전체 표시
-- <b>마지막 항목 다시 열기:</b> 읽던 곳에서 이어 읽기
+- <b>이어 읽기:</b> 서재에 표시된 책과 엔트리 제목을 누르면 같은 UID의 항목으로 돌아갑니다. 긴 항목에서는 읽던 본문 위치도 복원합니다.
 
 ---
 
@@ -474,25 +474,25 @@ https://github.com/AmbasaS2/lore-manager
 
 <b>🗂️ 카드파일</b>
 
-<img src="https://raw.githubusercontent.com/AmbasaS2/lore-manager/28b4e0a76f18c7629f82bd24fc243dab24cd958c/docs-ui-captures/reading-general.png" width="440" alt="reading-general" />
+<img src="assets/readme/v10/ko-reading-general.webp" width="440" alt="reading-general" />
 
 : 캐릭터 설정, 관계, 규칙, 개별 기록에 추천하는 분류 방식
 
 <b>📕 메모리</b>
 
-<img src="assets/readme/final/ko/memory-reading-format-94-440-blue.svg" width="440" alt="메모리 타임라인 보기 .94" />
+<img src="assets/readme/v10/ko-memory-format.webp" width="440" alt="메모리 타임라인 보기" />
 
 : 기억을 시간의 흐름에 따라 읽기 좋은 분류 방법<br />(메모리는 3가지의 별도 보기 방식을 지원합니다!)
 
 <b>🌍 백과사전</b>
 
-<img src="https://raw.githubusercontent.com/AmbasaS2/lore-manager/28b4e0a76f18c7629f82bd24fc243dab24cd958c/docs-ui-captures/reading-world.png" width="440" alt="reading-world" />
+<img src="assets/readme/v10/ko-reading-world.webp" width="440" alt="reading-world" />
 
 : 장소, 조직, 역사처럼 세계에 관한 정보를 위키처럼 읽기 좋은 분류 방식
 
 <b>👥 인물록</b>
 
-<img src="https://raw.githubusercontent.com/AmbasaS2/lore-manager/28b4e0a76f18c7629f82bd24fc243dab24cd958c/docs-ui-captures/reading-people.png" width="440" alt="reading-people" />
+<img src="assets/readme/v10/ko-reading-people.webp" width="440" alt="reading-people" />
 
 : 인물 설정과 주변 NPC의 관계를 연락처처럼 나열한 분류 방식
 
@@ -512,18 +512,18 @@ https://github.com/AmbasaS2/lore-manager
 
 <b>타임라인 (기본)</b>
 
-<img src="assets/readme/final/ko/memory-timeline-94-render-preview-440.svg" width="440" alt="로어북 매니저 타임라인 미리보기 .94" />
+<img src="assets/readme/v10/ko-memory-format.webp" width="440" alt="타임라인에서 펼친 기록" />
 
 날짜와 제목, 본문 미리보기만 빠르게 훑어봅니다. 날짜는 본문이나 제목에서 인식할 수 있을 때 표시되며, 날짜순으로 자동 정렬하지는 않습니다.
 <b>연속 기록장</b>
 
-<img src="https://raw.githubusercontent.com/AmbasaS2/lore-manager/28b4e0a76f18c7629f82bd24fc243dab24cd958c/docs-ui-captures/memory-continuous.png" width="440" alt="memory-continuous" />
+<img src="assets/readme/v10/ko-memory-continuous.webp" width="440" alt="memory-continuous" />
 
 사건의 본문 전문을 이어 읽습니다.
 
 <b>페이지 넘김</b>
 
-<img src="https://raw.githubusercontent.com/AmbasaS2/lore-manager/28b4e0a76f18c7629f82bd24fc243dab24cd958c/docs-ui-captures/memory-page.png" width="440" alt="memory-page" />
+<img src="assets/readme/v10/ko-memory-page.webp" width="440" alt="memory-page" />
 
 일기장을 펼치듯 한 페이지씩 넘기며 읽습니다.
 
@@ -535,9 +535,9 @@ https://github.com/AmbasaS2/lore-manager
 
 <b>원문과 번역문 읽기/수정하기</b>
 
-<img src="https://raw.githubusercontent.com/AmbasaS2/lore-manager/28b4e0a76f18c7629f82bd24fc243dab24cd958c/docs-ui-captures/library-reader.png" width="440" alt="library-reader" />
+<img src="assets/readme/v10/ko-library-reader.webp" width="440" alt="library-reader" />
 
-<img src="https://raw.githubusercontent.com/AmbasaS2/lore-manager/28b4e0a76f18c7629f82bd24fc243dab24cd958c/docs-ui-captures/library-reader-menu.png" width="440" alt="library-reader-menu" />
+<img src="assets/readme/v10/ko-library-reader-menu.webp" width="440" alt="library-reader-menu" />
 
 1. 책 안에서 항목을 누르면 원문 또는 저장 번역을 읽을 수 있습니다.
 2. <b>… 메뉴</b>에서 수정, 번역, 월드 인포의 해당 항목 열기, 참고 이미지 추가 등 가능합니다.<br />많은 로어를 한번에 일괄 번역하는 경우 확장 관리에서 일괄 번역 기능을 사용해 주세요!
@@ -601,47 +601,47 @@ PC와 모바일 공통입니다.
 
 ## ⑤ 로어북 서재 꾸미기 로꾸!
 
-서가의 톱니바퀴 → <b>테마</b> 선택<br />같은 책도 분위기가 달라집니다!
+서가의 톱니바퀴 → <b>테마</b> 선택<br />같은 책도 분위기가 달라집니다! 제목·목차·본문·페이지 이동이 함께 스크롤됩니다. 블랙베리 기기는 최대 350px로 유지되며 다른 서재는 가용 너비에 맞춰 배치됩니다.
 
 <b>🍎 맥북</b>
 
 <b>서가 화면</b>
 
-<img src="https://raw.githubusercontent.com/AmbasaS2/lore-manager/28b4e0a76f18c7629f82bd24fc243dab24cd958c/docs-ui-captures/shelf-mac.png" width="440" alt="shelf-mac" />
+<img src="assets/readme/v10/ko-shelf-mac.webp" width="440" alt="shelf-mac" />
 
 <b>책을 열었을 때</b>
 
-<img src="https://raw.githubusercontent.com/AmbasaS2/lore-manager/28b4e0a76f18c7629f82bd24fc243dab24cd958c/docs-ui-captures/theme-mac.png" width="440" alt="theme-mac" />
+<img src="assets/readme/v10/ko-reading-general.webp" width="440" alt="theme-mac" />
 
 <b>🌙 블랙베리</b>
 
 <b>서가 화면</b>
 
-<img src="https://raw.githubusercontent.com/AmbasaS2/lore-manager/28b4e0a76f18c7629f82bd24fc243dab24cd958c/docs-ui-captures/shelf-blackberry.png" width="440" alt="shelf-blackberry" />
+<img src="assets/readme/v10/ko-shelf-blackberry.webp" width="440" alt="shelf-blackberry" />
 
 <b>책을 열었을 때</b>
 
-<img src="https://raw.githubusercontent.com/AmbasaS2/lore-manager/28b4e0a76f18c7629f82bd24fc243dab24cd958c/docs-ui-captures/theme-blackberry.png" width="440" alt="theme-blackberry" />
+<img src="assets/readme/v10/ko-theme-blackberry.webp" width="440" alt="theme-blackberry" />
 
 <b>📖 E북 서재</b>
 
 <b>서가 화면</b>
 
-<img src="https://raw.githubusercontent.com/AmbasaS2/lore-manager/28b4e0a76f18c7629f82bd24fc243dab24cd958c/docs-ui-captures/shelf-ebook.png" width="440" alt="shelf-ebook" />
+<img src="assets/readme/v10/ko-shelf-ebook.webp" width="440" alt="shelf-ebook" />
 
 <b>책을 열었을 때</b>
 
-<img src="https://raw.githubusercontent.com/AmbasaS2/lore-manager/28b4e0a76f18c7629f82bd24fc243dab24cd958c/docs-ui-captures/theme-ebook.png" width="440" alt="theme-ebook" />
+<img src="assets/readme/v10/ko-theme-ebook.webp" width="440" alt="theme-ebook" />
 
 <b>🕰️ 클래식 아카이브</b>
 
 <b>서가 화면</b>
 
-<img src="https://raw.githubusercontent.com/AmbasaS2/lore-manager/28b4e0a76f18c7629f82bd24fc243dab24cd958c/docs-ui-captures/shelf-antique.png" width="440" alt="shelf-antique" />
+<img src="assets/readme/v10/ko-shelf-antique.webp" width="440" alt="shelf-antique" />
 
 <b>책을 열었을 때</b>
 
-<img src="https://raw.githubusercontent.com/AmbasaS2/lore-manager/28b4e0a76f18c7629f82bd24fc243dab24cd958c/docs-ui-captures/theme-antique.png" width="440" alt="theme-antique" />
+<img src="assets/readme/v10/ko-theme-antique.webp" width="440" alt="theme-antique" />
 
 테마와 보기 방식은 별개입니다. <br />모든 테마에서 네 가지 읽기 방식을 골라 쓸 수 있습니다.
 

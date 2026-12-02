@@ -41,7 +41,6 @@ test('shelf waits for submit, searches both languages and all six metadata/conte
     try{
         f.lib.open();
         const shelf=f.q('.slb-library-bookshelf');
-        f.click('[data-action="shelf-search-toggle"]');
         const field=f.q('#slb-library-shelf-search');
         assert.equal(field.parentElement.querySelectorAll('button').length,1);
         assert.equal(field.nextElementSibling.dataset.action,'shelf-search-toggle');
@@ -52,7 +51,6 @@ test('shelf waits for submit, searches both languages and all six metadata/conte
         assert.deepEqual(f.stats(),{reads:0,translationReads:0,lookups:0,ai:0});
         const terms=['번역본문','번역제목','번역호출키','번역보조키','Original body 0','Original heading 0','original-key-0','original-secondary-0','translated phrase','translated heading','translated-key','translated-secondary'];
         for(const [i,term] of terms.entries()){
-            if(f.q('[data-action="shelf-search-toggle"]').getAttribute('aria-expanded')!=='true') f.click('[data-action="shelf-search-toggle"]');
             f.input('#slb-library-shelf-search',term);
             if(i%2) f.enter(field); else f.click('[data-action="shelf-search-toggle"]');
             await tick();await tick();
@@ -61,13 +59,12 @@ test('shelf waits for submit, searches both languages and all six metadata/conte
             assert.equal(hits[0].dataset.book,i<8?'Origin':'Second',term);
             assert.equal(hits[0].dataset.uid,'0',term);
             assert.equal(f.q('#slb-library-shelf-search'),field);
-            assert.equal(f.q('[data-action="shelf-search-toggle"]').getAttribute('aria-expanded'),'true');
+            assert.equal(field.hidden,false);
         }
         f.click('[data-action="return-to-shelf"]');
         assert.equal(f.q('.slb-library-bookshelf'),shelf);
         assert.equal(f.stats().ai,0);
         assert.equal(f.q('.slb-library-global-panel'),null);
-        f.click('[data-action="shelf-search-toggle"]');
         f.input('#slb-library-shelf-search','Second');
         f.enter(field);await tick();await tick();
         assert.equal(f.q('.slb-library-global-result[data-action="select-book"]').dataset.book,'Second');
@@ -86,7 +83,8 @@ for(const type of ['general','memory','world','people']) test(type+' reader uses
         assert.equal(f.q('.slb-library-reader-frame'),frame);
         assert.deepEqual(f.stats(),initial);
         f.click('[data-action="reader-search-toggle"]');
-        assert.notEqual(f.q('.slb-library-reader-frame'),frame);
+        assert.equal(f.q('.slb-library-reader-frame'),frame,'search only replaces the active page contents');
+        assert.equal(f.q('#slb-library-search'),field,'the keyboard remains bound to the same input');
         const selectors={general:'.slb-library-clean-list-row',memory:'.slb-library-diary-page',world:'.slb-library-index-item',people:'.slb-library-person-row'};
         assert.equal(f.all(selectors[type]).length,1);
         assert.equal(f.q(selectors[type]).dataset.uid,'0');

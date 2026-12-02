@@ -26,7 +26,8 @@ test('real-material bookshelf uses the same CSS grid column count as DOM two-row
     assert.match(shelf,/const maxVisible = shelfRows \* rowWidth/);
 });
 
-test('wrapped rows are separated by material shelf boards, no fixed spine width or font',()=>{
+test('wrapped rows use material shelf boards and cap classic spine width',()=>{
+    const {assertScopedShelfFonts}=require('./fixture-v10-shelf.cjs');
     const spines=rule('#slb-library-overlay .slb-library-book-spines');
     assert.match(spines,/repeating-linear-gradient\(to bottom/);
     assert.match(spines,/transparent 151px/);
@@ -36,7 +37,9 @@ test('wrapped rows are separated by material shelf boards, no fixed spine width 
     assert.match(book,/width:\s*100%/);
     assert.match(rule('#slb-library-overlay .slb-library-wood-plank'),/display:\s*none/);
     assert.match(rule('#slb-library-overlay .slb-library-shelf-empty'),/grid-column:\s*1\s*\/\s*-1/);
-    assert.doesNotMatch(css,/font-family\s*:|@font-face/i);
+    assert.match(css, /\[data-library-theme="antique"\] \.slb-library-book-spines\s*\{[^}]*minmax\(0,\s*54px\)/);
+    assert.match(css, /\[data-library-theme="antique"\] \.slb-library-book-spine\s*\{[^}]*max-width:\s*54px/);
+    assertScopedShelfFonts(css);
 });
 
 test('writing modes, translations, tags and original save path remain unchanged',()=>{

@@ -4,6 +4,7 @@ const {JSDOM}=require('jsdom');
 const {join}=require('node:path');
 const {pathToFileURL}=require('node:url');
 const {readFileSync}=require('node:fs');
+const {assertShelfRows,shelfColumns}=require('./fixture-v10-shelf.cjs');
 const root=join(__dirname,'..');
 const moduleUrl=pathToFileURL(join(root,'library-shelf.js')).href;
 const css=readFileSync(join(root,'library-shelf.css'),'utf8');
@@ -79,15 +80,20 @@ test('mac shelf renders accessible Finder folders with working sidebar type filt
  try{
   assert.ok(f.q('.slb-library-finder'));
   assert.ok(f.q('.slb-library-finder-titlebar'));
-  assert.equal(f.qa('.slb-library-folder-card').length,15);
+   const grid=()=>f.q('.slb-library-folder-grid');
+   const shown=assertShelfRows(grid(),'.slb-library-folder-card',3,f.books.length);
   assert.equal(f.qa('.slb-library-book-spine,.slb-library-cover-art,.slb-library-app-card').length,0);
-  assert.deepEqual(f.qa('.slb-library-folder-card').slice(0,4).map(n=>n.querySelector('.slb-library-folder-symbol').textContent),
-    ['W','J','A–Z','F']);
+   for(const [i,book] of f.qa('.slb-library-folder-card').slice(0,4).entries()){
+    assert.ok(book.querySelector('svg.slb-library-folder-symbol[aria-hidden="true"] path[d]'));
+    assert.equal(book.querySelector('svg path').getAttribute('d'),
+        f.q('[data-action="shelf-type"][data-filter="'+types[book.dataset.book]+'"] svg path').getAttribute('d'));
+    assert.ok(book.getAttribute('aria-label').startsWith(book.dataset.book));
+   }
   f.click('[data-action="shelf-type"][data-filter="world"]');
   assert.equal(f.qa('.slb-library-folder-card').length,10,'all ten saved world books remain discoverable');
   assert.ok(f.qa('.slb-library-folder-card').every(n=>types[n.dataset.book]==='world'));
   f.click('[data-action="shelf-type"][data-filter="all"]');
-  assert.equal(f.qa('.slb-library-folder-card').length,15);
+   assert.equal(assertShelfRows(grid(),'.slb-library-folder-card',3,f.books.length),shown);
   assert.deepEqual([f.stats.loads,f.stats.translationReads,f.stats.ai,f.stats.coverReads],[0,0,0,0]);
  }finally{f.dom.window.close()}
 });
@@ -96,10 +102,13 @@ test('BlackBerry shelf is a distinct app grid and device keyboard, without a for
  const f=await fixture({theme:'blackberry'});
  try{
   assert.ok(f.q('.slb-library-app-device'));
-  assert.equal(f.qa('.slb-library-app-card').length,15);
-  assert.ok(f.q('.slb-library-app-device .slb-library-device-keyboard'));
-  assert.deepEqual(f.qa('.slb-library-app-card').slice(0,4).map(n=>n.querySelector('.slb-library-app-symbol').textContent),
-    ['W','J','A–Z','F']);
+   assertShelfRows(f.q('.slb-library-app-grid'),'.slb-library-app-card',3,f.books.length);
+   const keyboard=f.q('.slb-library-shell > .slb-library-device-keyboard[aria-hidden="true"]');
+   assert.ok(keyboard);
+   assert.equal(keyboard.querySelector('button,input,[tabindex],[data-action]'),null);
+   assert.equal(f.q('.slb-library-screen-scroll .slb-library-device-keyboard'),null);
+   for(const book of f.qa('.slb-library-app-card').slice(0,4))
+    assert.equal(book.querySelector('.slb-library-app-symbol[aria-hidden="true"]').textContent,Array.from(book.dataset.book)[0]);
   assert.equal(f.qa('.slb-library-folder-card,.slb-library-cover-art,.slb-library-book-spine').length,0);
   assert.doesNotMatch(f.q('.slb-library-app-device').textContent,/14:05/);
   assert.equal(f.stats.loads,0);
@@ -109,7 +118,8 @@ test('BlackBerry shelf is a distinct app grid and device keyboard, without a for
 test('Ebook shelf alone shows cover-facing front art, upload overlays and editor buttons',async()=>{
  const f=await fixture({theme:'ebook'});
  try{
-  assert.equal(f.qa('.slb-library-cover-art').length,18);
+   const shown=assertShelfRows(f.q('.slb-library-cover-grid'),'.slb-library-cover-item',3,f.books.length);
+   assert.equal(f.qa('.slb-library-cover-art').length,shown);
   assert.equal(f.qa('.slb-library-folder-card,.slb-library-app-card,.slb-library-book-spine').length,0);
   const image=f.q('[data-action="select-book"][data-book="World Book"] .slb-library-cover-image');
   assert.ok(image);assert.equal(image.getAttribute('src'),'/user/images/personal-world.png');
@@ -154,22 +164,25 @@ test('the four theme selector persists, rerenders shelf and restores failed save
 });
 
 test('narrow columns preserve exactly three rows and more reveals two more rows',async()=>{
- for(const [theme,sizes] of [
-  ['mac',[[360,3],[440,3]]],
-  ['blackberry',[[360,3],[440,4]]],
-  ['ebook',[[360,3],[440,4]]]
+ for(const [theme,gridClass,cardClass] of [
+  ['mac','folder-grid','folder-card'],
+  ['blackberry','app-grid','app-card'],
+  ['ebook','cover-grid','cover-item']
  ]){
   const f=await fixture({theme});
   try{
-   for(const [width,columns] of sizes){
+   const actual=[];
+   for(const width of [320,500]){
     f.resizeTo(width);
-    const grid=f.q(theme==='mac'?'.slb-library-folder-grid':theme==='blackberry'?'.slb-library-app-grid':'.slb-library-cover-grid');
-    const selector=theme==='mac'?'.slb-library-folder-card':theme==='blackberry'?'.slb-library-app-card':'.slb-library-cover-item';
-    assert.equal(grid.style.getPropertyValue('--slb-shelf-columns'),String(columns));
-    assert.equal(f.qa(selector).length,columns*3);
+    const grid=()=>f.q('.slb-library-'+gridClass);
+    const selector='.slb-library-'+cardClass;
+    actual.push(shelfColumns(grid()));
+    assertShelfRows(grid(),selector,3,f.books.length);
     f.click('[data-action="shelf-more"]');
-    assert.equal(f.qa(selector).length,columns*5);
+    assertShelfRows(grid(),selector,5,f.books.length);
    }
+   if(theme==='blackberry')assert.equal(actual[1],actual[0],'the width-capped device does not widen on desktop');
+   else assert.ok(actual[1]>actual[0],'wider shelves add a column');
    assert.equal(f.stats.loads,0);
   }finally{f.dom.window.close()}
  }
@@ -194,21 +207,33 @@ test('reader UI is distinct in all four themes, with real saved records and no e
    assert.equal(f.stats.translationWrites,0);
    if(theme==='mac'||theme==='blackberry')assert.ok(f.q('.slb-library-clean-list'));
    if(theme==='ebook'||theme==='antique')assert.ok(f.q('.slb-library-catalog'));
-   if(theme==='blackberry')assert.ok(f.q('.slb-library-reader-blackberry .slb-library-device-keyboard'));
+   if(theme==='blackberry'){
+    assert.ok(f.q('.slb-library-shell > .slb-library-device-keyboard'));
+    assert.equal(f.q('.slb-library-screen-scroll .slb-library-device-keyboard'),null);
+   }
    if(theme==='ebook')assert.equal(f.qa('.slb-library-clean-sidebar').length,0);
   }finally{f.dom.window.close()}
  }
 });
 
 test('four book types retain their own actual type-based folder, app and ebook identity',async()=>{
- for(const [mode,selector,mark] of [
-  ['mac','.slb-library-folder-card','.slb-library-folder-symbol'],
-  ['blackberry','.slb-library-app-card','.slb-library-app-symbol'],
-  ['ebook','.slb-library-cover-item','.slb-library-cover-mark']
+ for(const [mode,selector,mark,typeClass] of [
+  ['mac','.slb-library-folder-card','.slb-library-folder-symbol','folder'],
+  ['blackberry','.slb-library-app-card','.slb-library-app-symbol','app'],
+  ['ebook','.slb-library-cover-item','.slb-library-cover-mark','cover']
  ]){
   const f=await fixture({theme:mode});
   try{
-   assert.deepEqual(f.qa(selector).slice(0,4).map(e=>e.querySelector(mark).textContent),['W','J','A–Z','F']);
+   const first=f.qa(selector).slice(0,4);
+   assert.equal(first.length,4);
+   for(const [i,type] of ['world','memory','people','general'].entries()){
+    assert.ok(first[i].querySelector('.slb-library-'+typeClass+'-type-'+type));
+    const glyph=first[i].querySelector(mark);
+    if(mode==='ebook')assert.equal(glyph.textContent,['W','J','A–Z','F'][i]);
+    else if(mode==='mac') assert.equal(glyph.querySelector('path').getAttribute('d'),
+      f.q('[data-filter="'+type+'"] svg path').getAttribute('d'));
+    else assert.equal(glyph.textContent,Array.from(first[i].dataset.book)[0]);
+   }
    assert.equal(f.stats.loads,0);
    assert.match(css,/slb-library-finder-workspace/);
    assert.match(css,/slb-library-app-device-screen/);

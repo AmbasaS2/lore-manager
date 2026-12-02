@@ -129,9 +129,15 @@ test('each theme uses its existing chrome for the book title; no extra duplicate
             } else if (theme === 'blackberry') {
                 assert.ok(frame.querySelector('.slb-library-app-device-head .slb-library-reader-bookline'));
                 assert.ok(frame.querySelector('.slb-library-device-signal'), 'nonfunctional original signal element retained but CSS-hidden');
-                assert.ok(frame.querySelector('.slb-library-device-keyboard'));
+                const keyboard = f.q('.slb-library-shell > .slb-library-device-keyboard');
+                assert.ok(keyboard, 'the physical device remains mounted around the reader');
+                assert.equal(keyboard.closest('.slb-library-screen-scroll'), null);
+                assert.equal(keyboard.getAttribute('aria-hidden'), 'true');
+                assert.equal(keyboard.querySelector('button,input,select,textarea,a,[tabindex],[data-action]'), null);
+                assert.ok(keyboard.querySelector('.slb-library-device-trackpad'));
+                assert.equal(keyboard.querySelectorAll('.slb-library-device-key-row').length, 4);
             } else {
-                assert.ok(frame.querySelector('.slb-library-ebook-paper > .slb-library-reader-bookline'));
+                assert.ok(frame.querySelector('.slb-library-ebook-paper .slb-library-navigation > .slb-library-reader-bookline'));
                 assert.equal(frame.querySelector('.slb-library-ebook-heading'), null);
             }
         } finally { f.dom.window.close(); }

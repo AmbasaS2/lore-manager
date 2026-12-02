@@ -83,8 +83,10 @@ function verify(source, assert, test) {
     });
     test('connected book host event bursts and option mutations share one deferred sync', () => {
         const jobs=[],events={},select={dataset:{},addEventListener(){}};
-        let syncs=0,observer;
-        const fn=bind('bindConnectedWorldFilter',{state:{},standaloneLibrary:null,document:{getElementById:()=>select},
+        let syncs=0,observer,visibleShelf=false,shelfRefreshes=0;
+        const state={editorUiSuspended:false};
+        const standaloneLibrary={isShelfVisible:()=>visibleShelf,refreshShelfContext(){shelfRefreshes++;}};
+        const fn=bind('bindConnectedWorldFilter',{state,standaloneLibrary,document:{getElementById:()=>select},
             syncConnectedWorldOptions(){syncs++;},jQuery(){return {on(){}};},
             MutationObserver:class{constructor(cb){observer=cb;}observe(){}},
             event_types:{CHAT_CHANGED:'chat',CHARACTER_SELECTED:'character',WORLDINFO_SETTINGS_UPDATED:'world'},
@@ -95,6 +97,15 @@ function verify(source, assert, test) {
         assert.equal(jobs.length,1);assert.equal(syncs,1);
         jobs.shift()();assert.equal(syncs,2);
         events.chat();jobs.shift()();assert.equal(syncs,3);
+        state.editorUiSuspended=true;
+        events.chat();events.character();events.world();observer();
+        assert.equal(jobs.length,0,'hidden shelf and editor schedule no scans');
+        visibleShelf=true;
+        events.chat();events.character();observer();
+        assert.equal(jobs.length,1);
+        jobs.shift()();
+        assert.equal(syncs,3,'showing the shelf does not scan the hidden native select');
+        assert.equal(shelfRefreshes,1);
     });
 }
 
@@ -102,7 +113,7 @@ verify(readFileSync(join(__dirname, '../index.js'), 'utf8'), assert, test);
 
 test('translation updates coalesce while minimized or editing, including concurrent native updates', () => {
     const source = readFileSync(join(__dirname, '../library-shelf.js'), 'utf8');
-    const definitions = ['refreshTranslations', 'flushPendingExternalWorldUpdate', 'queuePendingExternalWorldUpdate', 'renderBook'].map(name => {
+    const definitions = ['refreshTranslations', 'flushPendingExternalWorldUpdate', 'queuePendingExternalWorldUpdate', 'updateLibraryWindowTitle', 'renderBook'].map(name => {
         const match = source.match(new RegExp('^    function ' + name + '\\([^]*?^    }', 'm'));
         assert.ok(match, name);
         return match[0];
@@ -110,13 +121,14 @@ test('translation updates coalesce while minimized or editing, including concurr
     const api = new Function('stats', `
         let minimized=true, edit=null, saving=false, currentBook='A', currentData={},
             pendingExternalWorldUpdate=null, pendingExternalWorldFlush=false,
-            pendingTranslationRefresh=null, readerSearchOpen=false;
+            pendingTranslationRefresh=null, readerSearchOpen=false, readingNodes=[];
         const jobs=[];
+        const pauseReadingPosition=()=>{};
         const isOpen=()=>true, invalidateTranslationSearch=()=>stats.invalidations++,
             queueMicrotask=job=>jobs.push(job), onExternalWorldUpdate=()=>renderBook(),
             getType=()=> 'general', overlay={querySelector(sel){
                 return sel==='.slb-library-body'?{dataset:{},replaceChildren(){stats.renders++},querySelector(){return null;}}:null;
-            }}, filtered=()=>[], readerContainer=()=>({append(){}}), element=()=>({}), doc={}, uiText=x=>x;
+            }}, filtered=()=>[], prepareReaderPage=body=>{body.replaceChildren();return {append(){}}}, updateBookHeader=()=>{}, element=()=>({}), doc={}, uiText=x=>x;
         ` + definitions.join('\n') + `
         return {
             refresh:refreshTranslations,

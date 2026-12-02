@@ -8,7 +8,7 @@ const root = join(__dirname, '..');
 const css = readFileSync(join(root, 'library-shelf.css'), 'utf8');
 const library = require('./library-fixture-script.cjs').libraryFixtureScript();
 
-test('real Chromium: v72 design renders all 16 themes/modes at 360/460/820px without horizontal overflow', async () => {
+test('real Chromium: V10 renders all 16 themes/modes at 360/460/820px with one reading scrollport', async () => {
     const browser = await chromium.launch({ headless:true });
     const themes = ['mac','blackberry','ebook','antique'];
     const kinds = ['general','memory','world','people'];
@@ -76,6 +76,7 @@ test('real Chromium: v72 design renders all 16 themes/modes at 360/460/820px wit
                         const frame=q('.slb-library-reader-frame');
                         const body=q('.slb-library-body');
                         const shell=q('.slb-library-shell');
+                        const screen=q('.slb-library-screen-scroll');
                         const doc=q('.slb-library-detail');
                         const toc=q(type==='memory'?'#slb-library-memory-contents':type==='world'?'#slb-library-world-contents':'#slb-library-people-contents');
                         const styles=getComputedStyle(frame);
@@ -85,7 +86,11 @@ test('real Chromium: v72 design renders all 16 themes/modes at 360/460/820px wit
                         const frameBox=frame.getBoundingClientRect();
                         const shellBox=shell.getBoundingClientRect();
                         const paperBox=doc.getBoundingClientRect();
-                        const overflow=body.scrollWidth-body.clientWidth;
+                        const overflow=screen.scrollWidth-screen.clientWidth;
+                        const scrollContainers=[...screen.querySelectorAll('.slb-library-body, .slb-library-app-reading-screen, .slb-library-index, .slb-library-diary-page, .slb-library-paged-list, .slb-library-people-list')]
+                            .filter(node=>/^(auto|scroll)$/.test(getComputedStyle(node).overflowY));
+                        const keyboard=q('.slb-library-device-keyboard');
+                        const modeMark=doc.querySelector('.slb-library-activation');
                         let preserved=null;
                         if(type!=='general'){
                             const toggle=q('[data-action="'+type+'-toc-toggle"]');
@@ -96,7 +101,17 @@ test('real Chromium: v72 design renders all 16 themes/modes at 360/460/820px wit
                         }
                         return {theme:frame.dataset.libraryMode,type:frame.dataset.bookType,
                             frameBg:styles.backgroundColor,readerBg:reader.backgroundColor,
-                            overflow,chips,pageCount,preserved,
+                            frameImage:styles.backgroundImage,scrollBg:getComputedStyle(screen).backgroundColor,
+                            overflow,chips,pageCount,preserved,innerScrollers:scrollContainers.length,
+                            navInScreen:screen.contains(q('.slb-library-navigation')),
+                            bodyInScreen:screen.contains(body),
+                            outsideKeyboard:!!keyboard&&!screen.contains(keyboard),
+                            keys:keyboard?.querySelectorAll('.slb-library-device-key').length??0,
+                            deviceWidth:shellBox.width,
+                            marker:type==='memory'
+                                ? frame.querySelector('.slb-library-diary-page .slb-library-activation')?.firstElementChild.className
+                                : modeMark?.firstElementChild.className,
+                            memoryOptions:q('#slb-library-reader-memory-view').hidden?0:q('#slb-library-reader-memory-view').options.length,
                             bounds:frameBox.left>=shellBox.left-3&&frameBox.right<=shellBox.right+3
                                 &&paperBox.right<=shellBox.right+4,
                             liveEntry:doc.dataset.uid,
@@ -107,16 +122,64 @@ test('real Chromium: v72 design renders all 16 themes/modes at 360/460/820px wit
                     assert.equal(result.type,type,msg);
                     assert.ok(result.overflow<=4,msg);
                     assert.ok(result.bounds,msg);
+                    assert.equal(result.innerScrollers,0,msg);
+                    assert.equal(result.navInScreen,true,msg);
+                    assert.equal(result.bodyInScreen,true,msg);
+                    assert.match(result.marker,/\bfa-circle\b/,msg);
+                    assert.equal(result.memoryOptions,type==='memory'?3:0,msg);
                     assert.equal(result.chips,2,msg);
                     if (type==='memory') assert.equal(result.pageCount,5,msg);
                     if (type!=='general') assert.equal(result.preserved,true,msg);
-                    if (theme==='blackberry') assert.equal(result.frameBg,'rgb(23, 38, 47)',msg);
+                    if (theme==='blackberry') {
+                        assert.equal(result.frameBg,'rgb(23, 38, 47)',msg);
+                        assert.equal(result.outsideKeyboard,true,msg);
+                        assert.equal(result.keys,37,msg);
+                        assert.ok(result.deviceWidth<=350,msg);
+                    }
                     if (theme==='ebook') assert.equal(result.frameBg,'rgb(248, 248, 244)',msg);
-                    if (theme==='antique') assert.equal(result.frameBg,'rgb(36, 56, 66)',msg);
+                    if (theme==='antique') {
+                        assert.match(result.frameImage,/linear-gradient/);
+                        assert.equal(result.scrollBg,{
+                            general:'rgb(61, 53, 45)', memory:'rgb(53, 41, 42)',
+                            world:'rgb(40, 59, 56)', people:'rgb(40, 50, 63)',
+                        }[type],msg);
+                    }
                     checked++;
                 }
             } finally { await page.close(); }
         }
     } finally { await browser.close(); }
     assert.equal(checked,48);
+});
+
+test('Chromium: current, all and favorite shelf tabs read metadata only and preserve the linked-only preference', async () => {
+    const browser = await chromium.launch({ headless:true });
+    try {
+        const page = await browser.newPage({ viewport:{width:390,height:800} });
+        await page.setContent('<!doctype html><html><body></body></html>');
+        await page.addStyleTag({ content:css });
+        await page.addScriptTag({ content:library });
+        await page.evaluate(() => {
+            window.shelfCalls = { loads:0, translations:0, saves:0 };
+            window.libraryFixture = window.createStandaloneLibrary({
+                document, listBooks:()=>['Linked','Only favorite','Other'],
+                linkedBooks:()=>new Set(['Linked']), getFavorites:()=>['Only favorite'],
+                loadBook:async()=>{window.shelfCalls.loads++;}, loadTranslations:async()=>{window.shelfCalls.translations++;},
+                getTheme:()=> 'blackberry', getType:()=> 'general', getLinkedOnly:()=>true,
+                setLinkedOnly:async()=>{window.shelfCalls.saves++;}, notify:()=>{},
+            });
+            window.libraryFixture.open();
+        });
+        const listed = () => page.locator('[data-action="select-book"]').evaluateAll(nodes => nodes.map(node => node.dataset.book));
+        assert.deepEqual(await listed(),['Linked']);
+        for (const [scope, books] of [
+            ['all',['Only favorite','Linked','Other']], ['favorites',['Only favorite']], ['linked',['Linked']],
+        ]) {
+            const tab = page.locator('[data-action="shelf-scope"][data-filter="'+scope+'"]');
+            await tab.click();
+            assert.deepEqual(await listed(),books);
+            assert.equal(await tab.getAttribute('aria-pressed'),'true');
+        }
+        assert.deepEqual(await page.evaluate(()=>window.shelfCalls),{loads:0,translations:0,saves:0});
+    } finally { await browser.close(); }
 });

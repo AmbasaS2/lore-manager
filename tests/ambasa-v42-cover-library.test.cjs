@@ -94,30 +94,34 @@ test('classic remains the original book-spine shelf and never reads cover metada
 });
 
 test('ebook keeps cover shelf; Mac and Blackberry render different independent shelves',async()=>{
- const f=await fixture({count:31});
+ const {assertShelfRows}=require('./fixture-v10-shelf.cjs');
+ const count=56;
+ const f=await fixture({count});
  try{
    const d=f.w.document;
    f.change('#slb-library-theme-mode','ebook');await tick();
    assert.equal(f.settings.theme,'ebook');
    assert.equal(d.querySelector('#slb-library-overlay').dataset.libraryTheme,'ebook');
-   assert.equal(d.querySelectorAll('.slb-library-cover-item').length,18);
+   const grid=()=>d.querySelector('.slb-library-cover-grid');
+   const shown=assertShelfRows(grid(),'.slb-library-cover-item',3,count);
    assert.equal(d.querySelectorAll('.slb-library-book-spine').length,0);
-   assert.equal(d.querySelectorAll('[data-action="select-book"]').length,18);
-   assert.equal(d.querySelectorAll('[data-action="cover-config"]').length,18);
+   assert.equal(d.querySelectorAll('[data-action="select-book"]').length,shown);
+   assert.equal(d.querySelectorAll('[data-action="cover-config"]').length,shown);
    assert.equal(d.querySelector('.slb-library-books-scroll').getAttribute('aria-label'),'전자책 표지 목록');
    assert.equal(f.stats.loads,0);
    assert.ok(f.stats.coverMapReads>=1);
    assert.equal(d.querySelector('#slb-library-clean-variant'),null);
    f.click('[data-action="shelf-more"]');
-   assert.equal(d.querySelectorAll('.slb-library-cover-item').length,30);
+   assertShelfRows(grid(),'.slb-library-cover-item',5,count);
    f.click('[data-action="shelf-more"]');
-   assert.equal(d.querySelectorAll('.slb-library-cover-item').length,31);
+   assertShelfRows(grid(),'.slb-library-cover-item',7,count);
    f.change('#slb-library-theme-mode','mac');await tick();
    assert.ok(d.querySelector('.slb-library-finder'));
    assert.equal(d.querySelectorAll('.slb-library-cover-item').length,0);
    f.change('#slb-library-theme-mode','blackberry');await tick();
    assert.ok(d.querySelector('.slb-library-app-device'));
-   assert.ok(d.querySelector('.slb-library-app-device .slb-library-device-keyboard'));
+   assert.ok(d.querySelector('.slb-library-shell > .slb-library-device-keyboard[aria-hidden="true"]'));
+   assert.equal(d.querySelector('.slb-library-screen-scroll .slb-library-device-keyboard'),null);
    assert.equal(d.querySelectorAll('.slb-library-cover-item').length,0);
    assert.equal(f.stats.loads,0);
  }finally{f.dom.window.close();}
@@ -211,6 +215,7 @@ test('settings save failure restores saved appearance, and invalid external cove
 });
 
 test('clean reader structure and upload contract remain segregated',()=>{
+ const {assertScopedShelfFonts}=require('./fixture-v10-shelf.cjs');
  assert.match(index,/libraryBookCovers: \{\}/);
  assert.match(index,/uploadLibraryImageFile\(file, \{ cover: true \}\)/);
  assert.match(index,/saveLibraryBookCoverPath/);
@@ -219,13 +224,13 @@ test('clean reader structure and upload contract remain segregated',()=>{
  assert.match(css,/data-theme="clean"/);
  assert.match(css,/data-variant="blackberry"/);
  assert.match(css,/@media \(max-width: 500px\)/);
- assert.doesNotMatch(css,/font-family\s*:/);
+ assertScopedShelfFonts(css);
  assert.doesNotMatch(css,/@import/);
 });
 
 function coverStorageFixture({responsePath='user/images/custom-cover.png',failSave=false}={}) {
  const a=index.indexOf('function libraryImagePath(');
- const b=index.indexOf('function initStandaloneLibrary()',a);
+ const b=index.indexOf('function initStandaloneLibrary(',a);
  assert.ok(a>0&&b>a);
  const source=index.slice(a,b);
  const settings={
