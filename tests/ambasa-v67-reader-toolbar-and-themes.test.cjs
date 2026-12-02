@@ -164,7 +164,7 @@ test('CSS enforces narrow single-row pager, 330px fallback and shadowless theme-
     }
     assert.match(part, /slb-library-top > \.slb-library-settings-panel\s*\{[^}]*z-index: 60 !important/s);
     assert.match(part, /#slb-library-book-type\s*\{[^}]*width: 82px !important/s);
-    assert.doesNotMatch(part, /MutationObserver|ResizeObserver|setInterval|setTimeout|@font-face\b|@import\b|url\(\s*['"]?(?:https?:)?\/\//i);
+    assert.doesNotMatch(part, /font-family|MutationObserver|ResizeObserver|setInterval|setTimeout/);
     assert.doesNotMatch(js, /setInterval\(/);
     assert.match(index, /libraryTheme: 'mac'/);
     assertReleaseVersion(root);

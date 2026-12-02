@@ -359,16 +359,7 @@ try{
      phase="STLO settings then native save";
      // STLO settings UI -> actual native input handler -> full disk file.
      await page.locator('#stlo_budget_menu_item').evaluate(e=>e.click());
-     const manager = page.locator('dialog[open] .stlo-book-manager');
-     await manager.waitFor({state:'visible'});
-     const card = manager.locator('.stlo-book-card').filter({has: page.getByText(aBook,{exact:true})});
-     if (!await card.count()) {
-       const all = manager.locator('#stlo-manager-all');
-       if (!await all.isChecked()) await all.check();
-       await manager.locator('.stlo-manager-add').click();
-       await manager.locator('.stlo-book-picker').last().selectOption(aBook);
-     }
-     const budget=card.locator('[data-stlo-field="lorebook_budget_value"]');
+     const budget=page.locator('.stlo-book-manager [data-stlo-field="lorebook_budget_value"]').first();
      await budget.waitFor({state:'attached'});
      await budget.evaluate(e=>{e.value='650';e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));});
      await page.locator('dialog[open]').last().locator('.popup-button-ok').evaluate(e=>e.click());

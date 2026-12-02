@@ -86,10 +86,7 @@ test('compact Font Awesome settings and close controls use solid icons',async()=
     try{
         assert.ok(f.q('.slb-library-settings-button .fa-solid.fa-gear'));
         assert.ok(f.q('.slb-library-close .fa-solid.fa-xmark'));
-        const theme=f.q('.slb-library-header-actions select.slb-library-theme-select');
-        assert.ok(theme,'theme switching stays available in the window chrome');
-        assert.equal(theme.getAttribute('aria-label'),'테마');
-        assert.equal(theme.options.length,4);
+        assert.ok(f.q('.slb-library-settings-panel select.slb-library-theme-select'));
         assert.match(css,/select\.slb-library-theme-select\s*\{[^}]*height:\s*30px !important/s);
         f.click('[data-action="settings"]');
         assert.equal(f.q('.slb-library-settings-panel').hidden,false);

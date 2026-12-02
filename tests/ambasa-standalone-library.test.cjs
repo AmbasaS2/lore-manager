@@ -154,7 +154,7 @@ test('start screen shows linked lorebooks only, with explicit all-books option; 
     } finally { f.dom.window.close(); }
 });
 
-test('catalog applies its language control to bounded excerpts and opens one detail with navigation', async () => {
+test('catalog shows real title plus bounded source excerpt OR one detail with navigation', async () => {
     const f = fixture();
     try {
         const lib = await f.build();
@@ -167,10 +167,7 @@ test('catalog applies its language control to bounded excerpts and opens one det
         assert.ok(f.w.document.querySelector('.slb-library-card-excerpt'), 'v72 real source excerpt appears on catalog card');
         const firstCard=f.w.document.querySelector('.slb-library-catalog-card');
         assert.equal(firstCard.querySelector('strong').textContent, '번역 제목 0');
-        assert.match(firstCard.querySelector('.slb-library-card-excerpt').textContent, /한국어 번역 첫째/);
-        f.click('[data-action="book-language"]');
-        assert.match(f.w.document.querySelector('.slb-library-card-excerpt').textContent, /Original line 0/);
-        f.click('[data-action="book-language"]');
+        assert.match(firstCard.querySelector('.slb-library-card-excerpt').textContent, /Original line 0/);
         f.click('[data-action="entry"][data-uid="0"]');
         assert.equal(f.w.document.querySelectorAll('.slb-library-catalog-card').length, 0,
             'list disappears while selected record is open');
@@ -566,7 +563,6 @@ test('invalid or unchanged book tags cannot save, and dirty tag field prevents a
 });
 
 test('shelf limits initial DOM to three physical rows even for 240 books and expands by two rows',async()=>{
-    const {assertShelfRows}=require('./fixture-v10-shelf.cjs');
     const {createStandaloneLibrary}=await production();
     const dom=new JSDOM('<html><body></body></html>',{runScripts:'outside-only'});
     const w=dom.window;
@@ -582,13 +578,12 @@ test('shelf limits initial DOM to three physical rows even for 240 books and exp
             getTagMap:()=>{tagMapReads++;return {};},setTags:async()=>{},getTheme:()=> 'antique',notify:()=>{},
         });
         lib.open();
-        const grid=()=>w.document.querySelector('.slb-library-book-spines');
-        const shown=assertShelfRows(grid(),'.slb-library-book-spine',3,names.length);
+        assert.equal(w.document.querySelectorAll('.slb-library-book-spine').length,42);
         assert.equal(tagMapReads,1,'metadata snapshot is read once per shelf view');
         assert.equal(individualTagReads,0,'never repeat settings reads for each of 240 books');
-        assert.equal(w.document.querySelector('.slb-library-shelf-summary span').textContent,'240권 중 '+shown+'권 표시');
+        assert.equal(w.document.querySelector('.slb-library-shelf-summary span').textContent,'240권 중 42권 표시');
         w.document.querySelector('[data-action="shelf-more"]').click();
-        assertShelfRows(grid(),'.slb-library-book-spine',5,names.length);
+        assert.equal(w.document.querySelectorAll('.slb-library-book-spine').length,70);
         assert.equal(tagMapReads,2,'more view reuses a single metadata snapshot');
         assert.equal(loads,0);
         assert.equal(translations,0);
@@ -596,12 +591,11 @@ test('shelf limits initial DOM to three physical rows even for 240 books and exp
     }finally{dom.window.close()}
 });
 
-test('book spines use Unicode-aware vertical writing and keep theme fonts scoped', async()=>{
-    const {assertScopedShelfFonts}=require('./fixture-v10-shelf.cjs');
+test('book spines use Unicode-aware vertical writing and inherit user theme fonts', async()=>{
     const sourceCss=readFileSync(join(__dirname,'../library-shelf.css'),'utf8');
     assert.match(sourceCss, /writing-mode:\s*vertical-rl/);
     assert.match(sourceCss, /text-orientation:\s*mixed/);
-    assertScopedShelfFonts(sourceCss);
+    assert.doesNotMatch(sourceCss, /(?:font-family\s*:|@font-face|Georgia|Noto Serif KR|sans-serif)/i);
     assert.match(sourceCss, /overflow-x:\s*auto/);
     assert.match(sourceCss, /#slb-library-overlay button\.slb-library-book-spine/);
     const {normalizeLibraryTags}=await production();

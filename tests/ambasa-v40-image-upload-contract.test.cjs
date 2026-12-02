@@ -5,7 +5,7 @@ const {join}=require('node:path');
 
 const source=readFileSync(join(__dirname,'../index.js'),'utf8');
 const first=source.indexOf('function libraryImagePath(');
-const last=source.indexOf('function initStandaloneLibrary(',first);
+const last=source.indexOf('function initStandaloneLibrary()',first);
 assert.ok(first>0 && last>first);
 const funcs=source.slice(first,last);
 function fixture({responsePath='user/images/slb-lore-test.png',status=200,failSave=false}={}){

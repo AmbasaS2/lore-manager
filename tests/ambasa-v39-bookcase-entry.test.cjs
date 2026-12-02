@@ -85,8 +85,7 @@ test('shelf no longer displays the redundant title and instructional sentence or
  }finally{dom.window.close()}
 });
 
-test('type design uses static CSS, keeps reader fonts scoped and preserves title orientation',()=>{
- const {assertScopedShelfFonts}=require('./fixture-v10-shelf.cjs');
+test('type design uses static CSS, preserves user font and keeps title orientation',()=>{
  assert.match(css,/button\.slb-library-spine-type-general\s*\{/);
  assert.match(css,/button\.slb-library-spine-type-memory\s*\{/);
  assert.match(css,/button\.slb-library-spine-type-world\s*\{/);
@@ -97,6 +96,6 @@ test('type design uses static CSS, keeps reader fonts scoped and preserves title
  assert.match(css,/text-orientation:\s*mixed/);
  assert.match(css,/\.slb-library-book-meta\s*\{/);
  assert.match(css,/\.slb-library-book-tag-field\s*\{/);
- assertScopedShelfFonts(css);
+ assert.doesNotMatch(css,/(?:font-family\s*:|@font-face|Georgia|Noto Serif KR|sans-serif)/i);
  assert.doesNotMatch(source,/(?:new MutationObserver|setInterval)\([\s\S]{0,150}spine/);
 });

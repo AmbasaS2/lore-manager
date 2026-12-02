@@ -39,10 +39,8 @@ test('new archive catalog shows title and bounded real excerpt without redundant
  try{
    const d=f.win.document;
    assert.equal(d.querySelectorAll('.slb-library-catalog-card').length,5);
-   const card=d.querySelector('.slb-library-catalog-card');
-   assert.deepEqual([...card.children].map(child=>child.tagName),['SPAN','STRONG','SPAN']);
-   assert.ok(card.querySelector('.slb-library-activation-normal .fa-circle'));
-   assert.ok(card.querySelector('.slb-library-card-excerpt').textContent.length<=110);
+   assert.equal(d.querySelector('.slb-library-catalog-card').childElementCount,2);
+   assert.ok(d.querySelector('.slb-library-catalog-card .slb-library-card-excerpt'));
    assert.equal(d.querySelector('.slb-library-catalog-card p'),null);
    assert.match(d.querySelector('.slb-library-list-pages').getAttribute('aria-label'),/240개 항목/);
    assert.equal(d.querySelectorAll('.slb-library-detail').length,0);
@@ -128,8 +126,7 @@ test('previous/next uses original UID order and does not silently discard unsave
    assert.equal(f.actions.saves.length,0);
  }finally{f.dom.window.close()}
 });
-test('archive palette, stacked cards and system fonts stay scoped with no observers',()=>{
- const {assertScopedShelfFonts}=require('./fixture-v10-shelf.cjs');
+test('neutral palette and stacked cards stay inside scoped library styles; no font forcing or observers',()=>{
  assert.match(css,/--ll-paper:\s*#f7f7f4;/);
  assert.match(css,/--ll-paper-light:\s*#fffefd;/);
  assert.match(css,/--ll-leather:\s*#403832;/);
@@ -137,7 +134,7 @@ test('archive palette, stacked cards and system fonts stay scoped with no observ
  assert.match(css,/\.slb-library-catalog-card \+ button\s*\{\s*margin-top:\s*-12px;/);
  assert.match(css,/transform:\s*rotate\(-1deg\)/);
  assert.match(css,/\.slb-library-catalog-pager\s*\{/);
- assertScopedShelfFonts(css);
+ assert.doesNotMatch(css,/(?:font-family\s*:|@font-face|Georgia|Noto Serif KR|sans-serif)/i);
  assert.doesNotMatch(source,/new (MutationObserver|ResizeObserver)\s*\(|setInterval\s*\(/);
  assert.doesNotMatch(source,/function toggleBoth\(/);
  assert.doesNotMatch(source,/data-action="both"/);

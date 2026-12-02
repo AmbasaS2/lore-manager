@@ -126,7 +126,7 @@ test('spines use stored type templates even when names resemble another category
    ['General title named World','general','linen'],
    ['General title named People','general','linen'],
    ['My world guide','world','leather'],
-   ['Remembered notes','memory','leather'],
+   ['Remembered notes','memory','cloth'],
    ['Contacts volume','people','cloth']
   ]){
    const e=f.q('.slb-library-book-spine[data-book="'+name+'"]');

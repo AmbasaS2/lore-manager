@@ -76,25 +76,6 @@ const fakeRecord=(book,uid,body='한국어 번역')=>({
 });
 const pair={sourceLanguage:'English',translationLanguage:'Korean'};
 
-test('library search probes a page of actual files once, including an unindexed translation', async () => {
-    const a = host();
-    await a.store.start();
-    const book = 'Unindexed';
-    const key = book + '␟7';
-    a.files.set(translationBookPath(book), {
-        format: TRANSLATION_STORE_FORMAT, book, revision: 1, records: { [key]: fakeRecord(book, 7) }, pairs: {},
-    });
-    const names = [book, ...Array.from({ length: 11 }, (_, i) => 'Empty ' + i)];
-    const start = a.calls.length;
-    const found = await a.store.probeBookFiles(names);
-    assert.equal(a.store.isBookReady(book), false, 'probing does not load any book');
-    for (const name of names) await a.store.ensureBook(name, found.get(name));
-    assert.equal(a.store.memory.records[key].text, '한국어 번역');
-    assert.deepEqual(a.calls.slice(start).map(call => call.url), ['/api/files/verify', translationBookPath(book)]);
-    assert.equal((await a.store.probeBookFiles(names)).size, 0);
-    assert.equal(a.calls.length, start + 2, 'a warm search reuses loaded books');
-});
-
 test('new translations and EN/KO pairs are saved to book JSON, never settings.json',async()=>{
     const a=host({autoBackupEnabled:false,profileId:'profile1',translationPrompt:'Use nicknames.'});
     await a.store.start();

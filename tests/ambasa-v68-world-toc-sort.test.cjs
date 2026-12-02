@@ -106,7 +106,7 @@ test('sort controls keep all 4 values, use short readable labels, and CSS is 62p
   assert.match(last,/select\.slb-library-order-select\s*\{[^}]*width: 62px !important;/s);
   assert.match(last,/slb-library-index-layout:not\(\.is-index-open\)[\s\S]*grid-template-columns: minmax\(0, 1fr\) !important/);
   assert.match(last,/> #slb-library-world-contents\s*\{[^}]*display: none !important;/s);
-  assert.doesNotMatch(last,/MutationObserver|ResizeObserver|setInterval|setTimeout|@font-face\b|@import\b|url\(\s*['"]?(?:https?:)?\/\//i);
+  assert.doesNotMatch(last,/MutationObserver|ResizeObserver|setInterval|setTimeout|font-family/);
   assert.doesNotMatch(js,/setInterval\(/);
   assertReleaseVersion(root);
 });

@@ -1,8 +1,5 @@
 // Extension-authored library UI only. Variants: en, ja, zh-CN, zh-TW, es; missing variants fall back to English.
 export const LIBRARY_UI = Object.freeze({
-  "서재": ["Shelf", "書庫", "书架", "書架", "Biblioteca"],
-  "열람": ["Reader", "閲覧", "阅读", "閱讀", "Lectura"],
-  "목차": ["Contents", "目次", "目录", "目錄", "Índice"],
   "카드파일": [
     "Card file",
     "カードファイル",
@@ -240,48 +237,6 @@ export const LIBRARY_UI = Object.freeze({
     "仅显示当前角色关联的世界书",
     "僅顯示目前角色連結的世界書",
     "Mostrar solo libros del personaje actual"
-  ],
-  "현재 캐릭터": [
-    "Current character",
-    "現在のキャラクター",
-    "当前角色",
-    "目前角色",
-    "Personaje actual"
-  ],
-  "즐겨찾기": [
-    "Favorites",
-    "お気に入り",
-    "收藏",
-    "我的最愛",
-    "Favoritos"
-  ],
-  "로어북 서재": [
-    "Lorebook library",
-    "ロアブックの書庫",
-    "世界书库",
-    "世界書庫",
-    "Biblioteca de lore"
-  ],
-  "상시 주입 (파랑)": [
-    "Always active (blue)",
-    "常時有効（青）",
-    "始终启用（蓝）",
-    "始終啟用（藍）",
-    "Siempre activo (azul)"
-  ],
-  "키워드가 맞을 때 사용 (초록)": [
-    "Keyword match (green)",
-    "キーワード一致（緑）",
-    "关键词匹配（绿）",
-    "關鍵字比對（綠）",
-    "Coincidencia de palabras clave (verde)"
-  ],
-  "비슷한 내용 찾기로 사용 (링크)": [
-    "Vector similarity (link)",
-    "ベクトル類似度（リンク）",
-    "向量相似度（链接）",
-    "向量相似度（連結）",
-    "Similitud vectorial (enlace)"
   ],
   "연결된 로어북이 없으면 모든 책이 표시됩니다.": [
     "All books are shown if none are linked.",

@@ -41,19 +41,18 @@ async function fixture({mode='antique',kind='world',nBooks=45,nEntries=25}={}){
    Object.defineProperty(ev,'pointerId',{value:id});return ev};
  return {dom,w,lib,books,kind,mode,data,q,qa,click,load,shell,point};
 }
-test('default shells use three shelf rows and BlackBerry is capped at 350px without reading lore',async()=>{
- const {assertShelfRows,shelfColumns}=require('./fixture-v10-shelf.cjs');
+test('defaults to the approved 460px shell and three shelf rows without any lore loads',async()=>{
  for(const mode of ['antique','mac','blackberry','ebook']){
   const f=await fixture({mode});
   try{
-   assert.equal(f.shell.style.width,mode==='blackberry'?'350px':'460px');
+   assert.equal(f.shell.style.width,'460px');
    assert.equal(f.shell.style.position,'fixed');
    assert.equal(f.q('#slb-library-shelf-search').placeholder,'검색');
    assert.ok(f.q('.slb-library-shelf-search-toggle .fa-magnifying-glass'));
    const grid=f.q('.slb-library-book-spines,.slb-library-cover-grid,.slb-library-app-grid,.slb-library-folder-grid');
-   const count=shelfColumns(grid);
+   const count=Number(grid.style.getPropertyValue('--slb-shelf-columns'));
    assert.ok(count>=3);
-   assert.equal(f.qa('[data-action="select-book"]').length,assertShelfRows(grid,'[data-action="select-book"]',3,f.books.length));
+   assert.equal(f.qa('[data-action="select-book"]').length,3*count);
    assert.deepEqual(f.data,{loads:0,ai:0,save:0,tagSaves:0});
   }finally{f.dom.window.close()}
  }
@@ -93,32 +92,23 @@ test('header dragging clamps on all four viewport edges, even with large move',a
    f.w.dispatchEvent(f.point('pointerup',12000,12000));
  }finally{f.dom.window.close()}
 });
-test('narrow shelf search is available before submit and Escape keeps the library open',async()=>{
+test('narrow search button opens the real search and Escape closes it, not the modal',async()=>{
  const f=await fixture();
  try{
-   const submit=f.q('[data-action="shelf-search-toggle"]');
+  const toggle=f.q('[data-action="shelf-search-toggle"]');
+  assert.equal(toggle.getAttribute('aria-expanded'),'false');
+  toggle.click();
+  assert.ok(f.q('.slb-library-shelf-toolbar.is-search-open'));
+  assert.equal(f.w.document.activeElement.id,'slb-library-shelf-search');
   const search=f.q('#slb-library-shelf-search');
-   assert.equal(submit.getAttribute('aria-controls'),search.id);
-   assert.equal(submit.getAttribute('aria-label'),'검색');
-   assert.equal(search.type,'search');
-   assert.equal(search.hidden,false);
-   assert.match(css,/#slb-library-shelf-search\s*\{[^}]*display:\s*block !important/s);
-   search.focus();
   const prior = f.qa('[data-action="select-book"]').length;
   search.value='Book 44';
   search.dispatchEvent(new f.w.Event('input',{bubbles:true}));
   assert.equal(f.qa('[data-action="select-book"]').length,prior);
-   search.dispatchEvent(new f.w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+  f.w.document.dispatchEvent(new f.w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
   assert.ok(f.q('#slb-library-overlay'));
-   assert.notEqual(f.w.document.activeElement,search);
+  assert.equal(f.q('.slb-library-shelf-toolbar.is-search-open'),null);
   assert.equal(f.data.loads,0);
-   submit.click();
-   await tick();
-   assert.equal(f.q('.slb-library-global-result[data-book="Book 44"]').textContent.includes('Book 44'),true);
-   assert.ok(f.data.loads>0);
-   f.w.document.dispatchEvent(new f.w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
-   assert.equal(f.q('.slb-library-global-panel'),null);
-   assert.ok(f.q('#slb-library-overlay'));
  }finally{f.dom.window.close()}
 });
 test('classic journal and encyclopedia keep tag beside title with independent bounded contents',async()=>{
@@ -186,18 +176,15 @@ test('no redundant PERSONAL INDEX, no fabricated status controls, only BlackBerr
  try{
   await f.load();
   assert.equal(f.q('.slb-library-person-directory > small'),null);
-   const trackpad=f.q('.slb-library-shell > .slb-library-device-keyboard .slb-library-device-trackpad');
-   assert.ok(trackpad);
-   assert.equal(trackpad.closest('.slb-library-screen-scroll,[data-action]'),null);
-   assert.equal(f.q('.slb-library-screen-scroll .slb-library-device-nav-symbol'),null);
+  assert.ok(f.q('.slb-library-reader-blackberry .slb-library-device-trackpad'));
+  assert.equal(f.q('.slb-library-reader-blackberry .slb-library-device-nav-symbol'),null);
   assert.equal(f.q('.slb-library-person-back'),null);
   f.click('[data-action="entry"][data-uid="4"]');
   assert.equal(f.q('.slb-library-person-back').textContent,'‹ 인물록');
  }finally{f.dom.window.close()}
 });
-test('native WorldInfo styling stays free of library typography and observers',()=>{
- const {assertScopedShelfFonts}=require('./fixture-v10-shelf.cjs');
- assertScopedShelfFonts(css);
+test('no changes to native WorldInfo, translation save, or UI font family',()=>{
+ assert.doesNotMatch(css,/font-family\s*:/i);
  assert.doesNotMatch(source,/new MutationObserver|setInterval\(/);
  assert.match(css,/#slb-library-overlay \.slb-library-top\s*\{[^}]*cursor:\s*grab/s);
  assert.match(css,/#slb-library-overlay \.slb-library-shell\s*\{[^}]*border-top:\s*0 !important/s);

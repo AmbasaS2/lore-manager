@@ -5,7 +5,7 @@ const {readFileSync}=require('node:fs');
 const {join}=require('node:path');
 const css=readFileSync(join(__dirname,'..','library-shelf.css'),'utf8');
 const js = require('./library-fixture-script.cjs').libraryFixtureScript();
-test('Chromium: full-width shelf search, in-flow reader search and explicit bilingual submit on 4 themes × 3 widths',async()=>{
+test('Chromium: one fixed magnifier with input expanding to its left, stable shelf, both-language submit on 4 themes × 3 widths',async()=>{
     const browser=await chromium.launch({headless:true});let checked=0;
     try{
         for(const width of [360,460,820]){
@@ -24,7 +24,7 @@ test('Chromium: full-width shelf search, in-flow reader search and explicit bili
                             loadTranslations:async()=>{window.translationReads++;},
                             translationFor:()=>({text:''}),
                             searchTranslationFor:book=>book==='Second'?{text:'번역본문',fields:{comment:{text:'번역제목'},key:{text:'검색전용 번역키'}}}:null,
-                            getType:()=> 'world',getTheme:()=>theme,getRecent:()=>({book:'Origin',uid:'0',title:'Original Origin'}),
+                            getType:()=> 'world',getTheme:()=>theme,getRecent:()=>({book:'Origin',uid:'0'}),
                             getLinkedOnly:()=>true,getWindowSize:narrow=>narrow?null:{width:460,height:640},notify:()=>{},
                         });window.lib.open();
                     },theme);
@@ -34,20 +34,20 @@ test('Chromium: full-width shelf search, in-flow reader search and explicit bili
                     const shelf=page.locator('.slb-library-bookshelf');
                     const toolbar=page.locator('.slb-library-shelf-toolbar');
                     assert.equal(await action.isVisible(),true,msg);
-                    assert.equal(await field.isVisible(),true,msg);
+                    assert.equal(await field.isVisible(),false,msg);
                     assert.equal(await toolbar.locator('.fa-magnifying-glass').count(),1,msg);
                     const originalButton=await action.elementHandle(), originalBox=await action.boundingBox();
                     assert.equal(await page.locator('.slb-library-shelf-shortcuts').count(),0,msg);
                     const before=await shelf.boundingBox(),barBefore=await toolbar.boundingBox();
+                    await toggle.click();
                     const assertField=async(input,submit,original)=>{
                         assert.equal(await input.isVisible(),true,msg);
                         const a=await input.boundingBox(),b=await submit.boundingBox(),shell=await page.locator('.slb-library-shell').boundingBox();
                         assert.ok(a.x+a.width<=b.x+1&&Math.abs((a.y+a.height/2)-(b.y+b.height/2))<=1,msg+' '+JSON.stringify({a,b}));
                         assert.ok(b.x-a.x-a.width<=8&&a.x>=shell.x&&b.x+b.width<=shell.x+shell.width+1,msg);
-                        if(original)assert.ok(Math.abs(b.x-original.x)<1&&Math.abs(b.y-original.y)<1,msg+' button moved '+JSON.stringify({original,b}));
+                        assert.ok(Math.abs(b.x-original.x)<1&&Math.abs(b.y-original.y)<1,msg+' button moved '+JSON.stringify({original,b}));
                     };
                     await assertField(field,action,originalBox);
-                    assert.ok((await field.boundingBox()).width >= barBefore.width - 48,msg+' shelf search spans the row');
                     assert.equal(await originalButton.evaluate(node=>node.isConnected),true,msg);
                     const after=await shelf.boundingBox(),barAfter=await toolbar.boundingBox();
                     assert.ok(Math.abs(after.y-before.y)<1&&Math.abs(barAfter.height-barBefore.height)<1,msg);
@@ -65,15 +65,14 @@ test('Chromium: full-width shelf search, in-flow reader search and explicit bili
                     assert.equal(await toolbar.isVisible(),true,msg);
                     assert.ok(await page.evaluate(()=>{const b=document.querySelector('.slb-library-body');return b.scrollWidth-b.clientWidth<=4;}),msg);
                     await page.locator('.slb-library-global-heading strong').click();
-                    assert.equal(await field.isVisible(),true,msg+' shelf search stays visible');
+                    assert.equal(await field.isVisible(),false,msg+' outside click dismisses');
                     await result.click();
                     await page.waitForSelector('.slb-library-reader-frame');
                     const reader=page.locator('#slb-library-search'),readerAction=page.locator('[data-action="reader-search-toggle"]');
                     assert.equal(await reader.isVisible(),false,msg);
-                    assert.equal((await readerAction.textContent()).trim(),'검색');
+                    const readerBox=await readerAction.boundingBox();
                     await readerAction.click();
-                    await assertField(reader,readerAction);
-                    assert.equal(await reader.evaluate(el=>el.closest('.slb-library-screen-scroll')!==null&&getComputedStyle(el).position==='static'),true,msg);
+                    await assertField(reader,readerAction,readerBox);
                     assert.equal(await page.locator('.slb-library-navigation .fa-magnifying-glass').count(),1,msg);
                     const frame=await page.locator('.slb-library-reader-frame').elementHandle();
                     await reader.fill('번역본문');
@@ -81,9 +80,9 @@ test('Chromium: full-width shelf search, in-flow reader search and explicit bili
                     if(width===360)await readerAction.tap();else await reader.press('Enter');
                     assert.equal(await page.locator('.slb-library-index-item').count(),1,msg);
                     assert.equal(await page.locator('.slb-library-index-item').getAttribute('data-uid'),'0',msg);
-                    assert.equal(await frame.evaluate(node=>node.isConnected),true,msg+' the reader chrome is stable');
+                    assert.equal(await frame.evaluate(node=>node.isConnected),false,msg);
                     assert.equal(await reader.isVisible(),true,msg);
-                    await assertField(reader,readerAction);
+                    await assertField(reader,readerAction,readerBox);
                     await page.locator('.slb-library-reader-frame').click({position:{x:5,y:5}});
                     assert.equal(await reader.isVisible(),false,msg);
                     assert.ok(await page.evaluate(()=>{const b=document.querySelector('.slb-library-body');return b.scrollWidth-b.clientWidth<=4;}),msg);

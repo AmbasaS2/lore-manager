@@ -200,5 +200,5 @@ test('all four boundary actions use existing book-local rendering and never ST c
     assert.match(js,/\^world-\(first\|prev\|next\|last\)\$/);
     assert.match(js,/\^people-\(first\|prev\|next\|last\)\$/);
     const patch=css.slice(css.lastIndexOf('/* ambasa.61:'));
-    assert.doesNotMatch(patch,/#WorldInfo|\.world_entry\s*\{|@font-face\b|@import\b|url\(\s*['"]?(?:https?:)?\/\//i);
+    assert.doesNotMatch(patch,/#WorldInfo|\.world_entry\s*\{|font-family/i);
 });
