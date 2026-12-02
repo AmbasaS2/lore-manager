@@ -46,7 +46,7 @@ function slothToastTitle(detail = '') {
 
 const EXTENSION_NAME = 'simple-lorebook';
 const translationFallbackLookup = createTranslationFallbackLookup();
-const VERSION = '1.4.85-ambasa.119';
+const VERSION = '1.4.85-ambasa.120';
 const verifiedWorldSaver = createVerifiedWorldSaver({
     read: readServerLorebookForSave,
     list: readServerLorebookNamesForSave,
@@ -4412,6 +4412,13 @@ function pruneMetadataAppearanceObservers() {
     }
 }
 function syncMetadataFieldAppearance(view, field, name, force = false) {
+    // Titles already use ST's text_pole class, theme variables and CSS
+    // field-sizing. Do not force a style/layout read followed by 25 inline
+    // style writes for every closed translated title on every native page.
+    if (field.closest('.world_entry')?.dataset?.slbDrawerOpen === 'false') {
+        if (name !== 'comment') unobserveMetadataAppearance(view);
+        return;
+    }
     const textarea = field.querySelector(`textarea[name="${name}"]`);
     const select = field.querySelector(`select[name="${name}"]`);
     const target = select?.classList.contains('select2-hidden-accessible')
@@ -4468,7 +4475,8 @@ function syncMetadataFieldAppearance(view, field, name, force = false) {
             for (const record of records) {
                 const item = metadataAppearanceTargets.get(record.target);
                 if (!item) continue;
-                if (!record.target.isConnected || !item.view.isConnected || item.view.hidden) unobserveMetadataAppearance(item.view);
+                if (!record.target.isConnected || !item.view.isConnected || item.view.hidden
+                    || item.field.closest('.world_entry')?.dataset?.slbDrawerOpen === 'false') unobserveMetadataAppearance(item.view);
                 else syncMetadataFieldAppearance(item.view, item.field, item.name, true);
             }
         });
@@ -4482,15 +4490,21 @@ function syncMetadataTranslations(entry, options = {}) {
     if (!entry) return;
     const uid = getUid(entry);
     const book = currentBookName();
-    const ui = entry.querySelector('.world_entry_edit')?.slbTranslationUI;
-    const language = ui?.translationLanguage ?? getEntryLanguagePair(book, uid).translationLanguage;
     const settings = getSettings();
     const record = settings.translations[translationKey(book, uid)];
-    // Most rows have no translated title/keywords. Avoid scanning several
-    // native controls for those rows on every page render or header refresh.
+    // Missing metadata is the common case. Do not inspect the native editor
+    // or resolve a language pair just to discover that there is no field to show.
     if (!record?.fields && !entry.querySelector('.slb-field-translation')) return;
-    const sources = getEntryTranslationSources(entryData(uid), ui, entry);
-    for (const name of ['comment', 'key', 'keysecondary']) {
+    const ui = entry.querySelector('.world_entry_edit')?.slbTranslationUI;
+    const language = ui?.translationLanguage ?? getEntryLanguagePair(book, uid, settings).translationLanguage;
+    const closed = entry.dataset?.slbDrawerOpen === 'false';
+    // A fresh, closed native row only displays its title. Keyword controls
+    // belong to the opened editor; avoid building/observing hidden translations.
+    const titleOnly = closed && !ui;
+    const sources = titleOnly ? {
+        comment: String(entry.querySelector('.slb-title-field textarea, textarea[name="comment"], input[name="comment"]')?.value ?? entryData(uid)?.comment ?? ''),
+    } : getEntryTranslationSources(entryData(uid), ui, entry);
+    for (const name of titleOnly ? ['comment'] : ['comment', 'key', 'keysecondary']) {
         const control = name === 'comment'
             ? entry.querySelector('.slb-title-field textarea, textarea[name="comment"], input[name="comment"]')
             : entry.querySelector(`textarea[name="${name}"], select[name="${name}"]`);
@@ -4534,7 +4548,7 @@ function syncMetadataTranslations(entry, options = {}) {
             if (!editing && view.value !== text) view.value = text;
             view.hidden = !text && !editing;
             view.slbMetadataContext = { book, language, source: sources[name] };
-            if (!view.hidden) syncMetadataFieldAppearance(view, field, name, options.refreshAppearance === true);
+            if (!view.hidden && (name === 'comment' || !closed)) syncMetadataFieldAppearance(view, field, name, options.refreshAppearance === true);
             else unobserveMetadataAppearance(view);
         }
         const visible = Boolean(view && !view.hidden);
@@ -4559,7 +4573,7 @@ function syncMetadataTranslations(entry, options = {}) {
         // ST/Select2 updates often use jQuery's synthetic change events.
         jQuery(entry).on('change.slbMetadata', '[name="comment"], [name="key"], [name="keysecondary"]', changed);
     }
-    const translatedTitle = getSettings().hideOriginalWhenTranslated && record?.language === language
+    const translatedTitle = settings.hideOriginalWhenTranslated && record?.language === language
         ? currentMetadataTranslation(record, 'comment', sources.comment) : '';
     const previousTitle = entry.slbMetadataTitle || '';
     if (previousTitle !== translatedTitle) {
@@ -5289,7 +5303,12 @@ function bindWorkspaceEntries(entries) {
         let listChanged = foldyStructureChanged;
         let entryChanged = false;
         for (const mutation of relevantMutations) {
-            if (mutation.target === entries) listChanged = true;
+            if (mutation.target === entries) {
+                // The whole native row is already queued for header hydration.
+                // Do not search the same added/removed row's subtree again.
+                listChanged = true;
+                continue;
+            }
             if (
                 mutation.type === 'childList'
                 && mutation.target instanceof Element
@@ -5359,10 +5378,12 @@ function bindWorkspaceEntries(entries) {
                 && state.currentBookData?.entries) {
                 const compact = isNarrowEntryLayout();
                 prepareFirstNativePageHeaders(relevantMutations, entries, {
-                    enhance: row => enhanceEntryHeader(row, {
-                        initialCompact: compact,
-                        deferBadgeTheme: true,
-                    }),
+                    enhance: row => {
+                        enhanceEntryHeader(row, { initialCompact: compact, deferBadgeTheme: true });
+                        // The fast path's ready marker must cover the same
+                        // lightweight metadata work as the regular header pass.
+                        syncMetadataTranslations(row);
+                    },
                     isReady: isEntryHeaderReadyForReveal,
                     now: () => performance.now(),
                 });
@@ -6179,6 +6200,10 @@ function bindEntryDrawerLifecycle(entry) {
                     const edit = queryCompatible(entry, ['.world_entry_edit', '.world-entry-edit', '[data-role="entry-editor"]']);
                     if (edit && (!edit.dataset.slbEnhanced || !edit.querySelector('.slb-tabbar'))) {
                         enhanceEntry(entry);
+                    } else if (edit?.slbTranslationUI) {
+                        // Reopening an existing editor reconnects keyword
+                        // presentation only now, not while it was hidden.
+                        syncMetadataTranslations(entry);
                     }
                     placeResponsiveHeaderFields(entry);
                     if (edit && !edit.dataset.slbEnhanced && ++attempts < 3) {
@@ -8629,7 +8654,7 @@ function enforceActivationOverviewIntegrity(targetEntries = null) {
     // A single native state switch must never walk every open lorebook card.
     // The low-frequency external-change fallback still checks the whole page.
     for (const entry of targetEntries ?? renderedEntries()) {
-        if (state.closingEntryDrawers.has(entry)) continue;
+        if (state.closingEntryDrawers.has(entry) || entry.dataset?.slbDrawerOpen === 'false') continue;
         const overview = entry.querySelector('.slb-activation-overview');
         if (!overview) continue;
         const panel = overview.closest('.slb-panel[data-panel="activation"]');
@@ -8704,6 +8729,7 @@ function syncLiveEditorTokens(targetEntries = null) {
         // views. Avoid layout-reading getClientRects() for collapsed rows.
         // Still verify visibility for entries with real editors (Foldy/ST
         // may keep an editor node hidden while its drawer is closed).
+        if (entryElement.dataset?.slbDrawerOpen === 'false') continue;
         if (!entryElement.querySelector('.world_entry_edit, .world-entry-edit, [data-role="entry-editor"]')) continue;
         if (!isEntryEditorRendered(entryElement)) continue;
         const source = entryElement.querySelector('textarea[name="content"]');
@@ -9947,9 +9973,11 @@ function bindEvents() {
     bindLoreInfoEvents();
     for (const name of ['SETTINGS_UPDATED', 'CHATCOMPLETION_MODEL_CHANGED', 'API_CHANGED']) {
         if (event_types[name]) eventSource.on(event_types[name], () => {
-            if (state.extensionStopping || isNativeLorebookMode()) return;
+            // As in .109, unrelated settings saves (including resume position)
+            // must not invalidate or re-run the whole-book token summary.
+            if (state.extensionStopping || isNativeLorebookMode() || !syncTokenCacheScope()) return;
             if (state.editorUiSuspended) state.deferredTokenSummary = true;
-            else if (syncTokenCacheScope()) scheduleTokenSummary(null, 180);
+            else scheduleTokenSummary(null, 180);
         });
     }
     const worldSelect = document.getElementById('world_editor_select');

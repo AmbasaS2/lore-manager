@@ -2457,7 +2457,7 @@
     box-shadow: none;
     background: var(--ll-paper-light);
     color: var(--ll-ink);
-    font-size: 11px !important;
+    font-size: .79em !important;
     font-weight: 400 !important;
     line-height: 1.2 !important;
     white-space: nowrap;
@@ -7363,7 +7363,7 @@
     color: var(--memory-ink, var(--ll-ink));
 }
 #slb-library-overlay .slb-library-memory-record {
-    min-width: 0; padding: 13px 5px; overflow-wrap: anywhere;
+    min-width: 0; padding: 8px 5px; overflow-wrap: anywhere;
     scroll-margin-block: 8px;
 }
 #slb-library-overlay .slb-library-memory-continuous > .slb-library-memory-record + .slb-library-memory-record {
@@ -7377,7 +7377,7 @@
     color: var(--memory-muted, var(--ll-muted)); font-size: .82em;
 }
 #slb-library-overlay .slb-library-memory-preview {
-    margin: 0 0 6px; white-space: pre-wrap; line-height: 1.6; overflow-wrap: anywhere;
+    margin: 0; white-space: pre-wrap; line-height: 1.5; overflow-wrap: anywhere;
 }
 #slb-library-overlay .slb-library-memory-preview strong { font-weight: 700; }
 #slb-library-overlay .slb-library-memory-preview em { font-style: italic; }
@@ -7405,8 +7405,11 @@
 #slb-library-overlay button.slb-library-memory-open {
     color: var(--memory-link, var(--ll-ink)) !important; border: 0 !important;
     background: transparent !important; box-shadow: none !important;
-    text-decoration: none; padding: 3px 0 !important;
-    font: inherit; font-size: .85em; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: flex-start;
+    box-sizing: border-box; width: auto; min-width: 0; min-height: 22px !important;
+    height: auto !important; padding: 0 2px !important; margin: 3px 0 0 !important;
+    text-decoration: none; font: inherit; font-size: .82em; font-weight: 400 !important;
+    line-height: 1.3 !important; cursor: pointer;
 }
 #slb-library-overlay :is(button.slb-library-memory-open,button.slb-library-memory-return):hover {
     text-decoration: underline;
@@ -7420,15 +7423,11 @@
 #slb-library-overlay .slb-library-memory-continuous .slb-library-reading {
     min-width: 0; background: transparent;
 }
-#slb-library-overlay .slb-library-reader-blackberry .slb-library-memory-record {
-    padding-block: 10px;
-}
+
 #slb-library-overlay .slb-library-reader-ebook .slb-library-memory-record-heading h3 {
     font-weight: 600; letter-spacing: .01em;
 }
-#slb-library-overlay .slb-library-reader-ebook .slb-library-memory-record {
-    padding-block: 16px;
-}
+
 #slb-library-overlay .slb-library-reader-classic .slb-library-memory-stream {
     background: #e4ebea; color: var(--memory-ink); border-radius: 2px; padding: 4px 9px;
 }
@@ -8729,7 +8728,7 @@
 }
 #slb-library-overlay[data-library-theme="blackberry"] .slb-library-device-key-last .slb-library-device-key { width: auto; max-width: none; grid-column: auto; }
 #slb-library-overlay[data-library-theme="blackberry"] .slb-library-memory-stream > .slb-library-memory-record {
-    padding: 10px; background: #1e3441; border-left: 2px solid #547988;
+    padding: 8px 10px; background: #1e3441; border-left: 2px solid #547988;
 }
 #slb-library-overlay[data-library-theme="blackberry"] .slb-library-reader-frame .slb-library-prose { font: 13px/1.65 system-ui,Arial,sans-serif; }
 #slb-library-overlay[data-library-theme="blackberry"] .slb-library-clean-list-row {
@@ -8959,7 +8958,7 @@
     margin-bottom: 3px;
 }
 #slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-activation { font-size: 9px; }
-#slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-detail-head { margin-bottom: 2px; }
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-detail-head { margin: 0 0 3px; }
 #slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-detail-head h3 {
     margin: 3px 0 8px;
     line-height: 1.35;
@@ -8999,7 +8998,7 @@
 }
 #slb-library-overlay[data-library-theme="mac"] .slb-library-reader-mac[data-book-type="memory"] .slb-library-toc-label { color: #936f28; }
 #slb-library-overlay[data-library-theme="mac"] .slb-library-reader-mac[data-book-type="memory"] .slb-library-memory-record {
-    padding: 9px 0 16px;
+    padding: 8px 0;
     margin: 0;
     border: 0;
     border-bottom: 1px solid #e7e5dd;
@@ -9089,8 +9088,8 @@
     box-shadow: none !important;
 }
 #slb-library-overlay[data-library-theme="ebook"] .slb-library-reader-ebook .slb-library-memory-record {
-    margin: 0 0 10px;
-    padding: 12px 0 16px;
+    margin: 0;
+    padding: 8px 0;
     border-bottom: 1px solid #d4d3c9 !important;
 }
 #slb-library-overlay[data-library-theme="ebook"] .slb-library-reader-ebook :is(.slb-library-detail-head h3,.slb-library-memory-record-heading h3,.slb-library-diary-heading h3) {
@@ -9128,7 +9127,7 @@
     margin: 8px auto 10px;
 }
 #slb-library-overlay[data-library-theme="antique"] .slb-library-reader-classic[data-book-type="memory"] .slb-library-memory-record {
-    padding: 12px 0 17px;
+    padding: 8px 0;
     border: 0;
     border-bottom: 1px solid #bcb2a2;
     margin: 0;
@@ -9295,7 +9294,9 @@
     --slb-reader-prose-size: 14px;
     --slb-book-title-size: 15px;
     --slb-memory-record-top: 8px;
+    --slb-memory-record-bottom: 8px;
     --slb-memory-date-line: 15px;
+    --slb-title-body-gap: 6px;
 }
 #slb-library-overlay[data-library-theme="blackberry"] .slb-library-reader-frame {
     --slb-entry-title-size: 14px;
@@ -9306,7 +9307,7 @@
     font-size: var(--slb-entry-title-size) !important;
     font-weight: 700 !important;
     line-height: 1.35 !important;
-    margin-block: 0 2px !important;
+    margin-block: 0 !important;
     min-width: 0;
     overflow-wrap: anywhere;
     letter-spacing: normal;
@@ -9324,6 +9325,7 @@
     display: block;
     position: relative;
     min-width: 0;
+    margin: 0 0 var(--slb-title-body-gap) !important;
 }
 #slb-library-overlay[data-library-theme] .slb-library-reader-frame :is(.slb-library-memory-date,.slb-library-diary-date) {
     display: block;
@@ -9376,7 +9378,7 @@
     padding-inline-start: 7px;
 }
 #slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-memory-timeline > .slb-library-memory-record {
-    padding-block-start: var(--slb-memory-record-top) !important;
+    padding-block: var(--slb-memory-record-top) var(--slb-memory-record-bottom) !important;
     padding-inline-start: 10px !important;
 }
 #slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-memory-timeline > .slb-library-memory-record::before {
@@ -9415,6 +9417,26 @@
 }
 #slb-library-overlay[data-library-theme] .slb-library-reader-frame[data-book-type="world"] .slb-library-detail-head h3 {
     padding-bottom: 3px;
+}
+/* The outer paper already supplies the horizontal gutter. Do not put a
+   second padded card inside it, especially in a 320px e-reader. */
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame[data-book-type="world"] .slb-library-index-paper .slb-library-detail-world {
+    box-sizing: border-box;
+    padding-inline: 0 !important;
+    min-width: 0;
+}
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-memory-summary,
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-memory-preview {
+    margin: 0 !important;
+    padding: 0;
+    min-width: 0;
+}
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-memory-record > .slb-library-memory-open {
+    margin-block: 3px 0 !important;
+    min-height: 22px !important;
+}
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame :is(.slb-library-memory-summary,.slb-library-prose) > :last-child {
+    margin-bottom: 0;
 }
 @container (max-width: 699px) {
     #slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-person-row:has(.slb-library-card-excerpt) {

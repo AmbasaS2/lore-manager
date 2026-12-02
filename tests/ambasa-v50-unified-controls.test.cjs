@@ -192,7 +192,7 @@ test('Mac/BlackBerry cardfile no longer includes decorative empty square before 
 
 test('CSS makes book tops straight, keeps read tools right together and prevents long contacts scrolling',()=>{
  assert.match(css,/button\.slb-library-book-spine\s*\{[^}]*border-radius:\s*2px 4px 1px 1px/s);
- assert.match(css,/\.slb-library-reader-tools > button\.slb-library-more-tools\s*\{[^}]*margin-left:\s*0 !important/s);
+ assert.match(css,/\.slb-library-reader-tools > button\.slb-library-more-tools\s*\{[^}]*margin(?:-left)?:\s*0 !important/s);
  assert.match(css.slice(css.lastIndexOf('/* v50:')),/\.slb-library-reader-clean \.slb-library-people-list\s*\{[^}]*overflow:\s*visible !important/s);
  assert.match(css,/\.slb-library-world-pages button,[\s\S]*\.slb-library-people-pages button\s*\{[^}]*font-size:\s*1\.25em/s);
  assert.doesNotMatch(css,/@font-face\b|@import\b|url\(\s*['"]?(?:https?:)?\/\//i);

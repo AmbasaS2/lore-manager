@@ -70,12 +70,18 @@ test('Chromium: 3 memory views, all 4 themes, 3 widths; append and exact UID nav
                                 const emphasisWeight=Number(getComputedStyle(strong || preview).fontWeight);
                                 const previewText=preview.textContent.replace(/…$/,'');
                                 const previewRect=preview.getBoundingClientRect();
+                                const headingRect=first.querySelector('.slb-library-entry-title').getBoundingClientRect();
+                                const buttonRect=toggle.getBoundingClientRect();
+                                const recordRect=first.getBoundingClientRect();
+                                const spacing={titleBody:previewRect.top-headingRect.bottom,
+                                    beforeButton:buttonRect.top-previewRect.bottom,
+                                    afterButton:recordRect.bottom-buttonRect.bottom,height:buttonRect.height};
                                 const beforeTop=body.scrollTop;
                                 toggle.click();
                                 const prose=first.querySelector('.slb-library-prose');
                                 const paragraph=prose.firstElementChild || prose;
                                 const fullRect=paragraph.getBoundingClientRect();
-                                inline={previewSize,emphasis,emphasisWeight,fullSize:getComputedStyle(paragraph).fontSize,
+                                inline={previewSize,emphasis,emphasisWeight,spacing,fullSize:getComputedStyle(paragraph).fontSize,
                                     full:prose.textContent.startsWith(previewText)&&prose.textContent.includes('Outcome 0'),
                                     previewLength:Array.from(previewText).length,
                                     sameStart:Math.abs(previewRect.left-fullRect.left)<=1&&Math.abs(previewRect.top-fullRect.top)<=1,
@@ -116,10 +122,13 @@ test('Chromium: 3 memory views, all 4 themes, 3 widths; append and exact UID nav
                             const x=result.inline;
                             assert.equal(x.previewSize,x.fullSize,JSON.stringify({theme,width,x}));
                             assert.equal(x.emphasis,'Full source',JSON.stringify({theme,width,x}));
-                            assert.ok(x.emphasisWeight>=700,JSON.stringify({theme,width,x}));
+                            assert.equal(x.emphasisWeight,600,JSON.stringify({theme,width,x}));
                             assert.ok(x.previewLength>0&&x.previewLength<=100,JSON.stringify({theme,width,x}));
                             assert.ok(x.full&&x.sameStart&&x.toolsAfter&&x.foldAfter&&x.sameOther&&x.sameFirst&&x.noPage&&x.expanded&&x.folded&&x.stableScroll,JSON.stringify({theme,width,x}));
                             assert.equal(x.detailCount,1);
+                            assert.ok(x.spacing.titleBody>=4 && x.spacing.titleBody<=12
+                                && x.spacing.beforeButton>=0 && x.spacing.beforeButton<=8
+                                && x.spacing.afterButton<=12 && x.spacing.height<=26,JSON.stringify({theme,width,spacing:x.spacing}));
                             assert.ok(x.overflow<=1,JSON.stringify({theme,width,x}));
                         }
                         assert.ok(result.preserved);
