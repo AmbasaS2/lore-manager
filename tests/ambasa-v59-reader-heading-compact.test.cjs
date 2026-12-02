@@ -137,7 +137,7 @@ test('each theme uses its existing chrome for the book title; no extra duplicate
                 assert.ok(keyboard.querySelector('.slb-library-device-trackpad'));
                 assert.equal(keyboard.querySelectorAll('.slb-library-device-key-row').length, 4);
             } else {
-                assert.ok(frame.querySelector('.slb-library-ebook-paper > .slb-library-reader-bookline'));
+                assert.ok(frame.querySelector('.slb-library-ebook-paper .slb-library-navigation > .slb-library-reader-bookline'));
                 assert.equal(frame.querySelector('.slb-library-ebook-heading'), null);
             }
         } finally { f.dom.window.close(); }

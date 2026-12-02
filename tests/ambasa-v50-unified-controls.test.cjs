@@ -182,7 +182,9 @@ test('Mac/BlackBerry cardfile no longer includes decorative empty square before 
    const item=f.q('.slb-library-clean-list-row');
    assert.ok(item.querySelector('strong'));
    assert.equal(item.querySelector('.slb-library-clean-list-icon'),null);
-   assert.equal(item.children.length,2,'only title and opening chevron');
+   assert.ok(item.querySelector('.slb-library-activation[role="img"]'));
+   assert.ok(item.querySelector('.slb-library-card-excerpt').textContent.trim());
+   assert.ok(item.querySelector('.slb-library-clean-list-chevron'));
    assert.equal(f.stats.reads,1);
   }finally{f.dom.window.close()}
  }

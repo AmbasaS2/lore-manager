@@ -128,7 +128,7 @@ test('translation updates coalesce while minimized or editing, including concurr
             queueMicrotask=job=>jobs.push(job), onExternalWorldUpdate=()=>renderBook(),
             getType=()=> 'general', overlay={querySelector(sel){
                 return sel==='.slb-library-body'?{dataset:{},replaceChildren(){stats.renders++},querySelector(){return null;}}:null;
-            }}, filtered=()=>[], readerContainer=()=>({append(){}}), element=()=>({}), doc={}, uiText=x=>x;
+            }}, filtered=()=>[], prepareReaderPage=body=>{body.replaceChildren();return {append(){}}}, updateBookHeader=()=>{}, element=()=>({}), doc={}, uiText=x=>x;
         ` + definitions.join('\n') + `
         return {
             refresh:refreshTranslations,

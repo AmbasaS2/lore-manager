@@ -64,7 +64,7 @@ test('reset boundary increments epoch, cancels existing bulk and clears both exi
 test('hidden shelf and reader skip context scans; reappearing shelf refreshes changed context once',()=>{
  const shelf=require('node:fs').readFileSync(require('node:path').join(__dirname,'../library-shelf.js'),'utf8');
  const functions=['isShelfVisible','updateShelfContext','refreshShelfContext'].map(n=>shelf.match(new RegExp('^    function '+n+'\\([^]*?^    }','m'))[0]);
- const api=new Function(`let bookNames=['A'],linkedNames=new Set(['A']),shelfContextDirty=false,bookToneByName=new Map(),
+ const api=new Function(`let characterName='',getCharacterName=()=>'',bookNames=['A'],linkedNames=new Set(['A']),shelfContextDirty=false,bookToneByName=new Map(),
    deferredInitialShelf=false,minimized=true,currentBook='',renders=0,scans=0,names=['A'],links=new Set(['A']);
    const isOpen=()=>true,listBooks=()=>{scans++;return names;},linkedBooks=()=>links;
    function bookList(){renders++;shelfContextDirty=false;}

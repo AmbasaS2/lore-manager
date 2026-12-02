@@ -118,17 +118,20 @@ test('cover settings are mounted and dismissed within the positioned floating sh
 test('Mac Finder uses accessible labelled categories without changing filters', async () => {
     const f = await fixture('mac');
     try {
-        const icons = { all: 'layer-group', general: 'address-card', memory: 'book-open', world: 'globe', people: 'users' };
+        const paths = new Set();
         const labels = { all: '전체', general: '카드파일', memory: '메모리', world: '백과사전', people: '인물록' };
-        for (const [value, icon] of Object.entries(icons)) {
+        for (const value of Object.keys(labels)) {
             const category = f.q('[data-action="shelf-type"][data-filter="' + value + '"]');
             assert.ok(category, value);
-            assert.ok(category.querySelector('.fa-' + icon));
+            const glyph = category.querySelector('svg[aria-hidden="true"] path[d]');
+            assert.ok(glyph);
+            paths.add(glyph.getAttribute('d'));
             assert.ok(category.getAttribute('aria-label'));
             assert.ok(category.title);
             assert.equal(category.textContent.trim(), labels[value]);
             assert.equal(category.getAttribute('aria-label'), labels[value]);
         }
+        assert.equal(paths.size, 5, 'all category drawings are distinct');
         f.click('[data-action="shelf-type"][data-filter="general"]');
         assert.equal(f.qa('.slb-library-folder-card').length, 2);
         f.click('[data-action="shelf-type"][data-filter="memory"]');

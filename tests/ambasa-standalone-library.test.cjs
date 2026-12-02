@@ -154,7 +154,7 @@ test('start screen shows linked lorebooks only, with explicit all-books option; 
     } finally { f.dom.window.close(); }
 });
 
-test('catalog shows real title plus bounded source excerpt OR one detail with navigation', async () => {
+test('catalog applies its language control to bounded excerpts and opens one detail with navigation', async () => {
     const f = fixture();
     try {
         const lib = await f.build();
@@ -167,7 +167,10 @@ test('catalog shows real title plus bounded source excerpt OR one detail with na
         assert.ok(f.w.document.querySelector('.slb-library-card-excerpt'), 'v72 real source excerpt appears on catalog card');
         const firstCard=f.w.document.querySelector('.slb-library-catalog-card');
         assert.equal(firstCard.querySelector('strong').textContent, '번역 제목 0');
-        assert.match(firstCard.querySelector('.slb-library-card-excerpt').textContent, /Original line 0/);
+        assert.match(firstCard.querySelector('.slb-library-card-excerpt').textContent, /한국어 번역 첫째/);
+        f.click('[data-action="book-language"]');
+        assert.match(f.w.document.querySelector('.slb-library-card-excerpt').textContent, /Original line 0/);
+        f.click('[data-action="book-language"]');
         f.click('[data-action="entry"][data-uid="0"]');
         assert.equal(f.w.document.querySelectorAll('.slb-library-catalog-card').length, 0,
             'list disappears while selected record is open');
