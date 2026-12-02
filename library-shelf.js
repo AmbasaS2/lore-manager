@@ -1928,8 +1928,13 @@ export function createStandaloneLibrary({
         const shellWidth = overlay?.querySelector('.slb-library-shell')?.clientWidth
             || Math.min(doc.defaultView.innerWidth || 1024, 1000);
         const width = body.clientWidth || Math.max(260, shellWidth - 32);
-        if (mode === 'ebook') return Math.max(2, Math.floor((width - 15) / 104));
-        if (mode === 'mac') return Math.max(2, Math.floor((width - (width <= 500 ? 58 : 152)) / (width <= 500 ? 70 : 88)));
+        if (mode === 'ebook') {
+            const narrow = width <= 500;
+            const cell = narrow ? 86 : 108;
+            const gap = narrow ? 6 : 10;
+            return Math.max(2, Math.floor((width - 28 + gap) / (cell + gap)));
+        }
+        if (mode === 'mac') return Math.max(2, Math.floor((width - (width <= 500 ? 58 : 152)) / (width <= 500 ? 77 : 101)));
         if (mode === 'blackberry') return width >= 290 ? 4 : 3;
         return Math.max(3, Math.floor((width - 28 + 4) / 58));
     }
