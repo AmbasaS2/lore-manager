@@ -4,7 +4,7 @@ A fork of **[Lorebook Manager (로어북 매니저)](https://github.com/foreverh
 
 The original extension provides the foundation for lorebook editing, translation, token statistics and backups. This fork retains that foundation and adds an independent reading library, alternative display modes and changes suited to my own resource-constrained setup.
 
-**Current version:** 1.4.85-ambasa.114 · Based on upstream 1.4.85
+**Current version:** 1.4.85-ambasa.115 · Based on upstream 1.4.85
 
 [한국어 안내 ↓](#korean) · [Four-extension guide / 4종 연동 설명서](docs/four-extensions-guide.md) · [Original project](https://github.com/foreverharibo-boop/lore-manager) · [Upstream documentation](docs/UPSTREAM_README.md) · [Fork development notes](AMBASA_FORK_NOTES.md)
 
