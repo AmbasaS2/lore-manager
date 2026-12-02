@@ -23,7 +23,7 @@ test('V10 book artwork, identity, language and navigation stay usable in a resiz
                         getWindowSize: () => ({ width, height: 655 }), getRecent: () => recent,
                         setRecent: value => { recent = value; }, notify: () => {},
                         loadBook: async () => ({ entries: {
-                            8: { uid: 8, comment: 'Harbor', key: ['sea'], content: 'Original harbor' },
+                            8: { uid: 8, comment: 'Harbor', key: ['sea'], content: 'Original harbor '.repeat(350).trim() },
                             9: { uid: 9, comment: 'Bridge', constant: true, content: 'Original bridge' },
                         } }),
                         loadTranslations: async () => {}, translationFor: (_book, entry) =>
@@ -32,10 +32,18 @@ test('V10 book artwork, identity, language and navigation stay usable in a resiz
                     window.shelf.open();
                 }, { theme, width });
                 const screen = page.locator('.slb-library-screen-scroll');
-                const top = screen.locator('.slb-library-top');
+                const top = page.locator('.slb-library-shell > .slb-library-top');
+                assert.equal(await screen.locator('.slb-library-top').count(), 0);
+                assert.equal(await page.locator('.slb-library-window-views,[data-action="window-shelf"],[data-action="window-reader"]').count(), 0);
                 assert.ok(await top.isVisible());
                 assert.match(await screen.locator('.slb-library-character').textContent(), /Rowan/);
                 assert.ok(await screen.evaluate(el => el.scrollWidth <= el.clientWidth + 2), theme + '/' + width);
+                if (theme === 'mac') {
+                    const folder = await page.locator('.slb-library-folder-icon').evaluate(el => ({
+                        w: el.getBoundingClientRect().width, h: el.getBoundingClientRect().height,
+                    }));
+                    assert.ok(folder.w <= 58.1 && folder.w / folder.h <= 1.27, JSON.stringify(folder));
+                }
                 if (theme === 'blackberry') {
                     assert.equal(await page.locator('.slb-library-app-symbol').textContent(), 'A');
                     assert.equal(await page.locator('.slb-library-device-keyboard [data-action]').count(), 0);
@@ -63,10 +71,26 @@ test('V10 book artwork, identity, language and navigation stay usable in a resiz
                 const jump = toc.locator('[data-action="catalog-jump"][data-uid="8"]');
                 assert.match(await jump.textContent(), /Harbor/);
                 await jump.click();
-                assert.equal(await screen.locator('.slb-library-detail[data-uid="8"] .slb-library-prose').textContent(), 'Original harbor');
-                await top.locator('[data-action="window-shelf"]').click();
+                assert.equal(await screen.locator('.slb-library-detail[data-uid="8"] .slb-library-prose').textContent(), 'Original harbor '.repeat(350).trim());
+                const geometry = await screen.evaluate(el => {
+                    const top = el.previousElementSibling;
+                    const nav = el.querySelector('.slb-library-navigation');
+                    const fixedTop = top.getBoundingClientRect().top;
+                    const beforeNav = nav.getBoundingClientRect().top;
+                    el.scrollTop = 0;
+                    const startNav = nav.getBoundingClientRect().top;
+                    el.scrollTop = 250;
+                    return {topDelta: top.getBoundingClientRect().top - fixedTop,
+                        navDelta: nav.getBoundingClientRect().top - startNav,
+                        scrollTop: el.scrollTop, beforeNav};
+                });
+                assert.ok(Math.abs(geometry.topDelta) < 1 && geometry.scrollTop >= 200 && Math.abs(geometry.navDelta + geometry.scrollTop) < 1, JSON.stringify(geometry));
+                await top.locator('[data-action="settings"]').click();
+                assert.ok(await top.locator('#slb-library-settings-panel').isVisible());
+                await top.locator('[data-action="settings"]').click();
+                await screen.locator('[data-action="books"]').click();
                 assert.match(await screen.locator('[data-action="resume-reading"]').textContent(), /Atlas/);
-                await top.locator('[data-action="window-reader"]').click();
+                await screen.locator('[data-action="resume-reading"]').click();
                 await screen.locator('.slb-library-detail[data-uid="8"]').waitFor();
             }
         }

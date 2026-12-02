@@ -4,7 +4,7 @@ A fork of **[Lorebook Manager (로어북 매니저)](https://github.com/foreverh
 
 The original extension provides the foundation for lorebook editing, translation, token statistics and backups. This fork retains that foundation and adds an independent reading library, alternative display modes and changes suited to my own resource-constrained setup.
 
-**Current version:** 1.4.85-ambasa.112 · Based on upstream 1.4.85
+**Current version:** 1.4.85-ambasa.113 · Based on upstream 1.4.85
 
 [한국어 안내 ↓](#korean) · [Four-extension guide / 4종 연동 설명서](docs/four-extensions-guide.md) · [Original project](https://github.com/foreverharibo-boop/lore-manager) · [Upstream documentation](docs/UPSTREAM_README.md) · [Fork development notes](AMBASA_FORK_NOTES.md)
 
@@ -44,7 +44,7 @@ Enter a term in the shelf search field and press Enter. Inside a book, choose **
 
 ## 📖 How to use
 
-> The library screenshots show the .112 extension with synthetic books in Korean and English. Unchanged settings and editor illustrations retain their existing captures.
+> The library screenshots show the .113 extension with synthetic books in Korean and English. Unchanged settings and editor illustrations retain their existing captures.
 
 ### ① Choose whether to use only the library or change the World Info panel too
 
@@ -233,7 +233,7 @@ Shared across desktop and mobile.
 ### ⑤ Decorate your lore library!
 
 Shelf gear → **Theme (테마)**  
-The same book feels different in each theme! Each reader uses one continuous scroll area including its heading, contents and page controls. BlackBerry stays within a 350px portrait chassis; the other shelves use the available width.
+The same book feels different in each theme! The window title bar stays fixed; the book heading, search, contents, body and page controls share one continuous scroll area. BlackBerry stays within a 350px portrait chassis; the other shelves use the available width.
 
 #### 🍎 MacBook (맥북)
 
@@ -601,7 +601,7 @@ PC와 모바일 공통입니다.
 
 ## ⑤ 로어북 서재 꾸미기 로꾸!
 
-서가의 톱니바퀴 → <b>테마</b> 선택<br />같은 책도 분위기가 달라집니다! 제목·목차·본문·페이지 이동이 함께 스크롤됩니다. 블랙베리 기기는 최대 350px로 유지되며 다른 서재는 가용 너비에 맞춰 배치됩니다.
+서가의 톱니바퀴 → <b>테마</b> 선택<br />같은 책도 분위기가 달라집니다! 창 제목줄(테마·최소화·설정·닫기)은 고정되고, 그 아래 책 제목·검색·목차·본문·페이지 이동이 함께 스크롤됩니다. 블랙베리 기기는 최대 350px로 유지되며 다른 서재는 가용 너비에 맞춰 배치됩니다.
 
 <b>🍎 맥북</b>
 

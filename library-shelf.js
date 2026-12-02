@@ -484,15 +484,14 @@ export function createStandaloneLibrary({
         const control = shelfResumeControl;
         if (!control) return;
         const available = recent && bookNames.includes(recent.book);
-        const reader = overlay?.querySelector('[data-action="window-reader"]');
-        if (reader && !currentBook) reader.disabled = !available;
         control.hidden = !available;
         if (available) control.querySelector('strong').textContent =
             recent.book + ' · ' + (recent.title || uiText("항목 #") + recent.uid);
     }
     function makeResumeControl() {
         const control = button(doc, 'slb-library-resume', '', 'resume-reading');
-        const icon = element(doc, 'span', 'slb-library-resume-icon', '↪');
+        const icon = element(doc, 'span', 'slb-library-resume-icon');
+        icon.append(faIcon(doc, 'bookmark'));
         const arrow = element(doc, 'span', 'slb-library-resume-arrow', '›');
         icon.setAttribute('aria-hidden', 'true');
         arrow.setAttribute('aria-hidden', 'true');
@@ -1102,10 +1101,6 @@ export function createStandaloneLibrary({
         heading.append(element(doc, 'h2', '', libraryTheme() === 'mac' ? 'Finder' : 'THE LORE LIBRARY'));
         heading.querySelector('h2').id = 'slb-library-title';
         const headerActions = element(doc, 'div', 'slb-library-header-actions');
-        const switcher = element(doc, 'div', 'slb-library-window-views');
-        switcher.setAttribute('role', 'group');
-        switcher.setAttribute('aria-label', uiText("로어북 서재"));
-        switcher.append(button(doc, '', uiText("서재"), 'window-shelf'), button(doc, '', uiText("열람"), 'window-reader'));
         const settingsButton = button(doc, 'slb-library-settings-button', '', 'settings');
         // SillyTavern provides Font Awesome; use the existing solid icons.
         settingsButton.append(faIcon(doc, 'gear'));
@@ -1172,7 +1167,6 @@ export function createStandaloneLibrary({
         themeMode.setAttribute('aria-label', uiText("테마"));
         appearance.append(appearanceLabel, themeMode);
         headerActions.prepend(appearance);
-        top.insertBefore(switcher, headerActions);
         const settingsPanel = element(doc, 'aside', 'slb-library-settings-panel');
         settingsPanel.id = 'slb-library-settings-panel';
         settingsPanel.hidden = true;
@@ -1235,7 +1229,7 @@ export function createStandaloneLibrary({
         screen.tabIndex = 0;
         screen.setAttribute('role', 'region');
         screen.setAttribute('aria-label', uiText("로어북 서재"));
-        screen.append(top, navigation, body);
+        screen.append(navigation, body);
         // Keep the structural footer hook for existing layouts without
         // rendering the previous unsolicited bottom-left status messages.
         const footer = element(doc, 'footer', 'slb-library-footer');
@@ -1256,7 +1250,7 @@ export function createStandaloneLibrary({
         // Anchor settings to the title bar so it overlays the navigation
         // instead of being painted underneath the book controls.
         top.append(settingsPanel);
-        shell.append(screen, footer, resizeGrip);
+        shell.append(top, screen, footer, resizeGrip);
         const minimizedLauncher = button(doc, 'slb-library-minimized-launcher', '', 'restore');
         // Decorative art is supplied by scoped theme CSS, with the existing accessible button.
         minimizedLauncher.setAttribute('aria-label', uiText("서재 다시 열기"));
@@ -1934,7 +1928,14 @@ export function createStandaloneLibrary({
             const gap = narrow ? 6 : 10;
             return Math.max(2, Math.floor((width - 28 + gap) / (cell + gap)));
         }
-        if (mode === 'mac') return Math.max(2, Math.floor((width - (width <= 500 ? 58 : 152)) / (width <= 500 ? 77 : 101)));
+        if (mode === 'mac') {
+            // Match the bounded Finder cells, including sidebar and inner padding.
+            const narrow = width <= 500;
+            const cell = narrow ? 65 : 82;
+            const gap = narrow ? 5 : 7;
+            const chrome = narrow ? 76 : 184;
+            return Math.max(2, Math.floor((width - chrome + gap) / (cell + gap)));
+        }
         if (mode === 'blackberry') return width >= 290 ? 4 : 3;
         return Math.max(3, Math.floor((width - 28 + 4) / 58));
     }
@@ -2119,6 +2120,7 @@ export function createStandaloneLibrary({
                 folder.classList.toggle('is-recent-book', recent?.book === item.name);
                 folder.classList.toggle('is-favorite', favorites.has(item.name));
                 folder.dataset.book = item.name;
+                folder.title = item.name;
                 folder.setAttribute('aria-label', item.name + uiText(" · 폴더 열기"));
                 const face = element(doc, 'span', 'slb-library-folder-icon slb-library-folder-type-' + type);
                 const symbol = folderGlyph(doc, type);
@@ -2133,6 +2135,7 @@ export function createStandaloneLibrary({
                 app.classList.toggle('is-recent-book', recent?.book === item.name);
                 app.classList.toggle('is-favorite', favorites.has(item.name));
                 app.dataset.book = item.name;
+                app.title = item.name;
                 app.setAttribute('aria-label', item.name + uiText(" · 앱 열기"));
                 const icon = element(doc, 'span', 'slb-library-app-icon slb-library-app-type-' + type);
                 const symbol = element(doc, 'span', 'slb-library-app-symbol', Array.from(item.name.trim())[0] || '·');
@@ -2645,11 +2648,6 @@ export function createStandaloneLibrary({
         const title = overlay.querySelector('#slb-library-title');
         if (!title) return;
         title.textContent = libraryTheme() === 'mac' ? MAC_READER_APPS[type] || 'Finder' : 'THE LORE LIBRARY';
-        const reading = Boolean(currentBook);
-        overlay.querySelector('[data-action="window-shelf"]').setAttribute('aria-pressed', String(!reading));
-        const reader = overlay.querySelector('[data-action="window-reader"]');
-        reader.setAttribute('aria-pressed', String(reading));
-        reader.disabled = !reading && !(recent && bookNames.includes(recent.book));
     }
     function cleanReaderChrome() {
         const chrome = element(doc, 'div', 'slb-library-clean-chrome');
@@ -3754,9 +3752,7 @@ export function createStandaloneLibrary({
             void openEntry(target.dataset.book, uid, { keepMinimized: true }).then(opened => {
                 if (!opened && globalSearchOpen) notifyStatus(uiText("검색 결과의 로어를 열지 못했습니다."), 'warning');
             });
-        } else if (action === 'window-shelf') {
-            returnToShelf();
-        } else if (action === 'resume-reading' || (action === 'window-reader' && !currentBook)) {
+        } else if (action === 'resume-reading') {
             setSettingsOpen(false);
             const anchor = recent;
             if (anchor) void openEntry(anchor.book, anchor.uid, { anchor, keepMinimized: true }).then(opened => {
