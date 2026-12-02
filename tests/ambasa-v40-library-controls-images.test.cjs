@@ -153,10 +153,12 @@ test('image path safety and invalid file rejection',async()=>{
 });
 
 test('navigation inputs share dedicated second row with no form font override',()=>{
+ const {assertScopedShelfFonts}=require('./fixture-v10-shelf.cjs');
  assert.match(css,/\.slb-library-nav-tools\s*\{[^}]*display:\s*grid;/s);
  assert.match(css,/grid-template-columns:\s*minmax\(0,\s*1fr\)\s+minmax\(0,\s*1fr\)/);
  assert.match(css,/\.slb-library-book-meta-summary/);
- assert.doesNotMatch(css,/(?:font-family\s*:|@font-face|Georgia|Noto Serif KR|sans-serif)/i);
+ assertScopedShelfFonts(css);
+ assert.doesNotMatch(css,/\.slb-library-nav-(?:tools|search)[^{]*\{[^}]*font-family\s*:/i);
  assert.match(index,/\/api\/images\/upload/);
  assert.match(index,/libraryEntryImages/);
  assert.match(index,/saveLibraryEntryImagePath/);

@@ -74,6 +74,9 @@ test('already-open native editor does not flash when header list is revealed',()
         appendEditorCSS(f.w);
         const open=f.api.rows[0],closed=f.api.rows[1],edit=open.querySelector('.world_entry_edit');
         f.api.run();
+        // A loaded test runner can exhaust the header batch's time budget.
+        // Advance only as far as the first reveal, stopping before editor conversion.
+        for (let step=0; step<25 && !f.api.calls.revealed && f.frames.length; step++) f.frames.shift()();
         assert.equal(f.api.calls.atReveal,'true','pending marker exists before revealing headers');
         assert.equal(f.api.calls.edit,0,'editor conversion is still deferred');
         assert.equal(f.w.getComputedStyle(edit).visibility,'hidden','native form is not shown during scheduled work');

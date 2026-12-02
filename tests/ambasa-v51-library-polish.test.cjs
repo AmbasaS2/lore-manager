@@ -69,18 +69,19 @@ test('unclassified book displays as cardfile in all four shelves without modifyi
     }
 });
 
-test('search field closes when clicking elsewhere, but its trigger, input, and the library remain usable', async () => {
+test('shelf search stays available and in-book search dismisses on outside clicks', async () => {
     for (const theme of ['antique', 'mac', 'blackberry', 'ebook']) {
         const f = await fixture(theme);
         try {
-            f.click('[data-action="shelf-search-toggle"]');
-            assert.equal(f.q('.slb-library-shelf-toolbar.is-search-open') !== null, true);
-            f.click('#slb-library-shelf-search');
-            assert.equal(f.q('.slb-library-shelf-toolbar.is-search-open') !== null, true);
+            const shelfSearch = f.q('#slb-library-shelf-search');
+            shelfSearch.focus();
+            assert.equal(f.dom.window.document.activeElement, shelfSearch);
             f.click('#outside');
-            assert.equal(f.q('.slb-library-shelf-toolbar.is-search-open'), null);
+            assert.equal(f.q('#slb-library-shelf-search'), shelfSearch);
+            assert.equal(shelfSearch.hidden, false);
             assert.ok(f.q('#slb-library-overlay'));
-            assert.equal(f.q('[data-action="shelf-search-toggle"]').getAttribute('aria-expanded'), 'false');
+            assert.equal(f.q('[data-action="shelf-search-toggle"]').getAttribute('aria-controls'), shelfSearch.id);
+            assert.equal(f.stats.reads, 0);
 
             f.click('[data-action="select-book"]');
             await tick();
@@ -114,17 +115,19 @@ test('cover settings are mounted and dismissed within the positioned floating sh
     } finally { f.dom.window.close(); }
 });
 
-test('Mac Finder uses accessible icon-only categories without changing filters', async () => {
+test('Mac Finder uses accessible labelled categories without changing filters', async () => {
     const f = await fixture('mac');
     try {
         const icons = { all: 'layer-group', general: 'address-card', memory: 'book-open', world: 'globe', people: 'users' };
+        const labels = { all: '전체', general: '카드파일', memory: '메모리', world: '백과사전', people: '인물록' };
         for (const [value, icon] of Object.entries(icons)) {
             const category = f.q('[data-action="shelf-type"][data-filter="' + value + '"]');
             assert.ok(category, value);
             assert.ok(category.querySelector('.fa-' + icon));
             assert.ok(category.getAttribute('aria-label'));
             assert.ok(category.title);
-            assert.equal(category.textContent.trim(), '');
+            assert.equal(category.textContent.trim(), labels[value]);
+            assert.equal(category.getAttribute('aria-label'), labels[value]);
         }
         f.click('[data-action="shelf-type"][data-filter="general"]');
         assert.equal(f.qa('.slb-library-folder-card').length, 2);

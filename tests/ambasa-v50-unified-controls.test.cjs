@@ -41,7 +41,7 @@ async function fixture({theme='antique',type='people',n=17}={}){
  };
  return {dom,w,q,qa,click,load,search,stats};
 }
-test('every shelf has one icon-only magnifier trigger and no visible word or duplicated icon',async()=>{
+test('every V10 shelf pairs its persistent search with one explicit magnifier submit',async()=>{
  for(const theme of ['antique','mac','blackberry','ebook']){
   const f=await fixture({theme});
   try{
@@ -51,18 +51,28 @@ test('every shelf has one icon-only magnifier trigger and no visible word or dup
    assert.equal(button.getAttribute('aria-label'),'검색');
    assert.equal(f.qa('.slb-library-shelf-search-icon').length,0);
    assert.equal(f.qa('#slb-library-shelf-search').length,1);
-   f.click('[data-action="shelf-search-toggle"]');
-   assert.ok(f.q('.slb-library-shelf-toolbar.is-search-open'));
-   assert.equal(f.w.document.activeElement.id,'slb-library-shelf-search');
-   f.w.document.dispatchEvent(new f.w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
-   assert.ok(f.q('#slb-library-overlay'));
-   assert.equal(f.q('.slb-library-shelf-toolbar.is-search-open'),null);
+   const search=f.q('#slb-library-shelf-search');
+   assert.equal(button.getAttribute('aria-controls'),search.id);
+   assert.equal(search.hidden,false);
+   assert.equal(search.type,'search');
+   search.focus();
+   search.value='Lore World';
+   search.dispatchEvent(new f.w.Event('input',{bubbles:true}));
+   assert.equal(f.w.document.activeElement,search);
    assert.equal(f.stats.reads,0);
+   f.click('[data-action="shelf-search-toggle"]');
+   await tick();
+   assert.equal(f.q('.slb-library-global-result').dataset.book,'Lore World');
+   assert.equal(f.stats.reads,4);
+   search.dispatchEvent(new f.w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+   assert.ok(f.q('#slb-library-overlay'));
+   assert.equal(f.q('.slb-library-global-panel'),null);
+   assert.equal(f.q('#slb-library-shelf-search'),search);
   }finally{f.dom.window.close()}
  }
 });
 
-test('all reader types in all four themes use a single icon-only and working search',async()=>{
+test('all reader types in all four themes use one labelled on-demand search',async()=>{
  for(const theme of ['antique','mac','blackberry','ebook']){
   for(const type of ['general','memory','world','people']){
    const f=await fixture({theme,type});
@@ -70,7 +80,9 @@ test('all reader types in all four themes use a single icon-only and working sea
     await f.load();
     const btn=f.q('[data-action="reader-search-toggle"]');
     assert.ok(btn);
-    assert.equal(btn.textContent.trim(),'');
+    assert.equal(btn.textContent.trim(),'검색');
+    assert.equal(btn.getAttribute('aria-label'),'검색');
+    assert.equal(btn.getAttribute('aria-controls'),'slb-library-search');
     assert.ok(btn.querySelector('.fa-magnifying-glass'));
     assert.equal(btn.getAttribute('aria-expanded'),'false');
     assert.equal(f.qa('#slb-library-search').length,1);
@@ -78,8 +90,14 @@ test('all reader types in all four themes use a single icon-only and working sea
     f.click('[data-action="reader-search-toggle"]');
     assert.ok(f.q('.slb-library-navigation.is-search-open'));
     assert.equal(f.w.document.activeElement.id,'slb-library-search');
+    const unfiltered=f.q('.slb-library-reader-frame');
     f.search('Entry 16');
     assert.equal(f.q('#slb-library-search').value,'Entry 16');
+    assert.equal(f.q('.slb-library-reader-frame'),unfiltered,'typing does not rerender');
+    f.q('#slb-library-search').dispatchEvent(new f.w.KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
+    const result=f.q('.slb-library-reader-frame');
+    assert.ok(result.querySelector('[data-uid="16"]'),'submit finds the expected entry');
+    assert.equal(result.querySelector('[data-uid="0"]'),null,'submit filters out unrelated entries');
     assert.ok(f.q('.slb-library-navigation.is-search-open'),'search stays visible after rerender');
     assert.equal(f.w.document.activeElement.id,'slb-library-search','typing retains focus');
     f.w.document.dispatchEvent(new f.w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
@@ -175,5 +193,8 @@ test('CSS makes book tops straight, keeps read tools right together and prevents
  assert.match(css,/\.slb-library-reader-tools > button\.slb-library-more-tools\s*\{[^}]*margin-left:\s*0 !important/s);
  assert.match(css.slice(css.lastIndexOf('/* v50:')),/\.slb-library-reader-clean \.slb-library-people-list\s*\{[^}]*overflow:\s*visible !important/s);
  assert.match(css,/\.slb-library-world-pages button,[\s\S]*\.slb-library-people-pages button\s*\{[^}]*font-size:\s*1\.25em/s);
- assert.doesNotMatch(css,/font-family\s*:/i);
+ assert.doesNotMatch(css,/@font-face\b|@import\b|url\(\s*['"]?(?:https?:)?\/\//i);
+ assert.match(css,/#slb-library-overlay \.slb-library-screen-scroll\s*\{[^}]*overflow:\s*hidden auto;/s);
+ assert.match(css,/\.slb-library-screen-scroll :is\([^)]*\.slb-library-index[^)]*\.slb-library-people-list[^)]*\)\s*\{[^}]*overflow:\s*visible;/s);
+ assert.doesNotMatch(js,/new (?:MutationObserver|ResizeObserver)\(|\bsetInterval\(/);
 });
