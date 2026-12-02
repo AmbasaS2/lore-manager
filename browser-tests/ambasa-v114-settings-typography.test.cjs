@@ -120,3 +120,52 @@ test('gear-only theme selector, isolated slider and compact nonoverlapping headi
         }
     } finally { await browser.close(); }
 });
+
+test('activation marks stay immediately before entry titles across four skins and all reader modes', async () => {
+    const browser = await chromium.launch({headless:true});
+    try {
+        for (const width of [320,900]) {
+            const page = await browser.newPage({viewport:{width,height:780}});
+            try {
+                await page.setContent('<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><body style="font-size:18px"></body>');
+                await page.addStyleTag({content:readFileSync(join(__dirname,'../library-shelf.css'),'utf8')});
+                await page.addScriptTag({content:libraryFixtureScript()});
+                for(const theme of ['mac','blackberry','ebook','antique']) {
+                    for(const [kind,mode] of [['memory','timeline'],['memory','continuous'],['memory','page'],['general','timeline'],['people','timeline'],['world','timeline']]) {
+                        await page.evaluate(({theme,kind,mode})=>{
+                            window.fixture?.close({force:true});
+                            const entries=Object.fromEntries([0,1,2].map(i=>[i,{uid:i,order:i,comment:'A long entry title that may wrap in a narrow window '+i,content:'A short scene.',constant:i===0,vectorized:i===1}]));
+                            window.fixture=window.createStandaloneLibrary({document,listBooks:()=>['Journal'],linkedBooks:()=>new Set(['Journal']),
+                                loadBook:async()=>({entries}),loadTranslations:async()=>{},translationFor:()=>null,notify:()=>{},
+                                getTheme:()=>theme,getWindowSize:()=>({width:Math.min(innerWidth-20,820),height:680}),
+                                getType:()=>kind,getMemoryView:()=>mode});
+                            window.fixture.open();
+                        },{theme,kind,mode});
+                        if(kind==='people') {
+                            await page.locator('[data-action="select-book"]').first().click();
+                            await page.locator('.slb-library-person-row').first().waitFor();
+                        } else {
+                            assert.equal(await page.evaluate(()=>window.fixture.openEntry('Journal','0')),true);
+                        }
+                        const geometry=async()=>page.locator('.slb-library-reader-frame').evaluate(frame=>[...frame.querySelectorAll('.slb-library-entry-title')].filter(el=>el.getClientRects().length).map(el=>{
+                            const mark=el.firstElementChild,txt=el.lastElementChild;
+                            const a=mark.getBoundingClientRect(),b=txt.getBoundingClientRect();
+                            return {mode:mark.className,first:mark.classList.contains('slb-library-activation'),position:getComputedStyle(mark).position,gap:b.left-a.right,
+                                vertical:Math.abs(a.top+a.height/2-(b.top+parseFloat(getComputedStyle(el).lineHeight)/2))};
+                        }));
+                        const check=async()=>{
+                            const rows=await geometry();
+                            assert.ok(rows.length>0,theme+'/'+kind+'/'+mode);
+                            for(const r of rows) {
+                                assert.ok(r.first && r.position==='static' && r.gap>=0 && r.gap<=6 && r.vertical<=3,JSON.stringify({theme,kind,mode,width,r}));
+                            }
+                        };
+                        await check();
+                        if(kind==='people') {await page.locator('.slb-library-person-row').first().click();await page.locator('.slb-library-detail-head').waitFor();await check();}
+                        await page.evaluate(()=>window.fixture.close({force:true}));
+                    }
+                }
+            } finally {await page.close();}
+        }
+    } finally {await browser.close();}
+});

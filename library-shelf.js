@@ -2635,6 +2635,13 @@ export function createStandaloneLibrary({
         mark.append(faIcon(doc, mode === 'vectorized' ? 'link' : 'circle'));
         return mark;
     }
+    // Keep activation state inside the existing title element so it follows
+    // the first title line in every reader skin, without positional offsets.
+    function entryTitle(tag, entry) {
+        const title = element(doc, tag, 'slb-library-entry-title');
+        title.append(activationMark(entry), element(doc, 'span', 'slb-library-title-text', titleOf(entry)));
+        return title;
+    }
     function readerBookLine() {
         // Keep book name and tag editor in their original shared header.
         // TOC labels and chevrons belong only inside the actual TOC pane.
@@ -2846,8 +2853,8 @@ export function createStandaloneLibrary({
                 if (!toc.open || toc.children.length > 1) return;
                 const info = pageData(found.length, catalogPage);
                 for (const entry of found.slice(info.start, info.start + info.size)) {
-                    const row = button(doc, 'slb-library-toc-entry', titleOf(entry), 'catalog-jump', String(entry.uid));
-                    row.append(activationMark(entry));
+                    const row = button(doc, 'slb-library-toc-entry', '', 'catalog-jump', String(entry.uid));
+                    row.append(entryTitle('span', entry));
                     toc.append(row);
                 }
             };
@@ -2899,7 +2906,7 @@ export function createStandaloneLibrary({
         for (const [index, entry] of found.slice(info.start, info.start + info.size).entries()) {
             const item = button(doc, 'slb-library-catalog-card', '', 'entry', String(entry.uid));
             item.dataset.filingNumber = String(info.start + index + 1).padStart(2, '0');
-            item.append(activationMark(entry), element(doc, 'strong', '', titleOf(entry)));
+            item.append(entryTitle('strong', entry));
             const excerpt = cardExcerpt(entry);
             if (excerpt) item.append(element(doc, 'span', 'slb-library-card-excerpt', excerpt));
             stack.append(item);
@@ -2921,7 +2928,7 @@ export function createStandaloneLibrary({
         for (const item of visible) {
             const row = button(doc, 'slb-library-clean-list-row' +
                 (String(item.uid) === selectedUid ? ' is-active' : ''), '', 'entry', String(item.uid));
-            row.append(activationMark(item), element(doc, 'strong', '', titleOf(item)),
+            row.append(entryTitle('strong', item),
                 element(doc, 'span', 'slb-library-card-excerpt', cardExcerpt(item)),
                 element(doc, 'span', 'slb-library-clean-list-chevron', '›'));
             list.append(row);
@@ -2970,7 +2977,7 @@ export function createStandaloneLibrary({
         const preview = memoryRecordPreview(entry);
         record.querySelector('.slb-library-memory-date').textContent =
             uiText("기록 ") + String(originalEntryNumber(entry)).padStart(2, '0') + (preview.date ? ' · ' + preview.date : '');
-        record.querySelector('.slb-library-memory-record-heading h3').textContent = titleOf(entry);
+        record.querySelector('.slb-library-memory-record-heading .slb-library-title-text').textContent = titleOf(entry);
         fillTimelinePreview(record.querySelector('.slb-library-memory-summary'), preview);
     }
     function memoryRecord(entry, index) {
@@ -2981,7 +2988,7 @@ export function createStandaloneLibrary({
         const head = element(doc, 'header', 'slb-library-memory-record-heading');
         head.append(element(doc, 'small', 'slb-library-memory-date',
             uiText("기록 ") + String(originalEntryNumber(entry)).padStart(2, '0') + (preview.date ? ' · ' + preview.date : '')));
-        head.append(element(doc, 'h3', '', titleOf(entry)), activationMark(entry));
+        head.append(entryTitle('h3', entry));
         record.append(head);
         if (memoryView === 'continuous') {
             record.append(renderDetail(entry, 'memory'));
@@ -3207,7 +3214,7 @@ export function createStandaloneLibrary({
             const head = element(doc, 'header', 'slb-library-diary-heading');
             const date = dateLabel(entry.comment);
             if (date) head.append(element(doc, 'span', 'slb-library-diary-date', date));
-            head.append(element(doc, 'h3', '', titleOf(entry)), activationMark(entry));
+            head.append(entryTitle('h3', entry));
             page.append(head, renderDetail(entry, 'memory'));
             page.append(element(doc, 'small', 'slb-library-diary-page-number',
                 String(originalEntryNumber(entry)).padStart(2, '0') + ' / ' + String(entries.length).padStart(2, '0')));
@@ -3279,7 +3286,7 @@ export function createStandaloneLibrary({
         for (const entry of visible) {
             if (entry === chosen) { paper.append(renderDetail(chosen, type)); continue; }
             const leaf = button(doc, 'slb-library-reference-leaf', '', 'entry', String(entry.uid));
-            leaf.append(activationMark(entry), element(doc, 'strong', '', titleOf(entry)),
+            leaf.append(entryTitle('strong', entry),
                 element(doc, 'span', 'slb-library-card-excerpt', cardExcerpt(entry)));
             paper.append(leaf);
         }
@@ -3308,9 +3315,9 @@ export function createStandaloneLibrary({
                 '', 'entry', String(item.uid));
             if (selected) row.setAttribute('aria-current', String(selected.uid) === String(item.uid) ? 'true' : 'false');
             row.append(element(doc, 'span', 'slb-library-person-initial', titleOf(item).slice(0, 1) || '•'),
-                element(doc, 'strong', '', titleOf(item)),
+                entryTitle('strong', item),
                 element(doc, 'span', 'slb-library-person-chevron', '›'));
-            if (!selected) row.append(activationMark(item), element(doc, 'span', 'slb-library-card-excerpt', cardExcerpt(item)));
+            if (!selected) row.append(element(doc, 'span', 'slb-library-card-excerpt', cardExcerpt(item)));
             names.append(row);
         }
         if (!found.length) names.append(element(doc, 'p', 'slb-library-empty', uiText("검색 결과가 없습니다.")));
@@ -3389,7 +3396,7 @@ export function createStandaloneLibrary({
         article.dataset.uid = uid;
         if (type !== 'memory') {
             const header = element(doc, 'header', 'slb-library-detail-head');
-            header.append(element(doc, 'h3', '', titleOf(entry)), activationMark(entry));
+            header.append(entryTitle('h3', entry));
             if (type === 'people') header.prepend(element(doc, 'span', 'slb-library-avatar', (titleOf(entry).trim()[0] || '?').toUpperCase()));
             article.append(header);
         }
