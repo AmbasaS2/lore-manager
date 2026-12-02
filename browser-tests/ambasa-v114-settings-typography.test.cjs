@@ -90,6 +90,30 @@ test('gear-only theme selector, isolated slider and compact nonoverlapping headi
                     assert.ok(record.dateBottom<=record.titleTop+0.5,JSON.stringify(record));
                     assert.ok(record.dotRight<=record.dateLeft-4,JSON.stringify(record));
                     assert.ok(record.markdownSize<=record.proseSize*1.09,JSON.stringify(record));
+                    const chrome = await page.locator('.slb-library-reader-frame').evaluate(frame=>{
+                        const nav=frame.querySelector('.slb-library-navigation');
+                        const controls=[...nav.querySelectorAll('.slb-library-nav-tools button,.slb-library-nav-tools select')].filter(el=>el.getClientRects().length);
+                        const count=frame.querySelector('.slb-library-mode-count');
+                        const icon=count.querySelector('.slb-library-activation');
+                        const range=document.createRange(); range.selectNodeContents(count.lastChild);
+                        const a=icon.getBoundingClientRect(), b=range.getBoundingClientRect();
+                        const date=frame.querySelector('.slb-library-memory-date');
+                        const r=date.closest('.slb-library-memory-record');
+                        const dot=getComputedStyle(r,'::before');
+                        const d=date.getBoundingClientRect(), rb=r.getBoundingClientRect();
+                        const center=box=>box.top+box.height/2;
+                        return {padding:parseFloat(getComputedStyle(nav).paddingTop),
+                            controls:controls.map(el=>({id:el.id||el.dataset.action,h:el.getBoundingClientRect().height,w:el.getBoundingClientRect().width})),
+                            countDelta:Math.abs(center(a)-center(b)),
+                            dotDelta:Math.abs(rb.top+parseFloat(getComputedStyle(r).borderTopWidth)+parseFloat(dot.top)+parseFloat(dot.height)/2-(d.top+parseFloat(getComputedStyle(date).lineHeight)/2))};
+                    });
+                    assert.ok(chrome.padding<=4,JSON.stringify(chrome));
+                    assert.ok(chrome.controls.length>=4,JSON.stringify(chrome));
+                    for(const c of chrome.controls) assert.ok(Math.abs(c.h-24)<=1,JSON.stringify(chrome));
+                    assert.ok(chrome.controls.find(c=>c.id==='slb-library-book-type').w<=77,JSON.stringify(chrome));
+                    assert.ok(chrome.controls.find(c=>c.id==='slb-library-reader-memory-view').w<=89,JSON.stringify(chrome));
+                    assert.ok(chrome.countDelta<=2,JSON.stringify(chrome));
+                    assert.ok(chrome.dotDelta<=2,JSON.stringify(chrome));
                     await page.evaluate(()=>window.fixture.close({force:true}));
                 }
             } finally { await page.close(); }

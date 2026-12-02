@@ -357,3 +357,22 @@ test('timeline formats source and translated excerpts without full rendering, im
         assert.equal(JSON.stringify(f.entries),f.original);
     } finally {f.dom.window.close();}
 });
+
+test('bounded timeline previews render ATX headings without expanding or interpreting HTML', async () => {
+    const { appendTimelinePreviewInline } = await import(libURL);
+    const dom = new JSDOM('<p></p>');
+    const p = dom.window.document.querySelector('p');
+    try {
+        const source = '## Result\nPlain **bold**\n##제목\n### Last ###\n#hashtag';
+        appendTimelinePreviewInline(p, source);
+        assert.deepEqual([...p.querySelectorAll('.slb-library-preview-heading')].map(n=>n.textContent), ['Result','제목','Last']);
+        assert.equal(p.textContent, 'Result\nPlain bold\n제목\nLast\n#hashtag');
+        p.replaceChildren();
+        const fenced = '\x60\x60\x60\n## literal\n\x60\x60\x60\n## <img src=x>';
+        appendTimelinePreviewInline(p, fenced);
+        assert.equal(p.querySelectorAll('.slb-library-preview-heading').length,1);
+        assert.equal(p.querySelector('.slb-library-preview-heading').textContent,'<img src=x>');
+        assert.equal(p.querySelector('img'),null);
+        assert.match(p.textContent,/## literal/);
+    } finally { dom.window.close(); }
+});
