@@ -52,6 +52,16 @@ test('Chromium: timeline resume reopens a long entry at its prior scroll offset'
         await openFixture();
         const resume = page.locator('[data-action="resume-reading"]');
         assert.match(await resume.textContent(), /Journal · Journal record 21/);
+        const bookmark = await resume.evaluate(el=>{
+            const copy=el.querySelector('.slb-library-resume-copy'), label=copy.firstElementChild, title=copy.lastElementChild;
+            const a=label.getBoundingClientRect(), b=title.getBoundingClientRect();
+            return {display:getComputedStyle(copy).display, labelBottom:a.bottom,titleTop:b.top,
+                fontWeight:getComputedStyle(title).fontWeight,overflow:el.scrollWidth-el.clientWidth};
+        });
+        assert.equal(bookmark.display,'grid');
+        assert.ok(bookmark.labelBottom<=bookmark.titleTop+1,JSON.stringify(bookmark));
+        assert.ok(Number(bookmark.fontWeight)<=500,JSON.stringify(bookmark));
+        assert.ok(bookmark.overflow<=1,JSON.stringify(bookmark));
         await resume.click();
         await page.waitForSelector('.slb-library-detail[data-uid="21"]');
         const restored = await page.evaluate(() => {

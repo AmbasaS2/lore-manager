@@ -161,6 +161,17 @@ test('activation marks stay immediately before entry titles across four skins an
                             }
                         };
                         await check();
+                        if(kind==='world') {
+                            const layout=await page.locator('.slb-library-detail-world').first().evaluate(el=>{
+                                const head=el.querySelector('.slb-library-detail-head').getBoundingClientRect(), pages=el.querySelector('.slb-library-pages').getBoundingClientRect(), box=el.getBoundingClientRect();
+                                const leaf=el.parentElement.querySelector('.slb-library-reference-leaf');
+                                const preview=leaf?.querySelector('.slb-library-card-excerpt')?.getBoundingClientRect();
+                                const title=leaf?.querySelector('.slb-library-entry-title')?.getBoundingClientRect();
+                                return {headBottom:head.bottom,bodyTop:pages.top,ratio:pages.width/box.width,
+                                    previewBelow:!preview||preview.top>=title.bottom-1,previewRatio:!preview?1:preview.width/leaf.clientWidth};
+                            });
+                            assert.ok(layout.headBottom<=layout.bodyTop+1 && layout.ratio>=.85 && layout.previewBelow && layout.previewRatio>=.85,JSON.stringify({theme,width,layout}));
+                        }
                         if(kind==='people') {await page.locator('.slb-library-person-row').first().click();await page.locator('.slb-library-detail-head').waitFor();await check();}
                         await page.evaluate(()=>window.fixture.close({force:true}));
                     }

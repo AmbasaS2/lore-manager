@@ -40,7 +40,9 @@ test('new archive catalog shows title and bounded real excerpt without redundant
    const d=f.win.document;
    assert.equal(d.querySelectorAll('.slb-library-catalog-card').length,5);
    const card=d.querySelector('.slb-library-catalog-card');
-   assert.deepEqual([...card.children].map(child=>child.tagName),['SPAN','STRONG','SPAN']);
+   assert.deepEqual([...card.children].map(child=>child.tagName),['STRONG','SPAN']);
+   assert.ok(card.firstElementChild.firstElementChild.classList.contains('slb-library-activation'));
+   assert.equal(card.firstElementChild.lastElementChild.textContent,'Record 0');
    assert.ok(card.querySelector('.slb-library-activation-normal .fa-circle'));
    assert.ok(card.querySelector('.slb-library-card-excerpt').textContent.length<=110);
    assert.equal(d.querySelector('.slb-library-catalog-card p'),null);
