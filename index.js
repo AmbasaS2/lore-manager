@@ -46,7 +46,7 @@ function slothToastTitle(detail = '') {
 
 const EXTENSION_NAME = 'simple-lorebook';
 const translationFallbackLookup = createTranslationFallbackLookup();
-const VERSION = '1.4.85-ambasa.110';
+const VERSION = '1.4.85-ambasa.111';
 const verifiedWorldSaver = createVerifiedWorldSaver({
     read: readServerLorebookForSave,
     list: readServerLorebookNamesForSave,
@@ -10512,6 +10512,7 @@ function initStandaloneLibrary({ createStandaloneLibrary, LIBRARY_BOOK_TYPES, ca
         // ST's canonical list excludes the empty-value native select placeholder.
         listBooks: () => canonicalLibraryBookNames(world_names),
         linkedBooks: () => currentCharacterLinkedBooks(),
+        getCharacterName: () => characters?.[this_chid]?.name || '',
         loadBook: book => {
             // The host caches completed reads. A search, cover click, or
             // direct entry jump can still overlap before the first response.

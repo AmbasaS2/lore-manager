@@ -13,7 +13,6 @@ const tick=()=>new Promise(r=>setImmediate(r));
 const names=['World Book','Memory Book','People Book','General Book',
  ...Array.from({length:36},(_,i)=>'Volume '+i)];
 const types=Object.fromEntries(names.map((name,i)=>[name,['world','memory','people','general'][i%4]]));
-const typeIcons=['globe','book-open','users','address-card'];
 async function fixture({theme='antique',variant='mac',books=names,viewport=800,
   covers={'World Book':'/user/images/personal-world.png'}}={}){
  const {createStandaloneLibrary}=await import(moduleUrl);
@@ -85,7 +84,9 @@ test('mac shelf renders accessible Finder folders with working sidebar type filt
    const shown=assertShelfRows(grid(),'.slb-library-folder-card',3,f.books.length);
   assert.equal(f.qa('.slb-library-book-spine,.slb-library-cover-art,.slb-library-app-card').length,0);
    for(const [i,book] of f.qa('.slb-library-folder-card').slice(0,4).entries()){
-    assert.ok(book.querySelector('.slb-library-folder-symbol.fa-'+typeIcons[i]+'[aria-hidden="true"]'));
+    assert.ok(book.querySelector('svg.slb-library-folder-symbol[aria-hidden="true"] path[d]'));
+    assert.equal(book.querySelector('svg path').getAttribute('d'),
+        f.q('[data-action="shelf-type"][data-filter="'+types[book.dataset.book]+'"] svg path').getAttribute('d'));
     assert.ok(book.getAttribute('aria-label').startsWith(book.dataset.book));
    }
   f.click('[data-action="shelf-type"][data-filter="world"]');
@@ -106,8 +107,8 @@ test('BlackBerry shelf is a distinct app grid and device keyboard, without a for
    assert.ok(keyboard);
    assert.equal(keyboard.querySelector('button,input,[tabindex],[data-action]'),null);
    assert.equal(f.q('.slb-library-screen-scroll .slb-library-device-keyboard'),null);
-   for(const [i,book] of f.qa('.slb-library-app-card').slice(0,4).entries())
-    assert.ok(book.querySelector('.slb-library-app-symbol.fa-'+typeIcons[i]+'[aria-hidden="true"]'));
+   for(const book of f.qa('.slb-library-app-card').slice(0,4))
+    assert.equal(book.querySelector('.slb-library-app-symbol[aria-hidden="true"]').textContent,Array.from(book.dataset.book)[0]);
   assert.equal(f.qa('.slb-library-folder-card,.slb-library-cover-art,.slb-library-book-spine').length,0);
   assert.doesNotMatch(f.q('.slb-library-app-device').textContent,/14:05/);
   assert.equal(f.stats.loads,0);
@@ -229,7 +230,9 @@ test('four book types retain their own actual type-based folder, app and ebook i
     assert.ok(first[i].querySelector('.slb-library-'+typeClass+'-type-'+type));
     const glyph=first[i].querySelector(mark);
     if(mode==='ebook')assert.equal(glyph.textContent,['W','J','A–Z','F'][i]);
-    else assert.ok(glyph.classList.contains('fa-'+typeIcons[i]));
+    else if(mode==='mac') assert.equal(glyph.querySelector('path').getAttribute('d'),
+      f.q('[data-filter="'+type+'"] svg path').getAttribute('d'));
+    else assert.equal(glyph.textContent,Array.from(first[i].dataset.book)[0]);
    }
    assert.equal(f.stats.loads,0);
    assert.match(css,/slb-library-finder-workspace/);

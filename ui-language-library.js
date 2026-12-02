@@ -1,5 +1,7 @@
 // Extension-authored library UI only. Variants: en, ja, zh-CN, zh-TW, es; missing variants fall back to English.
 export const LIBRARY_UI = Object.freeze({
+  "서재": ["Shelf", "書庫", "书架", "書架", "Biblioteca"],
+  "열람": ["Reader", "閲覧", "阅读", "閱讀", "Lectura"],
   "카드파일": [
     "Card file",
     "カードファイル",

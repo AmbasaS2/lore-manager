@@ -4,7 +4,7 @@ A fork of **[Lorebook Manager (로어북 매니저)](https://github.com/foreverh
 
 The original extension provides the foundation for lorebook editing, translation, token statistics and backups. This fork retains that foundation and adds an independent reading library, alternative display modes and changes suited to my own resource-constrained setup.
 
-**Current version:** 1.4.85-ambasa.110 · Based on upstream 1.4.85
+**Current version:** 1.4.85-ambasa.111 · Based on upstream 1.4.85
 
 [한국어 안내 ↓](#korean) · [Four-extension guide / 4종 연동 설명서](docs/four-extensions-guide.md) · [Original project](https://github.com/foreverharibo-boop/lore-manager) · [Upstream documentation](docs/UPSTREAM_README.md) · [Fork development notes](AMBASA_FORK_NOTES.md)
 
@@ -68,7 +68,7 @@ Extensions menu to the left of the chat input → **Lorebook Manager (로어북 
 
 #### Search the library
 
-Magnifier on the right → enter a word from the title, keywords or body → magnifier or Enter.
+Type a title, keyword or phrase in the shelf search field and press Enter or the magnifier. Inside a book, choose **Search** to open its search field.
 
 Search the entire library or just the book you are reading. Saved translations are searchable too!
 
@@ -83,14 +83,14 @@ Search the entire library or just the book you are reading. Saved translations a
 
 #### Too many books to find the right one?
 
-Click the gear at the upper right of the shelf.
+Use **Current character**, **All** or **Favorites** on the shelf. The gear at the upper right opens the shelf settings.
 
 <p align="left"><img src="assets/readme/guide/library-settings-en-ko.svg" alt="서재 설정 / Library settings" width="440" /></p>
 
 - **Tags / categories:** filter books as you like.
 - **Favorites:** mark a book in its tag panel to show it first.
 - **Show only books linked to the current character:** shows all books when none are linked.
-- **Resume reading:** reopen the last entry.
+- **Resume reading:** the shelf shows the last book and entry. Select it to reopen that UID and return to your position in a long entry.
 
 ---
 
@@ -136,7 +136,7 @@ Read any book in whichever format you prefer. Reading formats and sorting do not
 
 #### Three memory reading modes
 
-Library gear → **Memory reading mode (메모리 보기 방식)**
+Choose the mode beside the reading format while a memory book is open, or use **Memory reading mode** in library settings.
 
 **Timeline (타임라인, default)**
 
@@ -443,7 +443,7 @@ https://github.com/AmbasaS2/lore-manager
 
 <b>서가에서 검색하기</b>
 
-오른쪽 돋보기 → 제목, 키워드, 본문에서 찾을 단어 → 돋보기 또는 Enter
+서재 검색창에 제목, 키워드 또는 본문의 단어를 입력하고 돋보기나 Enter를 누르세요. 책 안에서는 **검색**을 눌러 검색창을 엽니다.
 
 서재 전체에서 찾거나, 읽고 있는 책 안에서만 찾을 수 있습니다. 저장된 번역도 검색 가능!
 
@@ -457,14 +457,14 @@ https://github.com/AmbasaS2/lore-manager
 
 <b>책이 많아서 찾기 힘들다면?</b>
 
-서가 오른쪽 위 톱니바퀴를 눌러 보세요.
+서재 위에서 **현재 캐릭터**, **전체**, **즐겨찾기**를 고를 수 있어요. 오른쪽 위 톱니바퀴는 서재 설정을 엽니다.
 
 <img src="https://raw.githubusercontent.com/AmbasaS2/lore-manager/28b4e0a76f18c7629f82bd24fc243dab24cd958c/docs-ui-captures/library-settings.png" width="440" alt="library-settings" />
 
 - <b>태그/분류:</b> 원하는 책만 모아 보기
 - <b>즐겨찾기:</b> 책의 태그 패널에서 지정하면 위쪽에 표시
 - <b>현재 캐릭터에 연결된 로어북만 보기:</b> 연결된 책이 없다면 전체 표시
-- <b>마지막 항목 다시 열기:</b> 읽던 곳에서 이어 읽기
+- <b>이어 읽기:</b> 서재에 표시된 책과 엔트리 제목을 누르면 같은 UID의 항목으로 돌아갑니다. 긴 항목에서는 읽던 본문 위치도 복원합니다.
 
 ---
 
