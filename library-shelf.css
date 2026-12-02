@@ -8726,8 +8726,9 @@
     padding: 7px clamp(5px,1.3cqw,12px) !important; border: 0 !important; box-shadow: none !important;
 }
 #slb-library-overlay .slb-library-reader-classic .slb-library-classic-banner { padding: 0 clamp(5px,1.5cqw,14px); }
-#slb-library-overlay .slb-library-reader-classic .slb-library-reader-inner { width: min(100%,650px); margin: 9px auto; }
-#slb-library-overlay .slb-library-reader-classic .slb-library-reader-inner[data-memory-view="page"] { width: 100%; }
+#slb-library-overlay .slb-library-reader-classic .slb-library-reader-inner { width: 100%; margin: 5px auto; }
+#slb-library-overlay .slb-library-reader-classic .slb-library-memory-record-heading h3 { font: 700 clamp(19px,3cqw,24px)/1.35 Georgia,serif; margin-block: 6px 3px; }
+#slb-library-overlay .slb-library-reader-classic .slb-library-memory-date { border-bottom: 1px solid #b6a68d; padding-bottom: 5px; font: 600 11px/1.4 Georgia,serif; letter-spacing: .06em; }
 #slb-library-overlay .slb-library-window-views { margin-inline-start: auto; }
 #slb-library-overlay .slb-library-window-views + .slb-library-header-actions { margin-inline-start: 0; }
 #slb-library-overlay[data-library-theme="blackberry"] .slb-library-top {
