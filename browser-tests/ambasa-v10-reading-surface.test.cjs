@@ -1,0 +1,75 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
+const { chromium } = require('playwright');
+const { libraryFixtureScript } = require('./library-fixture-script.cjs');
+
+test('V10 book artwork, identity, language and navigation stay usable in a resized desktop window', async () => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+        const page = await browser.newPage({ viewport: { width: 1170, height: 850 } });
+        await page.setContent('<!doctype html><html><body></body></html>');
+        await page.addStyleTag({ content: readFileSync(join(__dirname, '../library-shelf.css'), 'utf8') });
+        await page.addScriptTag({ content: libraryFixtureScript() });
+        for (const width of [305, 390, 820]) {
+            for (const theme of ['mac', 'blackberry', 'ebook', 'antique']) {
+                await page.evaluate(({ theme, width }) => {
+                    window.shelf?.close();
+                    let recent = null;
+                    window.shelf = window.createStandaloneLibrary({
+                        document, listBooks: () => ['Atlas'], linkedBooks: () => new Set(['Atlas']),
+                        getCharacterName: () => 'Rowan', getTheme: () => theme, getType: () => 'general',
+                        getWindowSize: () => ({ width, height: 655 }), getRecent: () => recent,
+                        setRecent: value => { recent = value; }, notify: () => {},
+                        loadBook: async () => ({ entries: {
+                            8: { uid: 8, comment: 'Harbor', key: ['sea'], content: 'Original harbor' },
+                            9: { uid: 9, comment: 'Bridge', constant: true, content: 'Original bridge' },
+                        } }),
+                        loadTranslations: async () => {}, translationFor: (_book, entry) =>
+                            entry.uid === 8 ? { title: '항구', text: '저장된 항구' } : null,
+                    });
+                    window.shelf.open();
+                }, { theme, width });
+                const screen = page.locator('.slb-library-screen-scroll');
+                const top = screen.locator('.slb-library-top');
+                assert.ok(await top.isVisible());
+                assert.match(await screen.locator('.slb-library-character').textContent(), /Rowan/);
+                assert.ok(await screen.evaluate(el => el.scrollWidth <= el.clientWidth + 2), theme + '/' + width);
+                if (theme === 'blackberry') {
+                    assert.equal(await page.locator('.slb-library-app-symbol').textContent(), 'A');
+                    assert.equal(await page.locator('.slb-library-device-keyboard [data-action]').count(), 0);
+                }
+                if (theme === 'ebook') {
+                    const art = page.locator('.slb-library-cover-art');
+                    assert.ok(await art.evaluate(el => {
+                        const title = el.querySelector('.slb-library-cover-title').getBoundingClientRect();
+                        const imprint = el.querySelector('.slb-library-cover-type-label').getBoundingClientRect();
+                        return title.top >= imprint.bottom && title.bottom < el.getBoundingClientRect().bottom;
+                    }), 'cover title fits between the imprint and edition');
+                }
+                await screen.locator('[data-action="select-book"]').click();
+                const nav = screen.locator('.slb-library-navigation');
+                await nav.locator('.slb-library-reader-book-title').waitFor();
+                assert.equal(await nav.locator('.slb-library-reader-book-title').textContent(), 'Atlas');
+                assert.equal(await nav.locator('.slb-library-mode-count').count(), 2);
+                const choice = nav.locator('[data-action="book-language"]');
+                assert.equal(await choice.textContent(), '번역문');
+                await choice.click();
+                assert.equal(await choice.textContent(), '원문');
+                const toc = screen.locator('.slb-library-catalog-toc');
+                await toc.locator('summary').click();
+                const jump = toc.locator('[data-action="catalog-jump"][data-uid="8"]');
+                assert.match(await jump.textContent(), /Harbor/);
+                await jump.click();
+                assert.equal(await screen.locator('.slb-library-detail[data-uid="8"] .slb-library-prose').textContent(), 'Original harbor');
+                await top.locator('[data-action="window-shelf"]').click();
+                assert.match(await screen.locator('[data-action="resume-reading"]').textContent(), /Atlas/);
+                await top.locator('[data-action="window-reader"]').click();
+                await screen.locator('.slb-library-detail[data-uid="8"]').waitFor();
+            }
+        }
+    } finally {
+        await browser.close();
+    }
+});
