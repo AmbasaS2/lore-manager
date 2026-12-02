@@ -7546,8 +7546,7 @@
    Use the existing active class; no additional state or event machinery. */
 #slb-library-overlay[data-library-theme] .slb-library-body[data-type="books"] .slb-library-tagbar button.slb-library-tag-tab,
 #slb-library-overlay :is(#slb-library-shelf-tag-select,#slb-library-book-type),
-#slb-library-overlay[data-library-theme] .slb-library-settings-panel select:is(.slb-library-shelf-rows-select,.slb-library-memory-view-select),
-#slb-library-overlay[data-library-theme] .slb-library-top select.slb-library-theme-select,
+#slb-library-overlay[data-library-theme] .slb-library-settings-panel select:is(.slb-library-theme-select,.slb-library-shelf-rows-select,.slb-library-memory-view-select),
 #slb-library-overlay .slb-library-navigation #slb-library-reader-memory-view,
 #slb-library-overlay[data-library-theme] .slb-library-reader-frame select:is(.slb-library-page-size-select,.slb-library-order-select),
 #slb-library-overlay .slb-library-record-index select,
@@ -7562,7 +7561,6 @@
 }
 #slb-library-overlay :is(#slb-library-shelf-tag-select,#slb-library-book-type) option,
 #slb-library-overlay .slb-library-settings-panel select option,
-#slb-library-overlay .slb-library-top select.slb-library-theme-select option,
 #slb-library-overlay #slb-library-reader-memory-view option,
 #slb-library-overlay select:is(.slb-library-page-size-select,.slb-library-order-select) option,
 #slb-library-overlay .slb-library-record-index select option {
@@ -7639,14 +7637,80 @@
     align-items: center;
     min-width: 0;
 }
-#slb-library-overlay #slb-library-launcher-level {
-    appearance: auto !important;
-    accent-color: var(--ll-brass);
+/* Keep the native range input and its existing change handler. Isolate
+   the track/thumb from SillyTavern and third-party theme input styling. */
+#slb-library-overlay #slb-library-settings-panel #slb-library-launcher-level {
+    -webkit-appearance: none !important;
+    appearance: none !important;
+    display: block !important;
     width: 100% !important;
     min-width: 0 !important;
-    height: 18px !important;
+    max-width: 100% !important;
+    height: 24px !important;
+    min-height: 24px !important;
+    max-height: 24px !important;
     margin: 0 !important;
     padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    filter: none !important;
+    cursor: pointer;
+    --slb-range-track: var(--slb-tag-select-border);
+    --slb-range-thumb: var(--slb-tag-select-ink);
+}
+#slb-library-overlay[data-library-theme="mac"] #slb-library-settings-panel #slb-library-launcher-level {
+    --slb-range-thumb: #007aff;
+}
+#slb-library-overlay[data-library-theme="blackberry"] #slb-library-settings-panel #slb-library-launcher-level {
+    --slb-range-thumb: #8fd2e8;
+}
+#slb-library-overlay #slb-library-settings-panel #slb-library-launcher-level::-webkit-slider-runnable-track {
+    height: 4px !important;
+    border: 0 !important;
+    border-radius: 4px !important;
+    background: var(--slb-range-track) !important;
+    box-shadow: none !important;
+}
+#slb-library-overlay #slb-library-settings-panel #slb-library-launcher-level::-webkit-slider-thumb {
+    -webkit-appearance: none !important;
+    appearance: none !important;
+    width: 14px !important;
+    height: 14px !important;
+    margin-top: -5px !important;
+    border: 0 !important;
+    border-radius: 50% !important;
+    background: var(--slb-range-thumb) !important;
+    box-shadow: none !important;
+}
+#slb-library-overlay #slb-library-settings-panel #slb-library-launcher-level::-moz-range-track {
+    height: 4px !important;
+    border: 0 !important;
+    border-radius: 4px !important;
+    background: var(--slb-range-track) !important;
+    box-shadow: none !important;
+}
+#slb-library-overlay #slb-library-settings-panel #slb-library-launcher-level::-moz-range-progress {
+    height: 4px !important;
+    border: 0 !important;
+    background: var(--slb-range-track) !important;
+}
+#slb-library-overlay #slb-library-settings-panel #slb-library-launcher-level::-moz-range-thumb {
+    width: 14px !important;
+    height: 14px !important;
+    border: 0 !important;
+    border-radius: 50% !important;
+    background: var(--slb-range-thumb) !important;
+    box-shadow: none !important;
+}
+#slb-library-overlay #slb-library-settings-panel #slb-library-launcher-level:focus-visible {
+    outline: 1px solid var(--slb-range-thumb) !important;
+    outline-offset: 2px !important;
+}
+#slb-library-overlay #slb-library-settings-panel #slb-library-launcher-level:disabled {
+    opacity: .5;
+    cursor: default;
 }
 
 /* V10 standalone library: a single screen scrolls below fixed window controls
@@ -7730,27 +7794,6 @@
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-}
-#slb-library-overlay .slb-library-header-actions > .slb-library-appearance {
-    flex: 0 1 auto;
-    min-width: 0;
-    margin: 0;
-    padding: 0;
-}
-#slb-library-overlay .slb-library-header-actions > .slb-library-appearance label { display: none; }
-#slb-library-overlay .slb-library-top select.slb-library-theme-select {
-    min-width: 0;
-    width: clamp(76px, 24cqw, 142px);
-    height: 27px;
-    margin: 0;
-    padding: 2px 4px;
-    appearance: auto !important;
-    border: 1px solid var(--slb-tag-select-border);
-    border-radius: 7px;
-    background: var(--slb-tag-select-bg);
-    color: var(--slb-tag-select-ink);
-    color-scheme: var(--slb-tag-select-scheme);
-    font-size: 11px;
 }
 #slb-library-overlay .slb-library-screen-scroll :is(
     .slb-library-navigation, .slb-library-shelf-toolbar, .slb-library-page-options, .slb-library-memory-view
@@ -8556,7 +8599,6 @@
 #slb-library-overlay[data-library-theme="blackberry"] .slb-library-top h2 {
     font: 600 10px/1.2 Arial,sans-serif; letter-spacing: .01em;
 }
-#slb-library-overlay[data-library-theme] .slb-library-top .slb-library-theme-select { width: clamp(68px,19cqw,116px); }
 #slb-library-overlay .slb-library-screen-scroll .slb-library-reader-frame .slb-library-navigation.slb-library-has-book {
     display: flex !important; position: relative; align-items: stretch; flex-direction: column;
     min-width: 0; width: 100%; gap: 6px; padding: 8px 10px; border: 0; background: transparent;
@@ -8742,7 +8784,6 @@
     display: flex; gap: 5px; padding: 4px 5px;
 }
 #slb-library-overlay[data-library-theme="blackberry"] .slb-library-top .slb-library-heading h2 { font: 600 10px/1.2 Arial,sans-serif; }
-#slb-library-overlay[data-library-theme="blackberry"] .slb-library-top select.slb-library-theme-select { width: 74px; }
 #slb-library-overlay[data-library-theme="blackberry"] .slb-library-top .slb-library-header-actions > button { width: 22px; min-width: 22px; padding: 1px; }
 
 #slb-library-overlay[data-library-theme="ebook"] .slb-library-cover-art .slb-library-cover-title { transform: none; grid-column: 1; }
@@ -9176,4 +9217,85 @@
 }
 #slb-library-overlay [aria-expanded="true"] > .slb-library-toc-chevron::before {
     transform: rotate(225deg) translate(-1px, -1px);
+}
+
+/* .114: compact settings and restrained entry typography. */
+#slb-library-overlay[data-library-theme] #slb-library-settings-panel :is(.slb-library-launcher-level-setting,.slb-library-appearance,.slb-library-shelf-rows-setting,.slb-library-memory-view-setting) {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) minmax(0,112px);
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 7px;
+    padding: 0 0 7px;
+    min-width: 0;
+    white-space: normal;
+    font-size: 11px !important;
+    line-height: 1.35;
+}
+#slb-library-overlay[data-library-theme] #slb-library-settings-panel .slb-library-appearance label {
+    display: block;
+    white-space: normal;
+    font-size: 11px !important;
+    min-width: 0;
+}
+#slb-library-overlay[data-library-theme] #slb-library-settings-panel select:is(.slb-library-theme-select,.slb-library-shelf-rows-select,.slb-library-memory-view-select) {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    height: 28px !important;
+    min-height: 28px !important;
+    max-height: 28px !important;
+    font-size: 11px !important;
+}
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame {
+    --slb-entry-title-size: 16px;
+}
+#slb-library-overlay[data-library-theme="blackberry"] .slb-library-reader-frame {
+    --slb-entry-title-size: 14px;
+}
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame :is(.slb-library-detail-head,.slb-library-memory-record-heading,.slb-library-diary-heading) > h3 {
+    font-size: var(--slb-entry-title-size) !important;
+    font-weight: 700 !important;
+    line-height: 1.4 !important;
+    margin-block: 0 6px !important;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    letter-spacing: normal;
+}
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-navigation .slb-library-reader-book-title {
+    font-size: 17px !important;
+    font-weight: 700 !important;
+    line-height: 1.35;
+}
+#slb-library-overlay[data-library-theme="blackberry"] .slb-library-reader-frame .slb-library-navigation .slb-library-reader-book-title {
+    font-size: 15px !important;
+}
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame :is(.slb-library-memory-record-heading,.slb-library-diary-heading) {
+    display: block;
+    position: relative;
+    min-width: 0;
+}
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame :is(.slb-library-memory-date,.slb-library-diary-date) {
+    display: block;
+    position: static;
+    font-size: 11px !important;
+    line-height: 1.4 !important;
+    margin: 0 0 4px !important;
+    overflow-wrap: anywhere;
+}
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-memory-timeline {
+    padding-inline-start: 10px;
+}
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-memory-timeline > .slb-library-memory-record {
+    padding-inline-start: 14px !important;
+}
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-memory-timeline > .slb-library-memory-record::before {
+    inset-inline-start: -4px;
+    top: 17px;
+}
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-prose.is-markdown :is(h1,h2,h3,h4,h5,h6) {
+    font-size: 1.08em !important;
+    font-weight: 700 !important;
+    line-height: 1.4 !important;
+    margin: .65em 0 .3em;
 }

@@ -65,13 +65,15 @@ async function fixture({ theme = 'antique', type = 'world', size = 5, records = 
     return { dom, win, q, all, click, change, load, state, stats };
 }
 
-test('title bar theme picker and linked-book, shelf row and memory preferences remain available', async () => {
+test('settings theme picker and linked-book, shelf row and memory preferences remain available', async () => {
     const f = await fixture();
     try {
         const panel = f.q('.slb-library-settings-panel');
         assert.ok(panel);
         assert.equal(panel.querySelector('.slb-library-settings-title').textContent, '로어북 서재 설정');
-        const theme = f.q('.slb-library-top .slb-library-appearance #slb-library-theme-mode');
+        const theme = panel.querySelector('#slb-library-theme-mode');
+        assert.equal(f.q('.slb-library-header-actions #slb-library-theme-mode'),null);
+        assert.equal(panel.querySelector('.slb-library-launcher-level-setting').nextElementSibling,theme.parentElement);
         assert.ok(theme);
         assert.equal(theme.labels[0].textContent, '테마');
         assert.deepEqual([...theme.options].map(x=>x.value), ['mac','blackberry','ebook','antique']);
@@ -81,7 +83,7 @@ test('title bar theme picker and linked-book, shelf row and memory preferences r
             '연결된 로어북이 없으면 모든 책이 표시됩니다.');
         assert.equal(panel.querySelector('#slb-library-page-size'), null);
         assert.equal(panel.querySelector('.slb-library-page-size-select'), null);
-        assert.equal(panel.querySelectorAll('select').length, 2);
+        assert.equal(panel.querySelectorAll('select').length, 3);
         assert.equal(f.all('#slb-library-theme-mode').length, 1);
         assert.deepEqual([...panel.querySelector('#slb-library-memory-view').options].map(x=>x.value), ['continuous','timeline','page']);
         assert.deepEqual([...panel.querySelector('#slb-library-shelf-rows').options].map(x=>x.value), ['1','2','3']);

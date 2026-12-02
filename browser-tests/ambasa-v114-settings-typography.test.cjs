@@ -1,0 +1,98 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
+const { chromium } = require('playwright');
+const { libraryFixtureScript } = require('./library-fixture-script.cjs');
+
+test('gear-only theme selector, isolated slider and compact nonoverlapping headings in all themes', async () => {
+    const browser = await chromium.launch({headless:true});
+    try {
+        for (const width of [320, 900]) {
+            const page = await browser.newPage({viewport:{width,height:780}});
+            try {
+                await page.setContent('<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><body style="font-size:22px"><input id="outside" type="range"></body>');
+                await page.addStyleTag({content:readFileSync(join(__dirname,'../library-shelf.css'),'utf8')});
+                // Hostile host theme simulates the oversized painted range in the report.
+                await page.addStyleTag({content:`input[type=range] {appearance:auto!important;background:#252525!important;border:4px ridge #999!important;border-radius:20px!important;box-shadow:0 0 3px black!important;height:34px!important}
+                input[type=range]::-webkit-slider-runnable-track {background:#111!important;height:14px!important;border:2px solid white!important}
+                input[type=range]::-webkit-slider-thumb {background:#888!important;width:24px!important;height:24px!important}
+                h1,h2,h3 {font-size:32px!important;line-height:1!important}`});
+                await page.addScriptTag({content:libraryFixtureScript()});
+                for (const theme of ['mac','blackberry','ebook','antique']) {
+                    await page.evaluate(theme=>{
+                        window.fixture?.close({force:true});
+                        window.currentTheme=theme;window.size=44;window.saves=0;window.themeWrites=0;window.loads=0;
+                        let mode='timeline',kind='memory';
+                        const entries={1:{uid:1,order:1,comment:'A very long record heading that wraps naturally',content:'Timeline: 2025-10-18\n\nA sample long story for the reader. '.repeat(24),constant:true}};
+                        window.fixture=window.createStandaloneLibrary({document,listBooks:()=>['Journal'],linkedBooks:()=>new Set(['Journal']),
+                            loadBook:async()=>{window.loads++;return {entries}},loadTranslations:async()=>{},translationFor:()=>null,notify:()=>{},
+                            getTheme:()=>window.currentTheme,setTheme:async value=>{window.themeWrites++;window.currentTheme=value},
+                            getLauncherSize:()=>window.size,setLauncherSize:async value=>{window.saves++;window.size=value},
+                            getWindowSize:()=>({width:Math.min(innerWidth-20,820),height:680}),
+                            getType:()=>kind,setType:(_book,value)=>{kind=value},
+                            getMemoryView:()=>mode,setMemoryView:async value=>{mode=value},
+                            renderReadMarkdown:(target,text)=>{const h=document.createElement('h1');h.textContent='Markdown heading';const p=document.createElement('p');p.textContent=text;target.append(h,p)},
+                        });window.fixture.open();
+                    },theme);
+                    const top=page.locator('.slb-library-top');
+                    await top.locator('[data-action="settings"]').click();
+                    const panel=top.locator('#slb-library-settings-panel');
+                    const slider=panel.locator('#slb-library-launcher-level');
+                    assert.ok(await slider.isVisible());
+                    assert.equal(await top.locator('.slb-library-header-actions select').count(),0);
+                    assert.equal(await panel.locator('select').count(),3);
+                    const geometry=await panel.evaluate(el=>{
+                        const range=el.querySelector('#slb-library-launcher-level'),s=getComputedStyle(range);
+                        const picker=el.querySelector('#slb-library-theme-mode');
+                        const rows=[...el.querySelectorAll('.slb-library-launcher-level-setting,.slb-library-appearance,.slb-library-shelf-rows-setting,.slb-library-memory-view-setting')];
+                        const bounds=el.getBoundingClientRect();
+                        return {appearance:s.appearance,height:range.getBoundingClientRect().height,background:s.backgroundColor,border:s.borderTopWidth,shadow:s.boxShadow,
+                            order:range.closest('.slb-library-launcher-level-setting').nextElementSibling===picker.parentElement,
+                            overflow:el.scrollWidth-el.clientWidth,controls:rows.map(r=>{const c=r.querySelector('select,input');const b=c.getBoundingClientRect();return [b.left,b.right,b.top,b.bottom]}),
+                            bounds:[bounds.left,bounds.right,bounds.top,bounds.bottom]};
+                    });
+                    assert.equal(geometry.appearance,'none',JSON.stringify(geometry));
+                    assert.equal(geometry.background,'rgba(0, 0, 0, 0)');
+                    assert.equal(geometry.border,'0px');
+                    assert.equal(geometry.shadow,'none');
+                    assert.equal(geometry.height,24);
+                    assert.equal(geometry.order,true);
+                    assert.ok(geometry.overflow<=1);
+                    for(const box of geometry.controls) assert.ok(box[0]>=geometry.bounds[0]&&box[1]<=geometry.bounds[1]+1,JSON.stringify(geometry));
+                    assert.ok(geometry.controls.every(b=>Math.abs(b[0]-geometry.controls[0][0])<=1&&Math.abs(b[1]-geometry.controls[0][1])<=1),JSON.stringify(geometry));
+                    await slider.focus();await slider.press('End');
+                    await page.waitForFunction(()=>window.size===80&&window.saves===1);
+                    await slider.press('Home');
+                    await page.waitForFunction(()=>window.size===28&&window.saves===2);
+                    // Theme switch remains a single explicit persisted action, without a book load.
+                    await panel.locator('#slb-library-theme-mode').selectOption(theme==='mac'?'ebook':'mac');
+                    await page.waitForFunction(()=>window.themeWrites===1);
+                    assert.equal(await page.evaluate(()=>window.loads),0);
+                    await panel.locator('#slb-library-theme-mode').selectOption(theme);
+                    await page.waitForFunction(()=>window.themeWrites===2);
+                    await top.locator('[data-action="settings"]').click();
+                    assert.equal(await page.evaluate(()=>window.fixture.openEntry('Journal','1')),true);
+                    const heading=page.locator('.slb-library-memory-record-heading').first();
+                    const record=await heading.evaluate(el=>{
+                        const date=el.querySelector('.slb-library-memory-date'),h=el.querySelector('h3');
+                        const d=date.getBoundingClientRect(),t=h.getBoundingClientRect(),r=el.closest('.slb-library-memory-record');
+                        const rb=r.getBoundingClientRect(),dot=getComputedStyle(r,'::before');
+                        const body=r.querySelector('.slb-library-prose');
+                        const proseSize=parseFloat(getComputedStyle(body).fontSize);
+                        const markdownHeading=body.querySelector('h1');
+                        return {title:parseFloat(getComputedStyle(h).fontSize),weight:getComputedStyle(h).fontWeight,proseSize,
+                            markdownSize:parseFloat(getComputedStyle(markdownHeading).fontSize),
+                            dateBottom:d.bottom,titleTop:t.top,dotRight:rb.left+parseFloat(dot.left)+parseFloat(dot.width),dateLeft:d.left};
+                    });
+                    assert.ok(record.title<=record.proseSize+2.1&&record.title>=record.proseSize,JSON.stringify(record));
+                    assert.equal(record.weight,'700');
+                    assert.ok(record.dateBottom<=record.titleTop+0.5,JSON.stringify(record));
+                    assert.ok(record.dotRight<=record.dateLeft-4,JSON.stringify(record));
+                    assert.ok(record.markdownSize<=record.proseSize*1.09,JSON.stringify(record));
+                    await page.evaluate(()=>window.fixture.close({force:true}));
+                }
+            } finally { await page.close(); }
+        }
+    } finally { await browser.close(); }
+});

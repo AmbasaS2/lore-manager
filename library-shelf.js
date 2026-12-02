@@ -1166,7 +1166,6 @@ export function createStandaloneLibrary({
         }
         themeMode.setAttribute('aria-label', uiText("테마"));
         appearance.append(appearanceLabel, themeMode);
-        headerActions.prepend(appearance);
         const settingsPanel = element(doc, 'aside', 'slb-library-settings-panel');
         settingsPanel.id = 'slb-library-settings-panel';
         settingsPanel.hidden = true;
@@ -1222,7 +1221,7 @@ export function createStandaloneLibrary({
             uiText("현재 캐릭터에 연결된 로어북만 보기")));
         const linkedHint = element(doc, 'small', 'slb-library-linked-hint',
             uiText("연결된 로어북이 없으면 모든 책이 표시됩니다."));
-        settingsPanel.append(settingsHeading, launcherLevelRow, shelfRowsLabel, memoryViewLabel, linkedLabel, linkedHint);
+        settingsPanel.append(settingsHeading, launcherLevelRow, appearance, shelfRowsLabel, memoryViewLabel, linkedLabel, linkedHint);
         navigation.append(navTop, navTools);
         const body = element(doc, 'main', 'slb-library-body');
         const screen = element(doc, 'div', 'slb-library-screen-scroll');
