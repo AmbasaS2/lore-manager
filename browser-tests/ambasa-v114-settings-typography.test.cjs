@@ -161,6 +161,18 @@ test('activation marks stay immediately before entry titles across four skins an
                             }
                         };
                         await check();
+                        if(kind!=='people') {
+                            const tools=page.locator('.slb-library-detail .slb-library-reader-tools').first();
+                            if(await tools.count()) {
+                                const g=await tools.evaluate(el=>{
+                                    const a=el.querySelector('.slb-library-view-toggle').getBoundingClientRect();
+                                    const b=el.querySelector('.slb-library-more-tools').getBoundingClientRect();
+                                    const row=el.getBoundingClientRect();
+                                    return {a:a.height,b:b.height,dy:Math.abs(a.top-b.top),gap:b.left-a.right,right:Math.abs(row.right-b.right),inside:a.left>=row.left-1};
+                                });
+                                assert.ok(g.a===24 && g.b===24 && g.dy<=1 && g.gap>=0 && g.gap<=5 && g.right<=1 && g.inside,JSON.stringify({theme,kind,mode,width,g}));
+                            }
+                        }
                         if(kind==='world') {
                             const layout=await page.locator('.slb-library-detail-world').first().evaluate(el=>{
                                 const head=el.querySelector('.slb-library-detail-head').getBoundingClientRect(), pages=el.querySelector('.slb-library-pages').getBoundingClientRect(), box=el.getBoundingClientRect();
