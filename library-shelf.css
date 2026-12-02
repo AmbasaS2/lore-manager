@@ -9383,21 +9383,20 @@
     inset-inline-start: -4px;
     top: calc(var(--slb-memory-record-top) + (var(--slb-memory-date-line) - 7px) / 2);
 }
-#slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-prose.is-markdown :is(h1,h2,h3,h4,h5,h6) {
-    font-size: 1em !important;
-    font-weight: 700 !important;
-    line-height: 1.4 !important;
-    margin: .4em 0 .2em;
-}
-#slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-prose.is-markdown :is(h1,h2) {
-    font-size: 1.08em !important;
-}
-#slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-prose.is-markdown :is(h3,h4) {
-    font-size: 1.03em !important;
-}
+/* Markdown subheadings remain distinct by weight, not oversized type.
+   The bounded timeline preview follows the same scale as the full reader. */
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-prose.is-markdown :is(h1,h2,h3,h4,h5,h6),
 #slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-memory-preview .slb-library-preview-heading {
-    font-size: 1.08em;
-    font-weight: 700;
+    font-size: .95em !important;
+    font-weight: 600 !important;
+    line-height: 1.4 !important;
+}
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-prose.is-markdown :is(h1,h2,h3,h4,h5,h6) {
+    margin: .35em 0 .15em;
+}
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame :is(.slb-library-prose.is-markdown,.slb-library-memory-preview) :is(strong,b):not(.slb-library-preview-heading) {
+    font-size: inherit !important;
+    font-weight: 600 !important;
 }
 
 /* Compact body flow on all four skins; no extra layout reads or state. */

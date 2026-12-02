@@ -17,14 +17,14 @@ test('gear-only theme selector, isolated slider and compact nonoverlapping headi
                 await page.addStyleTag({content:`input[type=range] {appearance:auto!important;background:#252525!important;border:4px ridge #999!important;border-radius:20px!important;box-shadow:0 0 3px black!important;height:34px!important}
                 input[type=range]::-webkit-slider-runnable-track {background:#111!important;height:14px!important;border:2px solid white!important}
                 input[type=range]::-webkit-slider-thumb {background:#888!important;width:24px!important;height:24px!important}
-                h1,h2,h3 {font-size:32px!important;line-height:1!important}`});
+                h1,h2,h3,h4,h5,h6,strong,b {font-size:32px!important;font-weight:900!important;line-height:1!important}`});
                 await page.addScriptTag({content:libraryFixtureScript()});
                 for (const theme of ['mac','blackberry','ebook','antique']) {
                     await page.evaluate(theme=>{
                         window.fixture?.close({force:true});
                         window.currentTheme=theme;window.size=44;window.saves=0;window.themeWrites=0;window.loads=0;
                         let mode='timeline',kind='memory';
-                        const entries={1:{uid:1,order:1,comment:'A very long record heading that wraps naturally',content:'Timeline: 2025-10-18\n\nA sample long story for the reader. '.repeat(24),constant:true}};
+                        const entries={1:{uid:1,order:1,comment:'A very long record heading that wraps naturally',content:'Timeline: 2025-10-18\n\n## Marchetti\n**Role**: A sample long story for the reader. ' + 'A sample long story. '.repeat(24),constant:true}};
                         window.fixture=window.createStandaloneLibrary({document,listBooks:()=>['Journal'],linkedBooks:()=>new Set(['Journal']),
                             loadBook:async()=>{window.loads++;return {entries}},loadTranslations:async()=>{},translationFor:()=>null,notify:()=>{},
                             getTheme:()=>window.currentTheme,setTheme:async value=>{window.themeWrites++;window.currentTheme=value},
@@ -32,7 +32,7 @@ test('gear-only theme selector, isolated slider and compact nonoverlapping headi
                             getWindowSize:()=>({width:Math.min(innerWidth-20,820),height:680}),
                             getType:()=>kind,setType:(_book,value)=>{kind=value},
                             getMemoryView:()=>mode,setMemoryView:async value=>{mode=value},
-                            renderReadMarkdown:(target,text)=>{const h=document.createElement('h1');h.textContent='Markdown heading';const p=document.createElement('p');p.textContent=text;target.append(h,p)},
+                            renderReadMarkdown:(target,text)=>{for(let i=1;i<=6;i++){const h=document.createElement('h'+i);h.textContent='Markdown heading '+i;target.append(h)}const p=document.createElement('p');const b=document.createElement('strong');b.textContent='Role';p.append(b, text);target.append(p)},
                         });window.fixture.open();
                     },theme);
                     const top=page.locator('.slb-library-top');
@@ -83,13 +83,23 @@ test('gear-only theme selector, isolated slider and compact nonoverlapping headi
                         const markdownHeading=body.querySelector('h1');
                         return {title:parseFloat(getComputedStyle(h).fontSize),weight:getComputedStyle(h).fontWeight,proseSize,
                             markdownSize:parseFloat(getComputedStyle(markdownHeading).fontSize),
+                            markdownHeadings:[...body.querySelectorAll('h1,h2,h3,h4,h5,h6')].map(n=>({size:parseFloat(getComputedStyle(n).fontSize),weight:getComputedStyle(n).fontWeight})),
+                            boldSize:parseFloat(getComputedStyle(body.querySelector('strong')).fontSize),
                             dateBottom:d.bottom,titleTop:t.top,dotRight:rb.left+parseFloat(dot.left)+parseFloat(dot.width),dateLeft:d.left};
                     });
                     assert.ok(record.title<=record.proseSize+2.1&&record.title>=record.proseSize,JSON.stringify(record));
                     assert.equal(record.weight,'700');
                     assert.ok(record.dateBottom<=record.titleTop+0.5,JSON.stringify(record));
                     assert.ok(record.dotRight<=record.dateLeft-4,JSON.stringify(record));
-                    assert.ok(record.markdownSize<=record.proseSize*1.09,JSON.stringify(record));
+                    assert.ok(record.markdownHeadings.every(h=>Math.abs(h.size-record.proseSize*.95)<.1 && h.weight==='600'),JSON.stringify(record));
+                    assert.ok(Math.abs(record.boldSize-record.proseSize)<.1,JSON.stringify(record));
+                    const preview=await heading.evaluate(el=>{
+                        const p=el.closest('.slb-library-memory-record').querySelector('.slb-library-memory-preview');
+                        const h=p.querySelector('.slb-library-preview-heading'), b=p.querySelector('strong:not(.slb-library-preview-heading)');
+                        return {body:parseFloat(getComputedStyle(p).fontSize),heading:parseFloat(getComputedStyle(h).fontSize),
+                            weight:getComputedStyle(h).fontWeight,bold:parseFloat(getComputedStyle(b).fontSize)};
+                    });
+                    assert.ok(Math.abs(preview.heading-preview.body*.95)<.1 && preview.weight==='600' && Math.abs(preview.bold-preview.body)<.1,JSON.stringify(preview));
                     const chrome = await page.locator('.slb-library-reader-frame').evaluate(frame=>{
                         const nav=frame.querySelector('.slb-library-navigation');
                         const controls=[...nav.querySelectorAll('.slb-library-nav-tools button,.slb-library-nav-tools select')].filter(el=>el.getClientRects().length);
