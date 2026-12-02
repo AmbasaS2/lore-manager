@@ -86,7 +86,7 @@ test('Chromium 4 themes x 4 readers x 3 widths: pager, settings layer and mini l
                         }, { kind });
                         const context = width + 'px ' + theme + '/' + kind;
                         assert.ok(result.safePager, context + ' pager overlaps: ' + JSON.stringify(result));
-                        assert.ok(result.typeWidth >= 79 && result.typeWidth <= 85,
+                        assert.ok(result.typeWidth >= 75 && result.typeWidth <= 77,
                             context + ' select width: ' + result.typeWidth);
                         assert.ok(result.arrowsVisible, context + ' sort arrows missing');
                         assert.ok(result.settingsFront, context + ' settings behind toolbar');

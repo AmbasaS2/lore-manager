@@ -147,18 +147,54 @@ export function memoryTimelinePreview(content, title = '') {
     return { date, text: preview, body };
 }
 
-// Collapsed timeline previews are intentionally a tiny, inert inline subset.
+// Collapsed timeline previews are intentionally a tiny, inert subset.
 export function appendTimelinePreviewInline(target, source) {
     // The caller supplies the existing <=100-code-point excerpt (+ ellipsis).
-    // Render only paired inline delimiters; never parse HTML, mount images,
-    // create links, or invoke the full Markdown renderer on collapsed records.
+    // Recognize ATX headings without invoking the full Markdown renderer.
+    const heading = line => line.match(/^ {0,3}(#{1,6})[ \t]+(\S.*)$/u)
+        || line.match(/^ {0,3}(#{2,6})([\p{L}\p{N}].*)$/u);
+    const lines = source.split(/\r?\n/u);
+    if (!lines.some(line => heading(line))) {
+        appendTimelineInline(target, source);
+        return;
+    }
+    const doc = target.ownerDocument;
+    let fence = '';
+    for (const [index, line] of lines.entries()) {
+        if (index) target.append('\n');
+        const marker = line.match(/^ {0,3}(\x60{3,}|~{3,})/u)?.[1];
+        if (marker) {
+            if (!fence) fence = marker;
+            else if (marker[0] === fence[0] && marker.length >= fence.length
+                && /^ {0,3}(?:\x60{3,}|~{3,})[ \t]*$/u.test(line)) fence = '';
+            target.append(line);
+            continue;
+        }
+        if (fence) {
+            target.append(line);
+            continue;
+        }
+        const match = heading(line);
+        if (!match) {
+            appendTimelineInline(target, line);
+            continue;
+        }
+        const label = doc.createElement('strong');
+        label.className = 'slb-library-preview-heading';
+        appendTimelineInline(label, match[2].replace(/[ \t]+#+[ \t]*$/u, '').trimEnd());
+        target.append(label);
+    }
+}
+
+function appendTimelineInline(target, source) {
+    // Only safe paired inline delimiters: no HTML, images or links.
     const doc = target.ownerDocument;
     const styles = { '***': ['strong', 'em'], '___': ['strong', 'em'],
         '**': ['strong'], '__': ['strong'], '*': ['em'], '_': ['em'], '~~': ['del'] };
     const tokens = Array.from(source.matchAll(/\\[\\`*_~]|`+|\*+|_+|~+/gu), m =>
         ({ mark: m[0], start: m.index, end: m.index + m[0].length }));
     if (!tokens.length) {
-        target.textContent = source;
+        target.append(source);
         return;
     }
     const space = ch => !ch || /\s/u.test(ch);
