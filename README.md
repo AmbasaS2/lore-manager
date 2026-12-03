@@ -4,9 +4,7 @@ A fork of **[Lorebook Manager (로어북 매니저)](https://github.com/foreverh
 
 The original extension provides the foundation for lorebook editing, translation, token statistics and backups. This fork retains that foundation and adds an independent reading library, alternative display modes and changes suited to my own resource-constrained setup.
 
-**Current version:** 1.4.85-ambasa.123 · Based on upstream 1.4.85
-
-[한국어 안내 ↓](#korean) · [Four-extension guide / 4종 연동 설명서](docs/four-extensions-guide.md) · [Original project](https://github.com/foreverharibo-boop/lore-manager) · [Upstream documentation](docs/UPSTREAM_README.md) · [Fork development notes](AMBASA_FORK_NOTES.md)
+[한국어 안내 ↓](#korean) | [Four-extension guide / 4종 연동 설명서](docs/four-extensions-guide.md) | [Original project](https://github.com/foreverharibo-boop/lore-manager) | [Upstream documentation](docs/UPSTREAM_README.md) | [Fork development notes](AMBASA_FORK_NOTES.md)
 
 
 **One extension, two ways to use it.** Keep SillyTavern's native editor if you only want the independent library. Use the integrated editor if you also want the original batch-editing and translation tools.
@@ -16,286 +14,310 @@ The original extension provides the foundation for lorebook editing, translation
 1. Back up your SillyTavern data, settings and translations, particularly when switching from the original.
 2. Open SillyTavern's extension installer and enter:
    <code>https://github.com/AmbasaS2/lore-manager</code>
-3. Reload SillyTavern. Open **Extensions → 로어북 매니저** to configure the extension or use the **로어북 매니저 (Lorebook Manager)** item in the extension menu to open the library.
+3. Reload SillyTavern. Open **Extensions → Lorebook Manager** to configure the extension or use the **Lorebook Manager** item in the extension menu to open the library.
 
 > [!IMPORTANT]
 > Do not run the original and this fork together. Back up settings and translations, then replace only the extension code. Uninstalling the original through the extension manager deletes its translations and settings. Do not uninstall or reset data to migrate.
 
-- Originally based on SillyTavern 1.18; the current three-extension combination was tested on 1.19.1. Other versions and extension combinations may behave differently.
 - The extension follows SillyTavern's interface language automatically. Korean is unchanged; English, Japanese, Simplified Chinese, Traditional Chinese, and Spanish are available for the main settings, library, and editor controls. Some secondary messages use English fallback.
 
 ## Who is this for? ✍️(◔◡◔)
 
 - 📖 Anyone who wants to read lorebooks without opening the complicated World Info panel
-- 🔍 Anyone who wants to find a forgotten memory by title, keywords or body text (search both the original and saved translations!)
-- ⭐ Anyone with too many books who wants to see only those linked to the current character
-- 📖 Anyone who wants to resume reading, filter books, add tags and mark favorites
+- 🔍 Anyone who wants to find a forgotten memory by title, keywords or body text (both original text and saved translations are searchable!)
+- ⭐ Anyone with too many books who wants to see only the lorebooks linked to the current character
+- 📖 Anyone who wants to resume reading or needs filters, tags and favorites
 - 🎨 Anyone who wants to read each lorebook in a suitable format and theme
-- 🌐 Anyone who wants to translate not just bodies, but also titles and trigger keywords, translate multiple books at once, and edit originals and translations separately
+- 🌐 Anyone who wants to translate bodies, titles and trigger keywords, translate several books at once, or edit originals and translations separately
 - 🛠️ Anyone who wants to change activation settings for several entries at once
 - ⚡ Anyone who needs a (reasonably) lightweight extension for a low-powered device
 
 ## ⚡ Quick start
 
-**Extensions menu to the left of the chat input → Lorebook Manager → choose a lorebook → choose a reading format → select an entry title!**
+Extensions menu to the left of the chat input → Lorebook Manager<br />
+Open a lorebook, choose a reading format, and select the entry you want to read!
 
-Looking for a particular lore entry?  
-Enter a term in the shelf search field and press Enter. Inside a book, choose **Search**.
+Looking for a particular lore entry?<br />
+Enter a term in the shelf search field and press Enter.<br />
+Inside a book, choose **Search**.
 
 ## 📖 How to use
 
-> The library screenshots show the .114 extension with synthetic books in Korean and English. Unchanged settings and editor illustrations retain their existing captures.
+The illustrations use example data and the extension's UI rendered at mobile width. Your theme and settings may differ.
 
 ### ① Choose whether to use only the library or change the World Info panel too
 
-#### Display / advanced settings (화면/고급 설정)
+#### Display / advanced settings
 
 Extensions settings → Lorebook Manager → Display / advanced settings
 
-- **Native SillyTavern display (실리태번 기본 화면):** keep the original editor and use only the separate library.
-- **Integrated editor (로어북 매니저 통합 화면):** editing, translation and bulk editing on one screen.
-- **Foldy integration (Foldy 연동 화면):** when using Foldy.
+- **Native SillyTavern editor:** keep the original editor and use the standalone library separately.
+- **Integrated Lorebook Manager:** editing, translation and bulk editing on one screen.
+- **Foldy integration:** when using Foldy.
 
-You can open the independent library from the extensions menu in any mode. The original extension's editing, translation, token counting and backup tools are still available by choosing the appropriate mode.
+You can open the library from the extensions menu in any mode.<br />
+The original extension's editing, translation, token counting and backup tools are still available!
 
 ---
 
-### ② Open the library and choose a book
+### ② Decorate your lore library!
 
-Extensions menu to the left of the chat input → **Lorebook Manager (로어북 매니저)**
+Shelf gear → **Theme**<br />
+The same book feels different in each theme!<br />
+Choose the theme in the gear settings, just below the minimized button size slider.
 
-<p align="left"><img src="assets/readme/v10/en-shelf-mac.webp" alt="독립 서재 / Lore library" width="440" /></p>
+The window title bar (minimize, settings, close) stays fixed.<br />
+The book title, search, contents, body and page controls scroll together below it.<br />
+BlackBerry stays within a maximum width of 350px, while the other shelves adapt to the available width.
+
+#### 🍎 MacBook
+
+**Bookshelf**
+
+<p align="left"><img src="assets/readme/notion-guide/en/theme-mac-shelf.webp" alt="MacBook bookshelf" width="440" /></p>
+
+**When a book is open**
+
+<p align="left"><img src="assets/readme/notion-guide/en/theme-mac-reader.webp" alt="MacBook reader" width="440" /></p>
+
+#### 🌙 BlackBerry
+
+**Bookshelf**
+
+<p align="left"><img src="assets/readme/notion-guide/en/shelf-blackberry.webp" alt="BlackBerry bookshelf" width="440" /></p>
+
+**When a book is open**
+
+<p align="left"><img src="assets/readme/notion-guide/en/theme-blackberry.webp" alt="BlackBerry reader" width="440" /></p>
+
+#### 📖 E-book Library
+
+**Bookshelf**
+
+<p align="left"><img src="assets/readme/notion-guide/en/shelf-ebook.webp" alt="E-book Library bookshelf" width="440" /></p>
+
+**When a book is open**
+
+<p align="left"><img src="assets/readme/notion-guide/en/theme-ebook.webp" alt="E-book Library reader" width="440" /></p>
+
+#### 🕰️ Classic Archive
+
+**Bookshelf**
+
+<p align="left"><img src="assets/readme/notion-guide/en/shelf-antique.webp" alt="Classic Archive bookshelf" width="440" /></p>
+
+**When a book is open**
+
+<p align="left"><img src="assets/readme/notion-guide/en/theme-antique.webp" alt="Classic Archive reader" width="440" /></p>
+
+Themes and reading formats are independent.<br />
+All four reading formats are available in every theme.
+
+#### Make it fit your screen
+
+- Bookshelf rows: 1 / 2 / 3.
+- Drag the header to move the window; drag the bottom-right corner to resize it.
+- Minimize (-): collapse the library to a theme-specific button.<br />Drag the button to move it, and tap it to reopen the library at that position within the screen.<br />Minimize again to return to the original button position!
+- Minimized button size: adjust the seven-step slider in the library's own gear settings.
+- Reloading the same tab restores an open library as a small button.<br />Close (X) exits completely!
+- E-book Library covers: right-click or long-press to select an image.
+
+**Minimized icons**
+
+<p align="left"><img src="assets/readme/notion-guide/en/minimized-launchers.svg" alt="Minimized buttons for the four themes" width="440" /></p>
+
+<details>
+<summary>💡 Desktop and mobile window positions are remembered separately</summary>
+
+The library distinguishes narrow and wide layouts at 760px.<br />
+It remembers the last manually dragged position and size for each layout and restores them within the screen.<br />
+Automatic adjustments caused by screen size or the mobile keyboard are not saved.
+
+</details>
+
+---
+
+### ③ Open the library and choose a book
+
+Extensions menu to the left of the chat input → **Lorebook Manager**
+
+<p align="left"><img src="assets/readme/notion-guide/en/shelf-mac.webp" alt="Open the library" width="440" /></p>
 
 #### Search the library
 
-Type a title, keyword or phrase in the shelf search field and press Enter or the magnifier. Inside a book, choose **Search** to open its search field.
+Type a title, keyword or phrase in the shelf search field and press Enter or the magnifier.<br />
+Inside a book, choose **Search** to open its search field.
 
-Search the entire library or just the book you are reading. Saved translations are searchable too!
+Search the entire library or just the book you are reading.<br />
+Saved translations are searchable too!
 
 <details>
 <summary>💡 Search scope</summary>
 
 - Shelf magnifier: search original entries and saved translations across all books (up to 100 entry results).
 - **Search** inside a book searches its original entries and saved translations.
-- Typing alone does not start a search. The shelf search stays available; the in-book search can be closed with Esc.
+- Typing alone does not start a search.<br />The shelf search stays available, and the in-book search can be closed with Esc.
 
 </details>
 
 #### Too many books to find the right one?
 
-Use **Current character**, **All** or **Favorites** on the shelf. The gear at the upper right opens the shelf settings.
+Tap the gear at the upper right of the shelf.
 
-<p align="left"><img src="assets/readme/v10/en-library-settings.webp" alt="서재 설정 / Library settings" width="440" /></p>
+<p align="left"><img src="assets/readme/notion-guide/en/library-settings.webp" alt="Lorebook library settings" width="440" /></p>
 
-- **Tags / categories:** filter books as you like.
+- **Tags / categories:** show only the books you want.
 - **Favorites:** mark a book in its tag panel to show it first.
-- **Show only books linked to the current character:** shows all books when none are linked.
-- **Resume reading:** the shelf shows the last book and entry. Select it to reopen that UID and return to your position in a long entry.
+- **Show only books linked to current character:** shows all books if none are linked.
+- **Resume reading:** tap the book and entry title displayed on the shelf to return to the same entry.<br />Your reading position in a long entry is restored too.
 
 ---
 
-### ③ Choose a reading format that suits each book (whatever you like!)
+### ④ Choose a reading format that suits each book (whatever you like!)
 
-Open a book and choose a **reading format (보기 방식)**.
+Open a book and choose a **reading format**!
 
-#### 🗂️ Card file (카드파일)
+#### 🗂️ Card file
 
-<p align="left"><img src="assets/readme/v10/en-reading-general.webp" alt="카드파일 / Card file" width="440" /></p>
+<p align="left"><img src="assets/readme/notion-guide/en/reading-general.webp" alt="Card file" width="440" /></p>
 
 Recommended for character settings, relationships, rules and individual records.
 
-#### 📕 Memory (메모리)
+#### 📕 Memory
 
-<p align="left"><img src="assets/readme/v10/en-memory-format.webp" alt="메모리 / Memory" width="440" /></p>
+<p align="left"><img src="assets/readme/notion-guide/en/memory-format.webp" alt="Memory" width="440" /></p>
 
-A format for reading memories as the story unfolds.  
-Memory also supports three separate reading modes!
+A format for reading memories as the story unfolds.<br />
+(Memory also supports three separate reading modes!)
 
-#### 🌍 Encyclopedia (백과사전)
+#### 🌍 Encyclopedia
 
-<p align="left"><img src="assets/readme/v10/en-reading-world.webp" alt="백과사전 / Encyclopedia" width="440" /></p>
+<p align="left"><img src="assets/readme/notion-guide/en/reading-world.webp" alt="Encyclopedia" width="440" /></p>
 
-A wiki-like way to read information about places, organizations, history and the world.
+A wiki-like way to read information about the world, such as places, organizations and history.
 
-#### 👥 Character directory (인물록)
+#### 👥 People
 
-<p align="left"><img src="assets/readme/v10/en-reading-people.webp" alt="인물록 / Character directory" width="440" /></p>
+<p align="left"><img src="assets/readme/notion-guide/en/reading-people.webp" alt="People" width="440" /></p>
 
 A contact-list-like format for character settings and NPC relationships.
 
-Read any book in whichever format you prefer. Reading formats and sorting do not change the original lorebook data or injection order.
+Read any book in whichever format you prefer.<br />
+Reading formats and sorting do not change the original lorebook data or injection order.
 
 <details>
 <summary>📑 Contents and sorting</summary>
 
-- Display 5 / 10 / 20 entries at a time; click the page number to jump.
+- Display 5 / 10 / 20 entries at a time. Tap the page number to jump.
 - Order↑/↓ sorts by the actual Order value; Title↑/↓ sorts by title.
-- In Memory, Encyclopedia and Character directory, use the arrow next to Contents to collapse the list. The body stays in place.
+- In Memory, Encyclopedia and People, use the arrow next to Contents to collapse the list.<br />The body stays in place!
 
 </details>
 
 #### Three memory reading modes
 
-Choose the mode beside the reading format while a memory book is open, or use **Memory reading mode** in library settings.
+Shelf gear → Memory reading view: choose Timeline, Continuous or Page by page.
 
-**Timeline (타임라인, default)**
+**Timeline (default)**
 
-<p align="left"><img src="assets/readme/v10/en-memory-format.webp" alt="타임라인 전문 펼치기 / Timeline full text in place" width="440" /></p>
+<p align="left"><img src="assets/readme/notion-guide/en/memory-timeline-detail.webp" alt="Timeline records and full-entry reading" width="440" /></p>
 
-Quickly scan dates, titles and body previews. Dates are shown when recognized in the body or title; the reader does not automatically sort by date.
+Quickly scan dates, titles and body previews.<br />
+Dates are shown when recognized in the body or title.<br />
+The reader does not automatically sort by date.
 
-**Continuous journal (연속 기록장)**
+**Continuous**
 
-<p align="left"><img src="assets/readme/v10/en-memory-continuous.webp" alt="연속 기록장 / Continuous journal" width="440" /></p>
+<p align="left"><img src="assets/readme/notion-guide/en/memory-continuous.webp" alt="Continuous memory" width="440" /></p>
 
 Read the full text of consecutive events.
 
-**Page-by-page (페이지 넘김)**
+**Page by page**
 
-<p align="left"><img src="assets/readme/v10/en-memory-page.webp" alt="페이지 넘김 / Page-by-page" width="440" /></p>
+<p align="left"><img src="assets/readme/notion-guide/en/memory-page.webp" alt="Page-by-page reading" width="440" /></p>
 
 Turn pages as if reading a diary.
 
 <details>
 <summary>💡 How to use memory reading modes</summary>
 
-Timeline and Continuous journal use the count and sort controls next to Contents, and load more entries in batches of 5 / 10 / 20. In Timeline, click Read full text to expand the full body right there, and Collapse full text to return to the preview. Your preferred default mode is remembered.
+Timeline and Continuous use the count and sort controls next to Contents, and load more entries in batches of 5 / 10 / 20.<br />
+In Timeline, tap **Read full entry** to expand the full body right there.<br />
+Tap **Collapse full entry** to return to the preview.<br />
+Your preferred default view is remembered.
 
 </details>
 
 #### Read and edit originals and translations
 
-<p align="left"><img src="assets/readme/v10/en-library-reader.webp" alt="원문과 번역문 읽기 / Read originals and translations" width="440" /></p>
+<p align="left"><img src="assets/readme/notion-guide/en/library-reader.webp" alt="Read the original and saved translation" width="440" /></p>
 
-<p align="left"><img src="assets/readme/v10/en-library-reader-menu.webp" alt="로어 메뉴 / Entry actions" width="440" /></p>
+<p align="left"><img src="assets/readme/notion-guide/en/library-reader-menu.webp" alt="Entry actions" width="440" /></p>
 
-1. Select an entry to read its original or saved translation.
-2. The **… menu** lets you edit, translate, open the corresponding World Info entry or add a reference image. For many entries at once, use bulk translation in the extension settings!
-3. Open in World Info (로어북 바로가기) takes you to that entry in the SillyTavern World Info editor.
+1. Select an entry in a book to read its original or saved translation.
+2. The **... menu** lets you edit, translate, open the corresponding World Info entry or add a reference image.<br />For many entries at once, use bulk translation in the extension settings!
+3. **Open lorebook editor** takes you directly to the corresponding entry in the SillyTavern World Info editor.
 
-If the original editor cannot show the entry, clear its search filters. Foldy uses its own page navigation.
+If the original editor cannot show the entry, clear its search filters.<br />
+Foldy uses its own page navigation.
 
 ---
 
-### ④ Translation, bulk editing and token statistics (tokens are for control freaks)
+### ⑤ Translation, bulk editing and token statistics (tokens are for control freaks)
 
 #### Want to read lore in a different language?
 
-Extensions settings → Lorebook Manager → **Translation settings (번역 설정)**
+Extensions settings → Lorebook Manager → **Translation settings**
 
-<p align="left"><img src="assets/readme/guide/translation-settings-en-ko.svg" alt="번역 설정 / Translation settings" width="440" /></p>
+<p align="left"><img src="assets/readme/notion-guide/en/translation-settings.webp" alt="Translation settings" width="440" /></p>
 
 - Choose a dedicated AI connection profile or Google Translate.
 - Choose which fields to translate: body, title and trigger keywords.
-- Translate on open / retranslate when the original changes: enable only what you need.
+- Translate when opening an entry / retranslate when the original changes: enable only what you need.
 
 > **Translated titles and keywords are for reading.**
 >
-> Actual trigger keywords remain unchanged. Enable automatic reflection of translation edits into the original only if you also want to change the original.
+> Actual trigger keywords remain unchanged.<br />
+> Enable **Sync edits to translation back to original** only if you also want to change the original.
 
 <details>
 <summary>🌐 Translation details</summary>
 
-- AI output token limit: 512–65,536.
-- Connection test: check the selected profile.
+- AI output token limit: 512~65,536.
+- Test connection: check the selected profile.
 - Additional AI translation instructions: style, names and terminology.
 - Language badges: switch the configured original and translation language direction.
 - Translation display: show the saved translation instead of the original when available.
-- AI editing and keyword suggestions need an AI connection profile, even if you use Google Translate.
+- AI editing and keyword suggestions need an AI profile.<br />This also applies when using Google Translate.
 
 </details>
 
-#### Bulk lorebook translation (로어북 일괄 번역)
+#### Bulk lorebook translation
 
-Select multiple books and choose untranslated entries only or all entries. You can cancel while it is running.
+Select multiple books and choose untranslated entries only or all entries.<br />
+You can cancel while it is running.
 
-New AI translations, edits and keyword suggestions use AI requests. Eligible short entries are grouped in bulk AI translation; cost depends on the provider and content.
+New AI translations, edits and keyword suggestions use AI requests.<br />
+Eligible short entries are grouped in bulk AI translation.<br />
+Cost depends on the AI provider and content.
 
-#### Integrated editor display options (통합 화면 표시 옵션)
+#### Integrated editor display options
 
 Extensions settings → Lorebook Manager → Display / advanced settings → **Integrated editor display options**
 
-<p align="left"><img src="assets/readme/guide/integrated-display-en-ko.svg" alt="통합 화면 표시 옵션 / Integrated editor options" width="440" /></p>
+<p align="left"><img src="assets/readme/notion-guide/en/integrated-display.webp" alt="Integrated editor display options" width="440" /></p>
 
 Shared across desktop and mobile.
 
-- **Activation icons:** beside the entry title.
+- **Activation icons:** shown beside the entry title.
 - **Token statistics:** total, constant, selective and vectorized tokens and entry counts.
 - **Entry filters:** all / constant / keyword / vector.
 - **Bulk edit:** change position, depth, order, probability and activation settings for multiple entries, or translate/delete them.
 
 > Check your selection before deleting.
 >
-> These statistics describe saved lorebooks. For the estimated token count of lore verified as inserted in the current reply, use WorldInfo Info's inserted-lore token total or Lore Insight.
-
----
-
-### ⑤ Decorate your lore library!
-
-Shelf gear → **Theme (테마)**  
-The same book feels different in each theme! Choose the theme in the gear settings, just below the launcher-size slider. The window title bar stays fixed; the book heading, search, contents, body and page controls share one continuous scroll area. BlackBerry stays within a 350px portrait chassis; the other shelves use the available width.
-
-#### 🍎 MacBook (맥북)
-
-**Bookshelf**
-
-<p align="left"><img src="assets/readme/v10/en-shelf-mac.webp" alt="🍎 MacBook (맥북) / 서가" width="440" /></p>
-
-**When a book is open**
-
-<p align="left"><img src="assets/readme/v10/en-reading-general.webp" alt="🍎 MacBook (맥북) / 열람" width="440" /></p>
-
-#### 🌙 BlackBerry (블랙베리)
-
-**Bookshelf**
-
-<p align="left"><img src="assets/readme/v10/en-shelf-blackberry.webp" alt="🌙 BlackBerry (블랙베리) / 서가" width="440" /></p>
-
-**When a book is open**
-
-<p align="left"><img src="assets/readme/v10/en-theme-blackberry.webp" alt="🌙 BlackBerry (블랙베리) / 열람" width="440" /></p>
-
-#### 📖 E-book Library (E북 서재)
-
-**Bookshelf**
-
-<p align="left"><img src="assets/readme/v10/en-shelf-ebook.webp" alt="📖 E-book Library (E북 서재) / 서가" width="440" /></p>
-
-**When a book is open**
-
-<p align="left"><img src="assets/readme/v10/en-theme-ebook.webp" alt="📖 E-book Library (E북 서재) / 열람" width="440" /></p>
-
-#### 🕰️ Classic Archive (클래식 아카이브)
-
-**Bookshelf**
-
-<p align="left"><img src="assets/readme/v10/en-shelf-antique.webp" alt="🕰️ Classic Archive (클래식 아카이브) / 서가" width="440" /></p>
-
-**When a book is open**
-
-<p align="left"><img src="assets/readme/v10/en-theme-antique.webp" alt="🕰️ Classic Archive (클래식 아카이브) / 열람" width="440" /></p>
-
-Themes and reading formats are independent. All four reading formats are available in every theme.
-
-#### Make it fit your screen
-
-- Bookshelf rows: 1 / 2 / 3.
-- Drag the header to move the window; drag the bottom-right corner to resize.
-- **− Minimize:** collapse to a theme-specific button. Drag it to move it, click to reopen the library at that position within the screen, and minimize again to return to the saved button position.
-- Minimized button size: adjust the seven-step slider in the library's own gear settings.
-- Reloading the same tab restores an open library as a small button. **×** closes it completely!
-- E-book Library covers: right-click or long-press to select an image.
-
-**Minimized icons**
-
-<p align="left"><img src="assets/readme/guide/minimized-launchers-en-ko.svg" alt="최소화 아이콘 / Minimized icons" width="440" /></p>
-
-<details>
-<summary>💡 Desktop and mobile window positions are remembered separately</summary>
-
-The library distinguishes narrow and wide layouts at 760px. It remembers the last manually dragged position and size for each layout and restores them within the screen. Automatic adjustments caused by screen size or the mobile keyboard are not saved.
-
-</details>
+> These statistics describe saved lorebooks.<br />
+> For the estimated token count of lore verified as inserted in the current reply, use WorldInfo Info's inserted-lore token total or Lore Insight.
 
 ---
 
@@ -303,14 +325,16 @@ The library distinguishes narrow and wide layouts at 760px. It remembers the las
 
 > **Does exporting the original lorebook also save its translations? No!**
 >
-> Original JSON ZIP export and backups containing translations are separate. Back up precious translations separately. I'm more of a “just translate it again and call it a day” person, though.
+> Original JSON ZIP export and backups containing translations are separate.<br />
+> Back up precious translation records separately.<br />
+> I'm more of a "just translate it again and call it a day" person, though.
 
-Extensions settings → Lorebook Manager → **Lorebook backup (로어북 백업)**
+Extensions settings → Lorebook Manager → **Lorebook backup**
 
 #### Back up
 
 - Back up now: save the currently selected book.
-- Automatic backup: when opening a book, after three minutes without further edits, or after 30 minutes of continuous editing (off by default). Identical content is not backed up twice.
+- Automatic backup: when opening a book, after three minutes without further edits, or after 30 minutes of continuous editing (off by default).<br />Identical content is not backed up twice.
 - Import / export all backups: transfer browser-local backups as JSON.
 
 The browser retains the latest 20 backups across all books combined.
@@ -339,46 +363,65 @@ Translations are stored in separate JSON files in the server's user directory, r
 
 > **Reset is not an update button!**
 >
-> Reset translations clears translation records; reset backups clears the backups in that browser; reset all data clears extension settings, translations, backups and cache. Original lorebooks are kept, but recovery records may be lost. Never reset data to switch versions.
+> Reset translations clears translation records.<br />
+> Reset backups clears the backups stored in that browser.<br />
+> Reset all data clears extension settings, translations, backups and cache.<br />
+> Original lorebooks are kept, but recovery records may be lost.<br />
+> Do not reset data to update the extension.
 
 <details>
 <summary>⚡ How Lorebook Manager (Sloth) stays lightweight</summary>
 
-Existing translations are archived and verified before migration to separate JSON files, so saving settings does not repeatedly process every translation. The library reads books on demand and paginates lists. The native editor reuses up to two eligible recently visited pages. Actual improvements vary by device.
+Existing translations are archived and verified before migration to separate JSON files.<br />
+Saving settings does not repeatedly process every translation.<br />
+The library reads books on demand and displays lists in pages.<br />
+The native editor reuses up to two eligible recently visited pages.<br />
+Actual improvements vary by device.
 
 </details>
 
 ## 🧩 Works well with
 
-### [WorldInfo Info (Sloth) / 게으름뱅이 월드인포인포](https://github.com/AmbasaS2/SillyTavern-WorldInfoInfo)
+### [WorldInfo Info (Sloth)](https://github.com/AmbasaS2/SillyTavern-WorldInfoInfo)
 
-Use the floating book button in the chat to inspect lore verified as inserted in the current reply and its recorded activation reasons. Lore Insight shows estimated tokens by book and confirmed exclusion reasons.
+Use the floating book button in the chat to inspect **lore verified as inserted in the current reply and its recorded activation reasons**.<br />
+Lore Insight shows estimated tokens by book and confirmed exclusion reasons.
 
-**How does it work with Lorebook Manager?**  
-Enable WorldInfo Info's library link to open the exact entry in the independent library when clicking a verified inserted lore entry.
+**How does it work with Lorebook Manager?**<br />
+Enable WorldInfo Info's library link to open the exact entry in the standalone library when clicking a verified inserted lore entry.
 
-### [Memory Books (Sloth) / 게으름뱅이 메모리북](https://github.com/AmbasaS2/SillyTavern-MemoryBooks)
+### [Memory Books (Sloth)](https://github.com/AmbasaS2/SillyTavern-MemoryBooks)
 
-Collects memories in two lorebooks: Nexus and Memory. Optimized for sloths.
+Collects memories in **two lorebooks: Nexus and Memory**.<br />
+Optimized for sloths.
 
-**How does it work with Lorebook Manager?**  
-Read saved events in Memory mode and relationships or current state in Card file or Character directory. Read your saved memories like books.
+**How does it work with Lorebook Manager?**<br />
+Read saved events in Memory mode and relationships or current state in Card file or People.<br />
+Read your saved memories like books.
 
-### [Lorebook Ordering (Sloth) / 게으름뱅이 로어북 예산 관리기](https://github.com/AmbasaS2/SillyTavern-LorebookOrdering)
+### [Lorebook Ordering (Sloth)](https://github.com/AmbasaS2/SillyTavern-LorebookOrdering)
 
-Manage lorebook input budgets by setting book priorities and other options. Jev can select relevant memories for injection within budgets.
+Manage **lorebook input budgets** by setting book priorities and other options.<br />
+With Jev, **Jev can judge relevance and select entries for injection**.
 
-**How does it work with Lorebook Manager?**  
+**How does it work with Lorebook Manager?**<br />
 Lorebook Ordering manages what memories are injected; Lorebook Manager reads and manages what is stored.
+
+[Four-extension integration guide](docs/four-extensions-guide.md)
 
 All integrations are **optional**. Lorebook Manager works on its own!
 
+<details>
+<summary>Joint stability evidence and limits (2026-11-30)</summary>
+
 **Tested together (2026-11-30):** SillyTavern 1.19.1 / Chromium (desktop and 390px mobile width), Lorebook Manager 1.4.85-ambasa.104, STLO 2.2.4-ambasa.13, WorldInfo Info 1.7.1-ambasa.22. [Joint stability evidence and limits](docs/sloth-suite-stability-20261130.md). The STLO and Manager checkpoint version commits follow the verified runtime fixes. The tests use deterministic provider/vector fixtures, not live services. Real-device Safari/Termux and cross-device atomic writes are not certified; avoid simultaneous edits of the same book in separate tabs or devices.
+
+</details>
 
 ## Credits and license
 
-Original project: **로어북 매니저 / Lorebook Manager**  
-Original author and copyright: see the preserved [NOTICE](NOTICE).  
+Original project: **로어북 매니저 / Lorebook Manager**
+Original author and copyright: see the preserved [NOTICE](NOTICE).
 Original source: [Lorebook Manager](https://github.com/foreverharibo-boop/lore-manager)
 
 This fork is maintained by AmbasaS2 with the original author's permission. Thank you to the original author for sharing the extension and allowing me to adapt it.
@@ -392,7 +435,7 @@ Licensed under **AGPL-3.0-only**. See [LICENSE](LICENSE) and [NOTICE](NOTICE). T
 
 # 🦦 게으름뱅이 로어북 매니저
 
-<b>로어북 매니저: 게으름뱅이 설치하기</b>
+## 로어북 매니저: 게으름뱅이 설치하기
 
 [GitHub 다운로드](https://github.com/AmbasaS2/lore-manager)
 
@@ -400,30 +443,30 @@ Licensed under **AGPL-3.0-only**. See [LICENSE](LICENSE) and [NOTICE](NOTICE). T
 https://github.com/AmbasaS2/lore-manager
 ```
 
-기존 로어북 매니저와 동시에 실행하지 마세요! <br />설정, 번역 기록을 백업한 뒤 코드만 교체해 주세요. <br />(기존 로북매를 삭제하면 모든 번역문 및 설정이 삭제됩니다!)
+기존 로어북 매니저와 동시에 실행하지 마세요!<br />설정과 번역 기록을 백업한 뒤 코드만 교체해 주세요.<br />(기존 로북매를 삭제하면 모든 번역문과 설정이 삭제됩니다!)
 
 ## 이 확장, 누가 쓰면 좋을까? ✍️(◔◡◔)
 
-- 📖 로어북 읽기 위해 복잡한 월드 인포 탭 열기는 싫은 사람
+- 📖 로어북을 읽으려고 복잡한 월드 인포 탭을 열기 싫은 사람
 - 🔍 어디에 저장했는지 모르는 기억을 제목, 키워드, 본문으로 찾고 싶은 사람 (원문+저장 번역 검색 가능!)
-- ⭐ 책이 너무 많아서 캐릭터별 연동된 로어북만 별도로 보고 싶은 사람
+- ⭐ 책이 너무 많아서 현재 캐릭터에 연결된 로어북만 보고 싶은 사람
 - 📖 읽던 책을 이어 읽거나 필터, 태그, 즐겨찾기가 필요한 사람
 - 🎨 각각의 로어북을 형식에 맞는 테마로 읽고 싶은 사람
-- 🌐 본문뿐 아니라 제목과 호출 키워드도 번역하고, 여러 책을 일괄 번역하고, 원문과 번역문을 따로 수정하고 싶은 사람
+- 🌐 본문, 제목, 호출 키워드를 번역하고 여러 책을 일괄 번역하거나 원문과 번역문을 따로 수정하고 싶은 사람
 - 🛠️ 여러 항목의 발동 조건을 한꺼번에 바꾸고 싶은 사람
 - ⚡ 저사양 기기에 (나름) 최적화된 가벼운 확장이 필요한 사람
 
 ## ⚡ 간단 사용 설명
 
-입력창 왼쪽 확장 메뉴 → 로어북 매니저 → 읽고 싶은 로어북 누르기 → 보기 방식 선택 → 궁금한 로어 제목 누르기!
+입력창 왼쪽 확장 메뉴 → 로어북 매니저<br />읽고 싶은 로어북을 열고 보기 방식을 선택한 뒤, 궁금한 로어 제목을 누르세요!
 
-찾고 싶은 로어가 있다면?<br />서재 검색칸에 단어를 입력하고 Enter를 누르세요. 책 안에서는 **검색**을 누릅니다.
+찾고 싶은 로어가 있다면?<br />서재 검색칸에 단어를 입력하고 Enter를 누르세요.<br />책 안에서는 <b>검색</b>을 누릅니다.
 
 ## 📖 사용 설명서
 
-## ① 독립 서재만 쓸지, 월드인포 탭 자체도 바꿀지 정하기
+### ① 독립 서재만 쓸지, 월드인포 탭 자체도 바꿀지 정하기
 
-<b>화면/고급 설정</b>
+#### 화면/고급 설정
 
 확장 관리 → 로어북 매니저 → 화면/고급 설정
 
@@ -431,137 +474,206 @@ https://github.com/AmbasaS2/lore-manager
 - <b>로어북 매니저 통합 화면:</b> 편집, 번역, 일괄 편집을 한 화면에서
 - <b>Foldy 연동 화면:</b> Foldy를 함께 사용하는 경우
 
-어느 방식이든 확장 메뉴에서 서재를 열 수 있습니다. 원작의 편집, 번역, 토큰 계산, 백업 기능도 사용할 수 있어요!
+어느 방식이든 확장 메뉴에서 서재를 열 수 있습니다.<br />원작의 편집, 번역, 토큰 계산, 백업 기능도 사용할 수 있어요!
 
 ---
 
-## ② 서재 열고 책 고르기
+### ② 로어북 서재 꾸미기 로꾸!
+
+서가의 톱니바퀴 → <b>테마</b> 선택<br />같은 책도 분위기가 달라집니다!<br />테마는 톱니바퀴 설정의 최소화 버튼 크기 바로 아래에서 선택합니다.
+
+창 제목줄(최소화, 설정, 닫기)은 고정됩니다.<br />그 아래 책 제목, 검색, 목차, 본문, 페이지 이동은 함께 스크롤됩니다.<br />블랙베리 기기는 최대 350px를 유지하며 다른 서재는 사용할 수 있는 화면 너비에 맞춰 배치됩니다.
+
+#### 🍎 맥북
+
+<b>서가 화면</b>
+
+<p align="left"><img src="assets/readme/notion-guide/ko/theme-mac-shelf.webp" alt="theme-mac-shelf" width="440" /></p>
+
+<b>책을 열었을 때</b>
+
+<p align="left"><img src="assets/readme/notion-guide/ko/theme-mac-reader.webp" alt="theme-mac-reader" width="440" /></p>
+
+#### 🌙 블랙베리
+
+<b>서가 화면</b>
+
+<p align="left"><img src="assets/readme/notion-guide/ko/shelf-blackberry.webp" alt="shelf-blackberry" width="440" /></p>
+
+<b>책을 열었을 때</b>
+
+<p align="left"><img src="assets/readme/notion-guide/ko/theme-blackberry.webp" alt="theme-blackberry" width="440" /></p>
+
+#### 📖 E북 서재
+
+<b>서가 화면</b>
+
+<p align="left"><img src="assets/readme/notion-guide/ko/shelf-ebook.webp" alt="shelf-ebook" width="440" /></p>
+
+<b>책을 열었을 때</b>
+
+<p align="left"><img src="assets/readme/notion-guide/ko/theme-ebook.webp" alt="theme-ebook" width="440" /></p>
+
+#### 🕰️ 클래식 아카이브
+
+<b>서가 화면</b>
+
+<p align="left"><img src="assets/readme/notion-guide/ko/shelf-antique.webp" alt="shelf-antique" width="440" /></p>
+
+<b>책을 열었을 때</b>
+
+<p align="left"><img src="assets/readme/notion-guide/ko/theme-antique.webp" alt="theme-antique" width="440" /></p>
+
+테마와 보기 방식은 별개입니다. <br />모든 테마에서 네 가지 읽기 방식을 골라 쓸 수 있습니다.
+
+#### 내 화면에 맞게
+
+- 서가 표시 줄 수: 1 / 2 / 3줄
+- 상단을 끌어 위치 이동, 우측 하단 모서리를 끌어 크기 조절
+- 최소화(-): 테마마다 다른 작은 버튼으로 접기.<br />버튼을 끌어 위치를 옮기고 누르면 해당 위치를 기준으로 서재가 화면 안에 펼쳐집니다.<br />다시 접으면 원래 버튼 위치로 복귀!
+- 최소화 버튼 크기: 서재 자체 톱니바퀴 설정에서 7단계 슬라이더로 조절
+- 같은 탭을 새로고침하면 열려 있던 서재는 작은 버튼으로 복원됩니다.<br />닫기(X)는 완전히 종료!
+- E북 서재 표지: 우클릭 또는 꾹 눌러 이미지 지정
+
+<b>최소화 아이콘 이미지</b>
+
+<p align="left"><img src="assets/readme/notion-guide/ko/minimized-launchers.svg" alt="minimized-launchers" width="440" /></p>
+<details>
+<summary>💡 PC와 모바일의 창 위치를 따로 기억합니다</summary>
+
+760px 기준으로 좁은 화면과 넓은 화면을 구분합니다.<br />마지막으로 직접 드래그한 위치와 크기를 각각 기억하고 화면 안에서 복원해요.<br />화면 크기나 모바일 키보드 때문에 자동으로 조정된 위치는 저장하지 않습니다.
+</details>
+
+---
+
+### ③ 서재 열고 책 고르기
 
 입력창 왼쪽 확장 메뉴 → <b>로어북 매니저</b>
 
-<img src="assets/readme/v10/ko-shelf-mac.webp" width="440" alt="library" />
+<p align="left"><img src="assets/readme/notion-guide/ko/shelf-mac.webp" alt="shelf-mac" width="440" /></p>
 
-<b>서가에서 검색하기</b>
+#### 서가에서 검색하기
 
-서재 검색창에 제목, 키워드 또는 본문의 단어를 입력하고 돋보기나 Enter를 누르세요. 책 안에서는 **검색**을 눌러 검색창을 엽니다.
+서재 검색창에 제목, 키워드 또는 본문의 단어를 입력하고 돋보기나 Enter를 누르세요.<br />책 안에서는 <b>검색</b>을 눌러 검색창을 엽니다.
 
-서재 전체에서 찾거나, 읽고 있는 책 안에서만 찾을 수 있습니다. 저장된 번역도 검색 가능!
+서재 전체에서 찾거나 읽고 있는 책 안에서만 찾을 수 있습니다.<br />저장된 번역도 검색 가능!
 
 <details>
 <summary>💡 검색 범위?</summary>
 
 - 서가 돋보기: 전체 책의 원문+저장 번역 검색 (최대 100개 항목)
-- 책 안 **검색** 버튼은 현재 책의 원문과 저장 번역에서 검색합니다.
-- 입력 중 자동 검색하지 않습니다. 서재 검색창은 유지되며 책 내부 검색창은 Esc로 닫을 수 있습니다.
+- 책 안 <b>검색</b> 버튼은 현재 책의 원문과 저장 번역에서 검색합니다.
+- 입력 중 자동 검색하지 않습니다.<br />서재 검색창은 유지되며 책 내부 검색창은 Esc로 닫을 수 있습니다.
 </details>
 
-<b>책이 많아서 찾기 힘들다면?</b>
+#### 책이 많아서 찾기 힘들다면?
 
-서재 위에서 **현재 캐릭터**, **전체**, **즐겨찾기**를 고를 수 있어요. 오른쪽 위 톱니바퀴는 서재 설정을 엽니다.
+서가 오른쪽 위 톱니바퀴를 눌러 보세요.
 
-<img src="assets/readme/v10/ko-library-settings.webp" width="440" alt="library-settings" />
+<p align="left"><img src="assets/readme/notion-guide/ko/library-settings.webp" alt="로어북 서재 설정 확대" width="440" /></p>
 
 - <b>태그/분류:</b> 원하는 책만 모아 보기
 - <b>즐겨찾기:</b> 책의 태그 패널에서 지정하면 위쪽에 표시
 - <b>현재 캐릭터에 연결된 로어북만 보기:</b> 연결된 책이 없다면 전체 표시
-- <b>이어 읽기:</b> 서재에 표시된 책과 엔트리 제목을 누르면 같은 UID의 항목으로 돌아갑니다. 긴 항목에서는 읽던 본문 위치도 복원합니다.
+- <b>이어 읽기:</b> 서재에 표시된 책과 항목 제목을 누르면 같은 항목으로 돌아갑니다.<br />긴 항목에서는 읽던 본문 위치도 복원합니다.
 
 ---
 
-## ③ 책마다 어울리는 읽기 방식 선택하기 (취향대로!)
+### ④ 책마다 어울리는 읽기 방식 선택하기 (취향대로!)
 
-책을 열고 <b>보기 방식</b> 메뉴에서 골라 주세요
+책을 열고 <b>보기 방식</b> 메뉴에서 골라 주세요!
 
-<b>🗂️ 카드파일</b>
+#### 🗂️ 카드파일
 
-<img src="assets/readme/v10/ko-reading-general.webp" width="440" alt="reading-general" />
+<p align="left"><img src="assets/readme/notion-guide/ko/reading-general.webp" alt="reading-general" width="440" /></p>
 
-: 캐릭터 설정, 관계, 규칙, 개별 기록에 추천하는 분류 방식
+캐릭터 설정, 관계, 규칙, 개별 기록을 읽기에 추천하는 방식입니다.
 
-<b>📕 메모리</b>
+#### 📕 메모리
 
-<img src="assets/readme/v10/ko-memory-format.webp" width="440" alt="메모리 타임라인 보기" />
+<p align="left"><img src="assets/readme/notion-guide/ko/memory-format.webp" alt="memory-format" width="440" /></p>
 
-: 기억을 시간의 흐름에 따라 읽기 좋은 분류 방법<br />(메모리는 3가지의 별도 보기 방식을 지원합니다!)
+기억을 시간의 흐름에 따라 읽기 좋은 방식입니다.<br />(메모리는 별도로 3가지 보기 방식을 지원합니다!)
 
-<b>🌍 백과사전</b>
+#### 🌍 백과사전
 
-<img src="assets/readme/v10/ko-reading-world.webp" width="440" alt="reading-world" />
+<p align="left"><img src="assets/readme/notion-guide/ko/reading-world.webp" alt="reading-world" width="440" /></p>
 
-: 장소, 조직, 역사처럼 세계에 관한 정보를 위키처럼 읽기 좋은 분류 방식
+장소, 조직, 역사 등 세계관 정보를 위키처럼 읽기 좋은 방식입니다.
 
-<b>👥 인물록</b>
+#### 👥 인물록
 
-<img src="assets/readme/v10/ko-reading-people.webp" width="440" alt="reading-people" />
+<p align="left"><img src="assets/readme/notion-guide/ko/reading-people.webp" alt="reading-people" width="440" /></p>
 
-: 인물 설정과 주변 NPC의 관계를 연락처처럼 나열한 분류 방식
+인물 설정과 주변 NPC의 관계를 연락처처럼 정리해서 읽기 좋은 방식입니다.
 
-어떤 책이든 원하는 방식으로 읽으면 됩니다. <br />읽기 방식과 정렬은 실제 로어북 데이터나 주입 순서를 바꾸지 않습니다.
+어떤 책이든 원하는 방식으로 읽으면 됩니다.<br />읽기 방식과 정렬은 실제 로어북 데이터나 주입 순서를 바꾸지 않습니다.
 
 <details>
 <summary>📑 목차와 정렬 사용법</summary>
 
 - 5/10/20개씩 표시. 페이지 번호를 눌러 이동
 - Order↑/↓는 실제 순서값, 제목↑/↓는 제목 기준 정렬
-- 메모리, 백과사전, 인물록에서는 목차 제목의 화살표로 접을 수 있습니다. 본문은 그대로 유지!
+- 메모리, 백과사전, 인물록에서는 목차 제목의 화살표로 목차를 접을 수 있습니다.<br />본문은 그대로 유지!
 </details>
 
-<b>메모리 보기 방식 세 가지</b>
+#### 메모리 보기 방식 세 가지
 
-서재 톱니바퀴 → <b>메모리 보기 방식</b>
+서가 톱니바퀴 → 메모리 보기 방식에서 타임라인, 연속 기록장, 페이지 넘김을 고르세요.
 
 <b>타임라인 (기본)</b>
 
-<img src="assets/readme/v10/ko-memory-format.webp" width="440" alt="타임라인에서 펼친 기록" />
+<p align="left"><img src="assets/readme/notion-guide/ko/memory-timeline-detail.webp" alt="타임라인 기록과 전문 읽기 확대" width="440" /></p>
 
-날짜와 제목, 본문 미리보기만 빠르게 훑어봅니다. 날짜는 본문이나 제목에서 인식할 수 있을 때 표시되며, 날짜순으로 자동 정렬하지는 않습니다.
+날짜와 제목, 본문 미리보기만 빠르게 훑어봅니다.<br />날짜는 본문이나 제목에서 인식할 수 있을 때 표시됩니다.<br />날짜순으로 자동 정렬하지는 않습니다.
+
 <b>연속 기록장</b>
 
-<img src="assets/readme/v10/ko-memory-continuous.webp" width="440" alt="memory-continuous" />
+<p align="left"><img src="assets/readme/notion-guide/ko/memory-continuous.webp" alt="memory-continuous" width="440" /></p>
 
 사건의 본문 전문을 이어 읽습니다.
 
 <b>페이지 넘김</b>
 
-<img src="assets/readme/v10/ko-memory-page.webp" width="440" alt="memory-page" />
+<p align="left"><img src="assets/readme/notion-guide/ko/memory-page.webp" alt="memory-page" width="440" /></p>
 
 일기장을 펼치듯 한 페이지씩 넘기며 읽습니다.
 
 <details>
 <summary>💡 메모리 보기 조작법</summary>
 
-타임라인과 연속 기록장은 목차 옆 표시 개수와 정렬을 사용하며 5/10/20개씩 더 볼 수 있습니다. 타임라인에서 전문 읽기를 누르면 그 자리에서 본문 전문이 펼쳐지고, 전문 접기를 누르면 다시 미리보기로 돌아옵니다. 선택한 기본 보기를 기억합니다.
+타임라인과 연속 기록장은 목차 옆 표시 개수와 정렬을 사용하며 5/10/20개씩 더 볼 수 있습니다.<br />타임라인에서 <b>전문 읽기</b>를 누르면 그 자리에서 본문 전문이 펼쳐집니다.<br /><b>전문 접기</b>를 누르면 다시 미리보기로 돌아옵니다.<br />선택한 기본 보기를 기억합니다.
 </details>
 
-<b>원문과 번역문 읽기/수정하기</b>
+#### 원문과 번역문 읽기/수정하기
 
-<img src="assets/readme/v10/ko-library-reader.webp" width="440" alt="library-reader" />
+<p align="left"><img src="assets/readme/notion-guide/ko/library-reader.webp" alt="원문 보기 버튼과 항목 본문 확대" width="440" /></p>
 
-<img src="assets/readme/v10/ko-library-reader-menu.webp" width="440" alt="library-reader-menu" />
+<p align="left"><img src="assets/readme/notion-guide/ko/library-reader-menu.webp" alt="항목의 ... 메뉴 열기" width="440" /></p>
 
 1. 책 안에서 항목을 누르면 원문 또는 저장 번역을 읽을 수 있습니다.
-2. <b>… 메뉴</b>에서 수정, 번역, 월드 인포의 해당 항목 열기, 참고 이미지 추가 등 가능합니다.<br />많은 로어를 한번에 일괄 번역하는 경우 확장 관리에서 일괄 번역 기능을 사용해 주세요!
+2. <b>... 메뉴</b>에서 수정, 번역, 월드 인포의 해당 항목 열기, 참고 이미지 추가 등을 할 수 있습니다.<br />여러 로어를 한꺼번에 번역하려면 확장 관리의 일괄 번역 기능을 사용해 주세요!
 3. 로어북 바로가기를 누르면 실리태번 월드 인포 편집기의 해당 로어로 바로 이동합니다.
 
-원본 편집기에서 항목이 보이지 않으면 검색 필터를 해제하세요. Foldy 페이지 이동은 Foldy 기능을 따릅니다.
+원본 편집기에서 항목이 보이지 않으면 검색 필터를 해제하세요.<br />Foldy의 페이지 이동은 Foldy 기능을 따릅니다.
 
 ---
 
-## ④ 번역, 일괄 편집, 토큰 통계 (토큰은 통제광 전용 기능)
+### ⑤ 번역, 일괄 편집, 토큰 통계 (토큰은 통제광 전용 기능)
 
-<b>영어로 저장된 로어를 한글로 읽고 싶다면?</b>
+#### 영어로 저장된 로어를 한글로 읽고 싶다면?
 
 확장 관리 → 로어북 매니저 → <b>번역 설정</b>
 
-<img src="assets/readme/final/ko/actual-translation-settings-93.png" width="440" alt="번역 설정" />
+<p align="left"><img src="assets/readme/notion-guide/ko/translation-settings.webp" alt="translation-settings" width="440" /></p>
 
 - AI 전용 연결 프로필 또는 구글 번역 선택
 - 본문, 제목, 호출 키워드 중 번역할 대상 선택
 - 항목 열 때 자동 번역 / 원문 변경 시 재번역: 필요한 것만 켜기
 
-<b>번역 제목과 키워드는 읽기용입니다.</b>
-
-실제 호출 키워드는 바뀌지 않아요. 원문도 바꾸고 싶은 경우에만 번역 수정 시 원문 자동 반영을 켜세요.
+> <b>번역 제목과 키워드는 읽기용입니다.</b>
+>
+> 실제 호출 키워드는 바뀌지 않아요.<br />원문도 바꾸고 싶은 경우에만 번역 수정 시 원문 자동 반영을 켜세요.
 
 <details>
 <summary>🌐 번역 세부 설정</summary>
@@ -574,17 +686,17 @@ https://github.com/AmbasaS2/lore-manager
 - AI 수정과 키워드 추천은 AI 프로필이 필요합니다. <br />구글 번역을 사용할 때도 마찬가지입니다.
 </details>
 
-<b>로어북 일괄 번역</b>
+#### 로어북 일괄 번역
 
-일괄 번역에서 여러 책의 미번역 항목 또는 전체 항목을 선택하세요. 진행 중 취소할 수 있습니다.
+일괄 번역에서 여러 책의 미번역 항목 또는 전체 항목을 선택하세요.<br />진행 중 취소할 수 있습니다.
 
-새 AI 번역, 수정, 키워드 추천은 AI 요청을 사용합니다. 조건에 맞는 짧은 항목은 일괄 AI 번역 시 묶어서 처리하며 비용은 제공자와 내용에 따라 달라집니다.
+새 AI 번역, 수정, 키워드 추천에는 AI 요청이 사용됩니다.<br />조건에 맞는 짧은 항목은 일괄 AI 번역 시 묶어서 처리합니다.<br />비용은 AI 제공자와 내용에 따라 달라집니다.
 
-<b>통합 화면 표시 옵션</b>
+#### 통합 화면 표시 옵션
 
 확장 관리 → 로어북 매니저 → 화면/고급 설정 → <b>통합 화면 표시 옵션</b>
 
-<img src="assets/readme/final/ko/actual-integrated-display-93.png" width="440" alt="통합 화면 표시 옵션" />
+<p align="left"><img src="assets/readme/notion-guide/ko/integrated-display.webp" alt="integrated-display" width="440" /></p>
 
 PC와 모바일 공통입니다.
 
@@ -593,102 +705,35 @@ PC와 모바일 공통입니다.
 - <b>항목 필터:</b> 전체 / 상시 / 키워드 / 벡터
 - <b>일괄 편집:</b> 여러 항목의 위치, 깊이, 순서, 확률, 발동 설정 등을 변경하거나 번역/삭제
 
-삭제하기 전에 선택 범위를 확인하세요.
-
-여기서 보는 토큰은 저장된 로어북의 분량입니다. 이번 답변에 실제 주입된 것으로 확인된 로어의 추정 토큰 수는 월드인포인포의 주입 로어 토큰 합계 또는 로어 인사이트에서 확인해 주세요.
-
----
-
-## ⑤ 로어북 서재 꾸미기 로꾸!
-
-서가의 톱니바퀴 → <b>테마</b> 선택<br />같은 책도 분위기가 달라집니다! 테마는 톱니바퀴 설정의 최소화 버튼 크기 바로 아래에서 선택합니다. 창 제목줄(최소화·설정·닫기)은 고정되고, 그 아래 책 제목·검색·목차·본문·페이지 이동이 함께 스크롤됩니다. 블랙베리 기기는 최대 350px로 유지되며 다른 서재는 가용 너비에 맞춰 배치됩니다.
-
-<b>🍎 맥북</b>
-
-<b>서가 화면</b>
-
-<img src="assets/readme/v10/ko-shelf-mac.webp" width="440" alt="shelf-mac" />
-
-<b>책을 열었을 때</b>
-
-<img src="assets/readme/v10/ko-reading-general.webp" width="440" alt="theme-mac" />
-
-<b>🌙 블랙베리</b>
-
-<b>서가 화면</b>
-
-<img src="assets/readme/v10/ko-shelf-blackberry.webp" width="440" alt="shelf-blackberry" />
-
-<b>책을 열었을 때</b>
-
-<img src="assets/readme/v10/ko-theme-blackberry.webp" width="440" alt="theme-blackberry" />
-
-<b>📖 E북 서재</b>
-
-<b>서가 화면</b>
-
-<img src="assets/readme/v10/ko-shelf-ebook.webp" width="440" alt="shelf-ebook" />
-
-<b>책을 열었을 때</b>
-
-<img src="assets/readme/v10/ko-theme-ebook.webp" width="440" alt="theme-ebook" />
-
-<b>🕰️ 클래식 아카이브</b>
-
-<b>서가 화면</b>
-
-<img src="assets/readme/v10/ko-shelf-antique.webp" width="440" alt="shelf-antique" />
-
-<b>책을 열었을 때</b>
-
-<img src="assets/readme/v10/ko-theme-antique.webp" width="440" alt="theme-antique" />
-
-테마와 보기 방식은 별개입니다. <br />모든 테마에서 네 가지 읽기 방식을 골라 쓸 수 있습니다.
-
-<b>내 화면에 맞게</b>
-
-- 서가 표시 줄 수: 1 / 2 / 3줄
-- 상단을 끌어 위치 이동, 우측 하단 모서리를 끌어 크기 조절
-- − 최소화: 테마마다 다른 작은 버튼으로 접기. 버튼을 끌어 위치를 옮기고, 누르면 해당 위치를 기준으로 서재가 화면 안에 펼쳐집니다. 다시 접으면 원래 버튼 위치로 복귀!
-- 최소화 버튼 크기: 서재 자체 톱니바퀴 설정에서 7단계 슬라이더로 조절
-- 같은 탭을 새로고침하면 열려 있던 서재는 작은 버튼으로 복원됩니다. × 닫기는 완전히 종료!
-- E북 서재 표지: 우클릭 또는 꾹 눌러 이미지 지정
-
-<b>최소화 아이콘 이미지</b>
-
-<img src="assets/readme/final/ko/ui-minimized-launchers-ko-vertical-440.svg" width="440" alt="네 가지 테마의 최소화 버튼" />
-
-<details>
-<summary>💡 PC와 모바일의 창 위치를 따로 기억합니다</summary>
-
-760px 기준으로 좁은 화면과 넓은 화면을 구분합니다. 마지막으로 직접 드래그한 위치와 크기를 각각 기억하고 화면 안에서 복원해요. 화면 크기나 모바일 키보드 때문에 자동으로 조정된 위치는 저장하지 않습니다.
-</details>
+> 삭제하기 전에 선택 범위를 확인하세요.
+>
+> 여기서 보는 토큰은 저장된 로어북의 분량입니다.<br />이번 답변에 실제 주입된 것으로 확인된 로어의 추정 토큰 수는 월드인포인포의 주입 로어 토큰 합계 또는 로어 인사이트에서 확인해 주세요.
 
 ---
 
-## ⑥ 로어북과 번역 백업하기
+### ⑥ 로어북과 번역 백업하기
 
-<b>원본 로어북만 내보내면 번역도 저장될까요? 아니요!</b>
-
-원본 로어북 JSON ZIP 내보내기와 번역 포함 백업은 별개입니다. 소중한 번역 기록은 별도로 백업하셔야 합니다. 저는 재번역하면 장땡이라 생각하는 편이긴 합니다.
+> <b>원본 로어북만 내보내면 번역도 저장될까요? 아니요!</b>
+>
+> 원본 로어북 JSON ZIP 내보내기와 번역 포함 백업은 별개입니다.<br />소중한 번역 기록은 별도로 백업하셔야 합니다.<br />저는 재번역하면 장땡이라 생각하는 편이긴 합니다.
 
 확장 관리 → 로어북 매니저 → <b>로어북 백업</b>
 
-<b>백업하기</b>
+#### 백업하기
 
 - 지금 백업: 현재 선택한 책 저장
-- 자동 백업: 책을 열 때, 수정 후 3분 동안 추가 수정이 없을 때 또는 30분 동안 계속 수정했을 때 저장 (기본 꺼짐). 내용이 같으면 중복 백업하지 않습니다.
+- 자동 백업: 책을 열 때, 수정 후 3분 동안 추가 수정이 없을 때 또는 30분 동안 계속 수정했을 때 저장 (기본 꺼짐).<br />내용이 같으면 중복 백업하지 않습니다.
 - 가져오기 / 전체 백업 내보내기: 브라우저 보관본을 JSON으로 이동
 
 브라우저의 전체 책을 합쳐 최근 20개를 보관합니다.
 
-<b>복원하기</b>
+#### 복원하기
 
 - 현재 책으로 복원: 복원 직전 안전 백업 생성
 - 새 이름의 책으로 복원
 - 개별 JSON 내보내기
 
-<b>원본 파일만 내보내기</b>
+#### 원본 파일만 내보내기
 
 여러 로어북 선택 내보내기 / 모든 로어북 내보내기 → 원본 JSON ZIP
 
@@ -703,36 +748,37 @@ PC와 모바일 공통입니다.
 - 관련 보관/복구 파일
 </details>
 
-<b>초기화 버튼은 업데이트 버튼이 아닙니다!</b>
-
-번역본 초기화는 번역 기록, 백업 초기화는 해당 브라우저 보관본, 전체 데이터 초기화는 확장 설정, 번역, 백업, 캐시를 삭제합니다. 로어북 원문은 유지되지만 복구할 기록이 사라질 수 있어요. 버전 교체를 위해 초기화를 누르지 마세요.
+> <b>초기화 버튼은 업데이트 버튼이 아닙니다!</b>
+>
+> 번역본 초기화는 번역 기록을 삭제합니다.<br />백업 초기화는 해당 브라우저 보관본을 삭제합니다.<br />전체 데이터 초기화는 확장 설정, 번역, 백업, 캐시를 삭제합니다.<br />로어북 원문은 유지되지만 복구할 기록이 사라질 수 있어요.<br />업데이트를 위해 초기화를 누르지 마세요.
 
 <details>
 <summary>⚡ 게으름뱅이 로어북 매니저가 성능을 가볍게 유지하는 방식</summary>
 
-번역은 기존 기록 보관 및 검증 후 별도 JSON으로 이전하고 설정 저장 시 전체 번역을 반복 처리하지 않습니다. 서재는 필요한 책만 읽고 목록을 페이지 단위로 표시하며, 기본 편집 화면은 조건에 맞는 최근 방문 페이지를 최대 두 개 재사용합니다. 실제 개선 폭은 기기마다 달라요.
+번역은 기존 기록을 보관하고 검증한 뒤 별도 JSON으로 이전합니다.<br />설정을 저장할 때 전체 번역을 반복 처리하지 않습니다.<br />서재는 필요한 책만 읽고 목록을 페이지 단위로 표시합니다.<br />기본 편집 화면은 조건에 맞는 최근 방문 페이지를 최대 두 개 재사용합니다.<br />실제 개선 폭은 기기마다 달라요.
 </details>
 
 ## 🧩 함께 쓰면 좋은 확장
 
-[게으름뱅이 월드인포인포 / WorldInfo Info (Sloth)](https://github.com/AmbasaS2/SillyTavern-WorldInfoInfo#korean)
+[게으름뱅이 월드인포인포 WorldInfo Info (Sloth)](https://github.com/AmbasaS2/SillyTavern-WorldInfoInfo#korean)
 
 채팅 화면에 떠 있는 책 버튼으로 <b>이번 답변에 실제로 주입된 로어와 발동 이유</b>를 확인하는 확장입니다.<br />로어 인사이트에서는 로어북별 토큰과 확인된 제외 이유도 볼 수 있습니다.
 
 <b>게으름뱅이 로어북 매니저와 어떤 호환?</b><br />월드인포인포의 <b>로어북 서가 연동</b>을 켜면 주입이 확인된 로어를 눌렀을 때 독립 서재의 해당 책의 항목이 바로 열립니다.
-[게으름뱅이 메모리북 / Memory Books (Sloth)](https://github.com/AmbasaS2/SillyTavern-MemoryBooks#korean)
+
+[게으름뱅이 메모리북 Memory Books (Sloth)](https://github.com/AmbasaS2/SillyTavern-MemoryBooks#korean)
 
 넥서스와 메모리, <b>두 가지 로어북으로 나눠 기억을 수집하는 확장</b>입니다.<br />게으른 사람에게 최적화되어 있습니다.
 
-<b>게으름뱅이 로어북 매니저와 어떤 호환?</b><br />저장된 사건은 메모리 보기로, 관계와 현재 상태는 카드파일이나 인물록으로 읽어 보세요. 저장된 내용을 책처럼 열람할 수 있습니다.
+<b>게으름뱅이 로어북 매니저와 어떤 호환?</b><br />저장된 사건은 메모리 보기로, 관계와 현재 상태는 카드파일이나 인물록으로 읽어 보세요.<br />저장된 내용을 책처럼 열람할 수 있습니다.
 
-[게으름뱅이 로어북 예산 관리기 / Lorebook Ordering (Sloth)](https://github.com/AmbasaS2/SillyTavern-LorebookOrdering#korean)
+[게으름뱅이 로어북 예산 관리기 Lorebook Ordering (Sloth)](https://github.com/AmbasaS2/SillyTavern-LorebookOrdering#korean)
 
-각 로어북의 중요도 등을 설정해<b> 로어북 인풋 예산을 관리하는 확장</b>입니다.<br />Jev 기능을 사용하면<b> Jev가 직접 주요도를 판단해 주입</b>할 수도 있습니다.
+각 로어북의 중요도 등을 설정해 <b>로어북 인풋 예산을 관리하는 확장</b>입니다.<br />Jev 기능을 사용하면 <b>Jev가 직접 중요도를 판단해 주입</b>할 수도 있습니다.
 
 <b>게으름뱅이 로어북 매니저와 어떤 호환?</b><br />어떤 기억을 주입할지는 예산 관리기가, 저장된 내용을 읽고 관리하는 일은 로어북 매니저가 담당합니다.
 
-[실리태번 로어북 4종 연동 사용설명서](docs/four-extensions-guide.md#한국어-안내)
+[게으름뱅이 기억 확장 프로그램 4종 연동 사용설명서](docs/four-extensions-guide.md#한국어-안내)
 
 다만 모든 연동은 <b>선택 사항</b>이며, 로어북 매니저는 단독으로도 사용할 수 있습니다!
 
@@ -746,7 +792,12 @@ Copyright © 2026 AmbasaS2<br />Licensed under the GNU Affero General Public Lic
 
 ---
 
+<details>
+<summary>통합 검증 기록 및 한계 (2026-11-30)</summary>
+
 **함께 검증한 버전 (2026-11-30):** 실리태번 1.19.1 / Chromium (PC 및 모바일 폭 390px), 로어북 매니저 1.4.85-ambasa.104, STLO 2.2.4-ambasa.13, 월드인포인포 1.7.1-ambasa.22. [통합 안정성 검증과 한계](docs/sloth-suite-stability-20261130.md)를 참고하세요. STLO와 매니저의 버전 표기 갱신은 검증한 기능 수정 이후에 이루어졌습니다. 모의 AI 및 벡터 응답으로 검증했으며 실제 Safari/Termux, 기기 간 동시 저장은 보장하지 않습니다. 별도 탭이나 기기에서 같은 로어북을 동시에 편집하는 것은 피하세요.
+
+</details>
 
 ## 원작자 및 라이선스
 
