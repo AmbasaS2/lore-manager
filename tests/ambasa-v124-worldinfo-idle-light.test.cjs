@@ -37,13 +37,19 @@ test('hide disconnects visual observers, reopens only valid targets and open fil
     const node={isConnected:true}, detached={isConnected:false};
     const item=node=>({view:{isConnected:node.isConnected},field:{closest:()=>({dataset:{slbDrawerOpen:'true'}})}});
     const metadataAppearanceTargets=new Map([[node,item(node)],[detached,item(detached)]]);
-    const state={responsiveObserver:ro(),responsiveObserverTarget:target,linkedBookResultObserver:ro(),workspace:{entries:{querySelectorAll:()=>[open,closed]}}};
+    const results={isConnected:true,closest:()=>true};
+    let resultSyncs=0;
+    const state={responsiveObserver:ro(),responsiveObserverTarget:target,linkedBookResultObserver:ro(),
+        linkedBookResultContainer:results,workspace:{entries:{querySelectorAll:()=>[open,closed]}}};
     const context={state,metadataAppearanceObserver:ro(),metadataAppearanceTargets,nativeConnectionFilterLists,
-        unobserveMetadataAppearance:view=>unobserved.push(view)};
+        unobserveMetadataAppearance:view=>unobserved.push(view),syncConnectedWorldOptions:()=>resultSyncs++};
+    const resultObserver=state.linkedBookResultObserver;
     bind('pauseEditorVisualObservers',context)();
-    assert.equal(disconnects,3);assert.deepEqual(paused,[open,closed]);assert.equal(state.linkedBookResultObserver,null);
+    assert.equal(disconnects,3);assert.deepEqual(paused,[open,closed]);assert.equal(state.linkedBookResultObserver,resultObserver);
     bind('resumeEditorVisualObservers',context)();
-    assert.deepEqual(observed,[target,node]);assert.deepEqual(resumed,[open]);assert.deepEqual(unobserved,[metadataAppearanceTargets.get(detached).view]);
+    assert.equal(resultSyncs,1);assert.deepEqual(observed,[results,target,node]);assert.deepEqual(resumed,[open]);assert.deepEqual(unobserved,[metadataAppearanceTargets.get(detached).view]);
+    results.isConnected=false;bind('pauseEditorVisualObservers',context)();bind('resumeEditorVisualObservers',context)();
+    assert.equal(state.linkedBookResultObserver,null);assert.equal(resultSyncs,1);
 });
 test('reopening same book preserves completed rows; opening watchdog never unlocks a real book switch',()=>{
     const state={managerMode:'standard',currentBook:'A'};

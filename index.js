@@ -9015,9 +9015,9 @@ function syncLiveEditorTimer() {
 function pauseEditorVisualObservers() {
     metadataAppearanceObserver?.disconnect();
     state.responsiveObserver?.disconnect();
+    // Retain the result observer identity for visibilitychange: Select2 can
+    // remain open when switching browser tabs and need the same filter again.
     state.linkedBookResultObserver?.disconnect();
-    state.linkedBookResultObserver = null;
-    state.linkedBookResultContainer = null;
     const entries = state.workspace?.entries;
     for (const select of entries?.querySelectorAll('select.slb-themed-filter-source') || []) {
         nativeConnectionFilterLists.get(select)?.pause();
@@ -9025,6 +9025,15 @@ function pauseEditorVisualObservers() {
 }
 
 function resumeEditorVisualObservers() {
+    const results = state.linkedBookResultContainer;
+    if (state.linkedBookResultObserver && results?.isConnected
+        && results.closest('.select2-container--open')) {
+        syncConnectedWorldOptions();
+        state.linkedBookResultObserver.observe(results, { childList: true, subtree: true });
+    } else {
+        state.linkedBookResultObserver = null;
+        state.linkedBookResultContainer = null;
+    }
     const target = state.responsiveObserverTarget;
     if (target?.isConnected && !state.responsiveMedia?.matches) {
         state.responsiveObserver?.observe(target);
