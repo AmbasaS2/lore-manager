@@ -12,7 +12,9 @@ test('independent library UI has no informal second-person copy', () => {
   assert.equal(shelf.match(ban), null, 'independent library guidance must be respectful Korean');
   assert.match(shelf, /연결된 로어북을 선택하세요/);
   assert.match(shelf, /변경 내용을 버리고 이동하시겠습니까/);
-  assert.match(shelf, /API 이용 요금이 발생할 수 있습니다/);
+  // Explicit AI translation no longer presents a redundant confirmation.
+  assert.doesNotMatch(shelf, /doc\.defaultView\.confirm\s*\(/);
+  assert.match(shelf, /uiText\("AI 번역 중…"/);
   assert.match(shelf, /AI 번역이 저장되었습니다/);
 });
 

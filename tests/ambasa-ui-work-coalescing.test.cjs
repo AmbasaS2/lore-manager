@@ -123,7 +123,7 @@ test('translation updates coalesce while minimized or editing, including concurr
             pendingExternalWorldUpdate=null, pendingExternalWorldFlush=false,
             pendingTranslationRefresh=null, readerSearchOpen=false, readingNodes=[];
         const jobs=[];
-        const pauseReadingPosition=()=>{};
+        const pauseReadingPosition=()=>{}, closeReaderTools=()=>{};
         const isOpen=()=>true, invalidateTranslationSearch=()=>stats.invalidations++,
             queueMicrotask=job=>jobs.push(job), onExternalWorldUpdate=()=>renderBook(),
             getType=()=> 'general', overlay={querySelector(sel){

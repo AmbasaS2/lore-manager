@@ -141,12 +141,15 @@ test('unsaved edit blocks detail first/last navigation when user cancels discard
         const editor = f.q('.slb-library-editor-text');
         assert.ok(editor);
         editor.value = 'Modified but unsaved';
-        f.win.confirm = () => { f.state.confirmations++; return false; };
+        f.win.confirm = () => { throw Error('Native browser confirmation must not be used'); };
         f.click('[data-action="catalog-last"]');
+        assert.ok(f.q('.slb-library-shell .slb-library-confirm-dialog'));
+        f.click('[data-action="confirm-cancel"]');
+        await tick();
         assert.equal(f.q('.slb-library-detail-general').dataset.uid, '2');
         assert.equal(f.q('.slb-library-editor-text'), editor);
         assert.equal(editor.value, 'Modified but unsaved');
-        assert.equal(f.state.confirmations, 1);
+        assert.equal(f.q('.slb-library-confirm-dialog'), null);
         assert.equal(f.stats.writes, 0);
     } finally { f.dom.window.close(); }
 });

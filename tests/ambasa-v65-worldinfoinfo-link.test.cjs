@@ -103,8 +103,13 @@ test('an unsaved edit can reject external navigation without losing the draft', 
         const textarea = f.q('textarea.slb-library-editor-text');
         assert.ok(textarea, 'editable source textarea');
         textarea.value = 'Unsaved user draft';
-        f.win.confirm = () => false;
-        assert.equal(await f.lib.openEntry('Book B', 4), false);
+        f.win.confirm = () => { throw Error('Native browser confirmation must not be used'); };
+        const navigation = f.lib.openEntry('Book B', 4);
+        await new Promise(resolve=>setImmediate(resolve));
+        const cancel = f.q('.slb-library-shell [data-action="confirm-cancel"]');
+        assert.ok(cancel);
+        cancel.click();
+        assert.equal(await navigation, false);
         assert.equal(textarea.value, 'Unsaved user draft');
         assert.equal(f.lib.isOpen(), true);
         assert.equal(f.stats.writes, 0);
