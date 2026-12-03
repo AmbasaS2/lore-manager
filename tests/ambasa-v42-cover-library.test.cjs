@@ -185,16 +185,18 @@ test('invalid file, upload failure, and cancel leave existing settings unchanged
    const good=new f.w.File([new Uint8Array([1])],'good.webp',{type:'image/webp'});
    Object.defineProperty(input,'files',{configurable:true,value:[good]});
    input.dispatchEvent(new f.w.Event('change',{bubbles:true}));
-   f.w.confirm=()=>false;
    f.click('[data-action="cover-cancel"]');
+   f.click('[data-action="confirm-cancel"]');
+   await tick();
    assert.ok(d.querySelector('.slb-library-cover-dialog'));
    f.setFailUpload(true);
    f.click('[data-action="cover-save"]');await tick();
    assert.ok(d.querySelector('.slb-library-cover-dialog'));
    assert.equal(f.covers['Book 1'],'/user/images/original.png');
    assert.match(d.querySelector('.slb-library-cover-file-status').textContent,/실패/);
-   f.w.confirm=()=>true;
    f.click('[data-action="cover-cancel"]');
+   f.click('[data-action="confirm-accept"]');
+   await tick();
    assert.equal(d.querySelector('.slb-library-cover-dialog'),null);
  }finally{f.dom.window.close();}
 });

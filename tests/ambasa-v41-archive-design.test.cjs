@@ -118,12 +118,14 @@ test('previous/next uses original UID order and does not silently discard unsave
    f.click('[data-action="edit"]');
    const area=d.querySelector('.slb-library-editor-text');
    area.value='Unsaved';
-   f.win.confirm=()=>false;
    f.click('[data-action="catalog-next"]');
+   f.click('[data-action="confirm-cancel"]');
+   await new Promise(resolve=>setImmediate(resolve));
    assert.equal(d.querySelector('.slb-library-catalog-position').textContent,'02 / 05');
    assert.equal(d.querySelector('.slb-library-editor-text').value,'Unsaved');
-   f.win.confirm=()=>true;
    f.click('[data-action="catalog-next"]');
+   f.click('[data-action="confirm-accept"]');
+   await new Promise(resolve=>setImmediate(resolve));
    assert.equal(d.querySelector('.slb-library-catalog-position').textContent,'03 / 05');
    f.click('[data-action="catalog-prev"]');
    assert.equal(d.querySelector('.slb-library-catalog-position').textContent,'02 / 05');

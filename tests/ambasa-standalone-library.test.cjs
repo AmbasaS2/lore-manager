@@ -283,14 +283,16 @@ test('unsaved editing asks before closing; cancel stays in modal and preserves t
         f.click('[data-action="edit"]');
         const area = f.w.document.querySelector('.slb-library-editor-text');
         area.value = 'not saved';
-        let prompts = 0;
-        f.w.confirm = () => { prompts++; return false; };
+        f.w.confirm = () => { throw Error('Browser confirmation must not be used'); };
         f.click('[data-action="close"]');
-        assert.equal(prompts, 1);
+        assert.ok(f.w.document.querySelector('.slb-library-shell .slb-library-confirm-dialog'));
+        f.click('[data-action="confirm-cancel"]');
+        await new Promise(resolve=>setImmediate(resolve));
         assert.equal(lib.isOpen(), true);
         assert.equal(f.w.document.querySelector('.slb-library-editor-text').value, 'not saved');
-        f.w.confirm = () => true;
         f.click('[data-action="close"]');
+        f.click('[data-action="confirm-accept"]');
+        await new Promise(resolve=>setImmediate(resolve));
         assert.equal(lib.isOpen(), false);
         assert.equal(f.calls.sources.length, 0);
     } finally { f.dom.window.close(); }
@@ -313,17 +315,16 @@ test('manual translation edit never saves the source and passes the previous tex
     } finally { f.dom.window.close(); }
 });
 
-test('paid AI never starts until the user confirms an individual translation', async () => {
+test('explicit single-entry AI action starts once, with no external confirmation', async () => {
     const f = fixture();
     try {
         const lib = await f.build();
         lib.open();
         await f.load();
         f.click('[data-action="entry"][data-uid="2"]');
-        f.w.confirm = () => false;
+        f.w.confirm = () => { throw Error('No native browser confirmation'); };
         f.click('[data-action="translate"]');
-        assert.equal(f.calls.ai.length, 0);
-        f.w.confirm = () => true;
+        assert.equal(f.w.document.querySelector('.slb-library-confirm-dialog'),null);
         f.click('[data-action="translate"]');
         await new Promise(resolve => setImmediate(resolve));
         assert.deepEqual(f.calls.ai, [['Memory Peter', 2]]);
@@ -552,14 +553,15 @@ test('invalid or unchanged book tags cannot save, and dirty tag field prevents a
         await new Promise(resolve=>setImmediate(resolve));
         assert.equal(f.tagSaves.length,0);
         assert.ok(f.w.document.querySelector('#slb-library-book-tag-input'),'invalid input stays editable');
-        let asked=0;
-        f.w.confirm=()=>{asked++;return false};
         f.click('[data-action="books"]');
-        assert.equal(asked,1);
+        assert.ok(f.w.document.querySelector('.slb-library-confirm-dialog'));
+        f.click('[data-action="confirm-cancel"]');
+        await new Promise(resolve=>setImmediate(resolve));
         assert.equal(f.w.document.querySelector('.slb-library-body').dataset.type,'general');
         assert.equal(f.w.document.querySelector('#slb-library-book-tag-input').value,input.value);
-        f.w.confirm=()=>true;
         f.click('[data-action="books"]');
+        f.click('[data-action="confirm-accept"]');
+        await new Promise(resolve=>setImmediate(resolve));
         assert.equal(f.w.document.querySelector('.slb-library-body').dataset.type,'books');
         assert.deepEqual(f.tagsByBook['Memory Peter'],['기억']);
     }finally{f.dom.window.close()}
@@ -620,15 +622,16 @@ test('unsaved book tags survive same-book controls and keep the modal open when 
         f.click('[data-action="toggle-view"]');
         assert.equal(f.w.document.querySelector('#slb-library-book-tag-input').value,'미저장 태그',
             'recreating the book reading pane preserves typed tag draft');
-        let confirms=0;
-        f.w.confirm=()=>{confirms++;return false};
         f.click('[data-action="close"]');
-        assert.equal(confirms,1);
+        assert.ok(f.w.document.querySelector('.slb-library-confirm-dialog'));
+        f.click('[data-action="confirm-cancel"]');
+        await new Promise(resolve=>setImmediate(resolve));
         assert.equal(lib.isOpen(),true);
         assert.equal(f.w.document.querySelector('#slb-library-book-tag-input').value,'미저장 태그');
         assert.equal(f.tagSaves.length,0);
-        f.w.confirm=()=>true;
         f.click('[data-action="close"]');
+        f.click('[data-action="confirm-accept"]');
+        await new Promise(resolve=>setImmediate(resolve));
         assert.equal(lib.isOpen(),false);
     }finally{f.dom.window.close()}
 });

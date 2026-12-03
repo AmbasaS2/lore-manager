@@ -137,6 +137,8 @@ test('image upload and remove stay explicitly available through ellipsis, withou
         assert.equal(f.q('.slb-library-entry-image-element').getAttribute('src'),'/user/images/entry-image.png');
         f.click('[data-action="more-tools"]');
         f.click('[data-action="image-remove"]');
+        assert.equal(f.stats.unlinks.length,0);
+        f.click('[data-action="confirm-accept"]');
         await tick();
         assert.deepEqual(f.stats.unlinks,[['기록 카드',17]]);
         assert.equal(f.q('.slb-library-entry-image-element'),null);

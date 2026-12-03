@@ -125,6 +125,8 @@ test('single lore image is opt-in, lazy, local and independent of source/transla
    assert.equal(img.getAttribute('loading'),'lazy');
    assert.equal(f.stats().metadataSaves,0);
    f.click('[data-action="image-remove"][data-uid="10"]');
+   assert.equal(f.stats().removes,0);
+   f.click('[data-action="confirm-accept"]');
    await new Promise(r=>setImmediate(r));
    assert.equal(f.stats().removes,1);
    assert.equal(f.w.document.querySelector('.slb-library-entry-image'),null);
@@ -183,6 +185,8 @@ test('people portrait replaces the initial only in the opened profile; unlink re
    f.click('[data-action="toggle-view"][data-uid="10"]');
    assert.equal(d.querySelectorAll('.slb-library-profile-photo img').length,1);
    f.click('[data-action="image-remove"][data-uid="10"]');
+   assert.equal(f.stats().removes,0);
+   f.click('[data-action="confirm-accept"]');
    await new Promise(r=>setImmediate(r));
    assert.equal(d.querySelector('.slb-library-profile-photo'),null);
    assert.ok(d.querySelector('.slb-library-detail-head .slb-library-avatar'));

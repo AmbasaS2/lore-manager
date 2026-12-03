@@ -172,8 +172,9 @@ test('unsaved edits block changing reader mode', async () => {
         f.click('[data-action="more-tools"][data-uid="0"]');
         f.click('[data-action="edit"][data-uid="0"]');
         f.q('.slb-library-editor-text').value='unsaved text';
-        f.win.confirm=()=>false;
         await f.mode('timeline');
+        f.click('[data-action="confirm-cancel"]');
+        await tick();
         assert.equal(f.state.mode,'continuous');
         assert.equal(f.q('.slb-library-editor-text').value,'unsaved text');
         assert.equal(f.state.viewWrites,0);
@@ -224,11 +225,13 @@ test('timeline expands lazily with actual translated/source content, preserves o
         f.click('[data-action="more-tools"][data-uid="1"]');
         f.click('[data-action="edit"][data-uid="1"]');
         f.q('.slb-library-editor-text').value='unsaved';
-        f.win.confirm=()=>false;
         f.click('[data-action="memory-toggle-full"][data-uid="1"]');
+        f.click('[data-action="confirm-cancel"]');
+        await tick();
         assert.equal(f.q('.slb-library-editor-text').value,'unsaved');
-        f.win.confirm=()=>true;
         f.click('[data-action="memory-toggle-full"][data-uid="1"]');
+        f.click('[data-action="confirm-accept"]');
+        await tick();
         assert.equal(second.querySelector('.slb-library-detail'),null);
         assert.match(second.querySelector('.slb-library-memory-preview').textContent,/^Full scene 1/);
         assert.equal(first.querySelector('.slb-library-detail'),firstDetail);
@@ -251,9 +254,9 @@ test('timeline page size change folds every record and clears the discarded edit
         f.click('[data-action="more-tools"][data-uid="1"]');
         f.click('[data-action="edit"][data-uid="1"]');
         f.q('.slb-library-editor-text').value='draft';
-        f.win.confirm=()=>true;
         const size=f.q('.slb-library-page-size-select');
-        size.value='10'; size.dispatchEvent(new f.win.Event('change',{bubbles:true})); await tick();
+        size.value='10'; size.dispatchEvent(new f.win.Event('change',{bubbles:true}));
+        f.click('[data-action="confirm-accept"]'); await tick();
         assert.equal(f.all('.slb-library-detail').length,0);
         f.click('[data-action="memory-toggle-full"][data-uid="1"]');
         assert.equal(f.q('.slb-library-editor-text'),null);
