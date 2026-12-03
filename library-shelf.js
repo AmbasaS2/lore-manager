@@ -272,6 +272,7 @@ export function createStandaloneLibrary({
     getTagMap = null,
     setTags = async () => {},
     getEntryImage = () => '',
+    getEntryImageMap = () => null,
     uploadEntryImage = async () => {},
     removeEntryImage = async () => {},
     getBookCover = () => '',
@@ -408,7 +409,6 @@ export function createStandaloneLibrary({
     let savedScrollPositions = [];
     // Only the currently opened book can have a pending, explicitly selected
     // image. These File objects are never stored in ST settings.
-    const pendingImages = new Map();
 
     function setReadingAnchor(next) {
         if (!next && !recent) return;
@@ -733,13 +733,14 @@ export function createStandaloneLibrary({
             : Object.hasOwn(LIBRARY_THEME_LABELS, value) ? value : 'mac';
     }
     function notifyStatus(message, type = 'info') {
-        // No unsolicited saved/loading banners or success toasts. Only
-        // actionable warnings and errors should interrupt the reader.
-        if (type === 'warning' || type === 'error') notify?.(message, type);
+        // Only explicit AI starts get a short ST progress toast. Ordinary
+        // reading, background hydration and successful saves stay quiet.
+        if (type === 'progress') notify?.(message, type, true);
+        else if (type === 'warning' || type === 'error') notify?.(message, type);
     }
     function hasPendingEdit({ allowTags = false } = {}) {
         return Boolean((edit && edit.textarea && edit.textarea.value !== edit.initial)
-            || (!allowTags && currentBook && (tagDraft !== tagInitial || pendingImages.size > 0)));
+            || (!allowTags && currentBook && tagDraft !== tagInitial));
     }
     // The clean path stays synchronous. Only a real unsaved draft or an
     // explicit unlink needs a temporary in-window confirmation.
@@ -1043,7 +1044,6 @@ export function createStandaloneLibrary({
         overlay.remove();
         overlay = null;
         resetEdit();
-        pendingImages.clear();
         currentBook = '';
         currentData = null;
         entries = [];
@@ -1452,7 +1452,7 @@ export function createStandaloneLibrary({
         // record count. Reuse the loaded entries, never reload or auto-save.
         // Do not replace an editor/unfinished upload in progress.
         if (currentData && getType(currentBook) === 'memory' && memoryView === 'page'
-            && !edit && !tagSaving && !saving && !pendingImages.size
+            && !edit && !tagSaving && !saving
             && diaryStep() !== diaryPageCount) {
             const screen = overlay.querySelector('.slb-library-screen-scroll');
             const previousScroll = screen?.scrollTop || 0;
@@ -2148,7 +2148,6 @@ export function createStandaloneLibrary({
         cancelCoverLongPress();
         closeCoverMenu();
         currentBook = '';
-        pendingImages.clear();
         currentData = null;
         selectedUid = null;
         const nav = overlay.querySelector('.slb-library-navigation');
@@ -2600,7 +2599,6 @@ export function createStandaloneLibrary({
         pendingTranslationRefresh = null;
         currentBook = book;
         readerSearchOpen = false;
-        pendingImages.clear();
         tagPanelExpanded = false;
         tagInitial = bookTags(book).join(', ');
         tagDraft = tagInitial;
@@ -2766,6 +2764,34 @@ export function createStandaloneLibrary({
         const title = element(doc, tag, 'slb-library-entry-title');
         title.append(activationMark(entry), element(doc, 'span', 'slb-library-title-text', titleOf(entry)));
         return title;
+    }
+    function syncListThumbnails(root, onlyUid = null) {
+        const images = getEntryImageMap(currentBook);
+        if (!root || !images || typeof images !== 'object') return;
+        // Only the bounded list already rendered for this page is visited.
+        const rows = root.querySelectorAll('button:is(.slb-library-person-row,.slb-library-index-item,.slb-library-catalog-card,.slb-library-clean-list-row,.slb-library-reference-leaf,.slb-library-toc-entry)[data-uid]');
+        for (const row of rows) {
+            const uid = row.dataset.uid;
+            if (onlyUid !== null && uid !== onlyUid) continue;
+            const path = safeLibraryImagePath(Object.hasOwn(images, uid) ? images[uid] : '');
+            const existing = row.querySelector('.slb-library-entry-thumbnail');
+            const initial = row.querySelector('.slb-library-person-initial');
+            if (!path) {
+                if (existing && initial) initial.textContent = row.querySelector('.slb-library-title-text')?.textContent?.slice(0, 1) || '•';
+                else existing?.remove();
+                continue;
+            }
+            if (existing?.getAttribute('src') === path) continue;
+            const image = existing || element(doc, 'img', 'slb-library-entry-thumbnail');
+            image.alt = '';
+            image.setAttribute('loading', 'lazy');
+            image.setAttribute('decoding', 'async');
+            image.src = path;
+            if (existing) continue;
+            if (initial) initial.replaceChildren(image);
+            else if (row.querySelector('.slb-library-index-initial')) row.querySelector('.slb-library-index-initial').after(image);
+            else row.querySelector('.slb-library-entry-title')?.prepend(image);
+        }
     }
     function readerBookLine() {
         // Keep book name and tag editor in their original shared header.
@@ -2974,7 +3000,7 @@ export function createStandaloneLibrary({
             const toc = element(doc, 'details', 'slb-library-catalog-toc');
             toc.append(element(doc, 'summary', '', uiText("목차") + ' · ' + found.length + uiText("개 항목")));
             toc.open = Boolean(catalogTocOpen);
-            const fillToc = () => {
+            const fillToc = event => {
                 if (!toc.open || toc.children.length > 1) return;
                 const info = pageData(found.length, catalogPage);
                 for (const entry of found.slice(info.start, info.start + info.size)) {
@@ -2982,6 +3008,7 @@ export function createStandaloneLibrary({
                     row.append(entryTitle('span', entry));
                     toc.append(row);
                 }
+                if (event) syncListThumbnails(toc);
             };
             toc.addEventListener('toggle', fillToc);
             inner.append(toc);
@@ -2989,6 +3016,7 @@ export function createStandaloneLibrary({
             if (['mac', 'blackberry'].includes(libraryTheme())) renderCleanCatalog(inner, found);
             else renderCatalog(inner, found);
         }
+        syncListThumbnails(inner);
         const selector = type === 'memory'
             ? (memoryView === 'page' ? '.slb-library-diary-page' : '.slb-library-memory-record')
             : type === 'world' ? '.slb-library-detail,.slb-library-reference-leaf'
@@ -3560,7 +3588,6 @@ export function createStandaloneLibrary({
         }
         const record = translationFor(currentBook, entry) || {};
         const view = readView(entry, record);
-        const selectedImage = pendingImages.get(uid);
         const tools = element(doc, 'div', 'slb-library-reader-tools');
         const toggle = button(doc, 'slb-library-view-toggle',
             view === 'translated' ? uiText("원문 보기") : uiText("번역 보기"), 'toggle-view', uid);
@@ -3587,10 +3614,6 @@ export function createStandaloneLibrary({
         fileInput.setAttribute('aria-label', uiText("로어 이미지 파일 선택"));
         imageControls.append(fileInput, button(doc, 'slb-library-image-pick',
             imagePath ? uiText("이미지 교체") : uiText("참고 이미지 추가"), 'image-pick', uid));
-        if (selectedImage) {
-            imageControls.append(element(doc, 'small', 'slb-library-image-file-name', selectedImage.name));
-            imageControls.append(button(doc, 'slb-library-image-save', uiText("이미지 저장"), 'image-save', uid));
-        }
         if (imagePath) imageControls.append(button(doc, 'slb-library-image-remove', uiText("이미지 연결 해제"), 'image-remove', uid));
         menu.append(imageControls);
         tools.append(more, menu);
@@ -3605,8 +3628,7 @@ export function createStandaloneLibrary({
             img.setAttribute('loading', 'lazy');
             img.setAttribute('decoding', 'async');
             frame.append(img);
-            if (type === 'people' && header) header.prepend(frame);
-            else if (timeline) trailingImage = frame;
+            if (timeline) trailingImage = frame;
             else article.append(frame);
         }
         const pages = element(doc, 'div', 'slb-library-pages');
@@ -3671,13 +3693,13 @@ export function createStandaloneLibrary({
         }
     }
     function pickEntryImage(uid) {
+        if (saving || confirmation) return;
         const current = [...(overlay?.querySelectorAll('.slb-library-detail') || [])]
             .find(node => node.dataset.uid === String(uid));
         current?.querySelector('.slb-library-image-file')?.click();
     }
-    async function saveEntryImage(uid) {
-        if (saving || !currentBook || !isOpen()) return;
-        const file = pendingImages.get(String(uid));
+    async function saveEntryImage(uid, file) {
+        if (saving || confirmation || !currentBook || !isOpen()) return;
         const entry = entries.find(item => String(item.uid) === String(uid));
         if (!file || !entry) return;
         const book = currentBook;
@@ -3687,9 +3709,9 @@ export function createStandaloneLibrary({
         try {
             await uploadEntryImage(book, entry, file);
             if (!currentReaderOperation(book, version)) return;
-            pendingImages.delete(String(uid));
             closeReaderTools();
             renderSavedEntry(uid);
+            if (!minimized) syncListThumbnails(overlay, String(uid));
             notifyStatus(uiText("이미지가 연결되었습니다."), 'success');
         } catch (error) {
             if (!currentReaderOperation(book, version)) return;
@@ -3713,9 +3735,9 @@ export function createStandaloneLibrary({
         try {
             await removeEntryImage(book, entry);
             if (!currentReaderOperation(book, version)) return;
-            pendingImages.delete(String(uid));
             closeReaderTools();
             renderSavedEntry(uid);
+            if (!minimized) syncListThumbnails(overlay, String(uid));
             notifyStatus(uiText("이미지 연결이 해제되었습니다."), 'success');
         } catch (error) {
             if (!currentReaderOperation(book, version)) return;
@@ -3826,7 +3848,7 @@ export function createStandaloneLibrary({
         const book = currentBook;
         const version = loadVersion;
         saving = true;
-        notifyStatus(uiText("AI 번역 중…"));
+        notifyStatus(uiText("AI 번역 중…"), 'progress');
         try {
             const beforeTitle = titleOf(entry);
             await translateOne(book, entry);
@@ -4063,8 +4085,6 @@ export function createStandaloneLibrary({
             void saveBookTags();
         } else if (action === 'image-pick') {
             pickEntryImage(uid);
-        } else if (action === 'image-save') {
-            void saveEntryImage(uid);
         } else if (action === 'image-remove') {
             void clearEntryImage(uid);
         } else if (action === 'catalog-back') {
@@ -4235,13 +4255,15 @@ export function createStandaloneLibrary({
             const uid = event.target.dataset.uid;
             const file = event.target.files?.[0];
             if (!file) return;
+            // Permit selecting the same file again after a failed upload.
+            event.target.value = '';
+            if (saving || !event.target.isConnected || !overlay?.contains(event.target)) return;
             if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.type)
                 || file.size > 5 * 1024 * 1024 || file.size < 1) {
                 notifyStatus(uiText("PNG, JPG, WEBP 또는 GIF 형식의 5MB 이하 이미지를 선택하세요."), 'warning');
                 return;
             }
-            pendingImages.set(String(uid), file);
-            replaceEntryDetail(uid);
+            void saveEntryImage(uid, file);
             return;
         }
         if (event.target?.id !== 'slb-library-book-type') return;
@@ -4458,7 +4480,6 @@ export function createStandaloneLibrary({
         coverContextBook = '';
         activeToolsUid = null;
         appearanceSaving = false;
-        pendingImages.clear();
         currentBook = '';
         currentData = null;
         entryReadViews = new Map();

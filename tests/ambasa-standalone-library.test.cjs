@@ -328,6 +328,7 @@ test('explicit single-entry AI action starts once, with no external confirmation
         f.click('[data-action="translate"]');
         await new Promise(resolve => setImmediate(resolve));
         assert.deepEqual(f.calls.ai, [['Memory Peter', 2]]);
+        assert.equal(f.calls.notify.filter(([message,tone])=>message==='AI 번역 중…'&&tone==='progress').length,1);
         assert.match(f.w.document.querySelector('.slb-library-detail .slb-library-prose').textContent, /새 번역 내용/);
     } finally { f.dom.window.close(); }
 });

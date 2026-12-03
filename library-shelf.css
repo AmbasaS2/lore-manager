@@ -657,52 +657,46 @@
     color: #f7e8c8;
 }
 #slb-library-overlay button.slb-library-advanced { border-color: var(--ll-brass); }
-/* Optional per-entry illustration. Loaded lazily only after entry expansion;
-   paths are stored separately from WorldInfo and translation JSON. */
+/* Entry images are full-width illustrations in an open detail.
+   The list uses small lazy thumbnails; neither changes the stored image. */
 #slb-library-overlay .slb-library-entry-image {
-    margin: 0 0 12px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 12px;
-    border: 1px solid var(--ll-line);
-    border-radius: 12px;
-    background: linear-gradient(160deg, var(--ll-paper-light), var(--ll-warm));
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.55);
-    overflow: hidden;
-}
-#slb-library-overlay .slb-library-entry-image-element {
-    display: block;
-    max-width: 100%;
-    max-height: 270px;
-    width: auto;
-    height: auto;
-    object-fit: contain;
-    border-radius: 9px;
-    box-shadow: 0 4px 12px rgba(44, 24, 15, .13);
-}
-/* The profile photo replaces the initial only in an opened people detail.
-   A fixed, responsive portrait frame avoids image-load layout shifts. */
-#slb-library-overlay .slb-library-detail-people .slb-library-detail-head .slb-library-profile-photo {
     box-sizing: border-box;
-    flex: 0 0 clamp(68px, 23cqw, 112px);
-    width: clamp(68px, 23cqw, 112px);
-    max-width: 42%;
-    aspect-ratio: 3 / 4;
-    align-self: flex-start;
-    margin: 0;
-    padding: 2px;
-    border-radius: 5px;
+    display: block;
+    width: 100%;
+    min-width: 0;
+    margin: 0 0 5px;
+    padding: 0;
+    border: 0;
     background: transparent;
     box-shadow: none;
 }
-#slb-library-overlay .slb-library-profile-photo .slb-library-entry-image-element {
+#slb-library-overlay .slb-library-entry-image-element {
+    display: block;
     width: 100%;
-    height: 100%;
+    max-width: 100%;
+    height: auto;
     max-height: none;
     object-fit: contain;
-    border-radius: 3px;
+    border-radius: 5px;
     box-shadow: none;
+}
+#slb-library-overlay .slb-library-entry-thumbnail {
+    display: block;
+    box-sizing: border-box;
+    flex: 0 0 24px;
+    width: 24px;
+    height: 24px;
+    min-width: 0;
+    max-width: 100%;
+    object-fit: cover;
+    border-radius: 3px;
+}
+#slb-library-overlay .slb-library-person-initial .slb-library-entry-thumbnail {
+    width: 100%;
+    height: 100%;
+    max-width: 100%;
+    max-height: 100%;
+    border-radius: inherit;
 }
 #slb-library-overlay .slb-library-entry-image-controls {
     display: flex;
@@ -712,18 +706,6 @@
     margin-bottom: 13px;
     padding-bottom: 9px;
     border-bottom: 1px solid var(--ll-line);
-}
-#slb-library-overlay .slb-library-image-file-name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    max-width: 40%;
-    color: var(--ll-muted);
-    }
-#slb-library-overlay button.slb-library-image-save {
-    background: var(--ll-leather);
-    color: #f7e8c8;
-    border-color: var(--ll-brass);
 }
 #slb-library-overlay button.slb-library-image-pick,
 #slb-library-overlay button.slb-library-image-remove {
@@ -2567,11 +2549,6 @@
     padding: 4px 0 0;
     border-top: 1px solid var(--ll-line);
     border-bottom: 0;
-}
-#slb-library-overlay .slb-library-tools-popover .slb-library-image-file-name {
-    max-width: 100%;
-    padding: 0 7px;
-    font-size: .69em;
 }
 #slb-library-overlay .slb-library-book-meta {
     width: 100%;

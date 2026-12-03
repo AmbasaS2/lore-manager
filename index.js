@@ -46,7 +46,7 @@ function slothToastTitle(detail = '') {
 
 const EXTENSION_NAME = 'simple-lorebook';
 const translationFallbackLookup = createTranslationFallbackLookup();
-const VERSION = '1.4.85-ambasa.122';
+const VERSION = '1.4.85-ambasa.123';
 const verifiedWorldSaver = createVerifiedWorldSaver({
     read: readServerLorebookForSave,
     list: readServerLorebookNamesForSave,
@@ -740,6 +740,7 @@ function notify(message, type = 'info', skipInlineStatus = false) {
     const status = document.getElementById('slb-ai-status');
     if (status && !skipInlineStatus) status.textContent = message;
 
+    if (type === 'progress') toastr.info(message, slothToastTitle(), { timeOut: 2200, extendedTimeOut: 500 });
     if (type === 'error') toastr.error(message, slothToastTitle());
     if (type === 'success') toastr.success(message, slothToastTitle(), { timeOut: 2200 });
     if (type === 'warning') toastr.warning(message, slothToastTitle(), { timeOut: 5000 });
@@ -10584,6 +10585,10 @@ function initStandaloneLibrary({ createStandaloneLibrary, LIBRARY_BOOK_TYPES, ca
         },
         getTagMap: () => getSettings().libraryBookTags,
         getEntryImage: (book, entry) => libraryImagePath(book, entry.uid),
+        getEntryImageMap: book => {
+            const all = getSettings().libraryEntryImages;
+            return Object.hasOwn(all, book) ? all[book] : null;
+        },
         uploadEntryImage: uploadLibraryEntryImage,
         removeEntryImage: (book, entry) => saveLibraryEntryImagePath(book, entry.uid, ''),
         getBookCover: libraryBookCoverPath,

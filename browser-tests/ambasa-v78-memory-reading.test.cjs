@@ -160,6 +160,7 @@ test('Chromium: compact paragraph separators and responsive lazy people portrait
              loadTranslations:async()=>{},translationFor:()=>({}),getTheme:()=>theme,
              getType:book=>book==='Memory'?'memory':'people',getMemoryView:()=> 'timeline',
              getEntryImage:book=>book==='People'?'/user/images/portrait.png':'',
+             getEntryImageMap:book=>book==='People'?{1:'/user/images/portrait.png'}:null,
              getWindowSize:()=>({width:Math.min(width-16,820),height:720}),
              notify:()=>{}
            });
@@ -177,14 +178,19 @@ test('Chromium: compact paragraph separators and responsive lazy people portrait
          assert.match(rhythm.text,/First paragraph\.\n\nSecond paragraph\./);
          assert.ok(rhythm.overflow<=1,JSON.stringify({theme,width,rhythm}));
          assert.equal(await page.evaluate(()=>window.libraryFixture.openEntry('People','1')),true);
-         const photo=page.locator('.slb-library-detail-head .slb-library-profile-photo');
+         const photo=page.locator('.slb-library-detail-people > .slb-library-profile-photo');
          await photo.waitFor();
          const geo=await photo.evaluate(f=>{
-           const r=f.getBoundingClientRect(), h=f.parentElement.getBoundingClientRect(), t=f.parentElement.querySelector('h3').getBoundingClientRect();
-           const img=f.querySelector('img');
-           return {w:r.width,h:r.height,titleGap:t.left-r.right,titleWidth:t.width,fit:r.left>=h.left-1&&t.right<=h.right+1,objectFit:getComputedStyle(img).objectFit,lazy:img.loading};
+           const r=f.getBoundingClientRect(), t=f.parentElement.querySelector('h3').getBoundingClientRect(), p=f.parentElement.querySelector('.slb-library-pages').getBoundingClientRect();
+           const img=f.querySelector('img'), thumb=document.querySelector('.slb-library-person-initial img');
+           const th=thumb?.getBoundingClientRect(), i=img.getBoundingClientRect();
+           return {w:r.width,body:p.width,dx:Math.abs(r.left-p.left),titleAbove:t.bottom<=r.top+1,bodyBelow:r.bottom<=p.top+1,
+             imageWidth:i.width,objectFit:getComputedStyle(img).objectFit,lazy:img.loading,
+             thumbLazy:thumb?.loading,thumbWidth:th?.width||0};
          });
-         assert.ok(geo.w>=64&&geo.h>geo.w&&geo.titleGap>=0&&geo.titleWidth>=35&&geo.fit,JSON.stringify({theme,width,geo}));
+         assert.ok(Math.abs(geo.w-geo.body)<=1&&geo.dx<=1&&Math.abs(geo.imageWidth-geo.body)<=1&&geo.titleAbove&&geo.bodyBelow,JSON.stringify({theme,width,geo}));
+         assert.equal(geo.thumbLazy,'lazy');
+         assert.ok(geo.thumbWidth<=36,JSON.stringify({theme,width,geo}));
          assert.equal(geo.objectFit,'contain');
          assert.equal(geo.lazy,'lazy');
          assert.equal(await page.locator('.slb-library-entry-image img').count(),1);

@@ -130,8 +130,7 @@ test('image upload and remove stay explicitly available through ellipsis, withou
         assert.ok(input);
         Object.defineProperty(input,'files',{configurable:true,value:[new f.w.File([new Uint8Array([7,8])],'ref.png',{type:'image/png'})]});
         input.dispatchEvent(new f.w.Event('change',{bubbles:true}));
-        assert.ok(f.q('[data-action="image-save"]'),'explicit image save remains');
-        f.click('[data-action="image-save"]');
+        assert.equal(f.q('[data-action="image-save"]'),null,'no second save action');
         await tick();
         assert.deepEqual(f.stats.uploads,[{name:'기록 카드',uid:17,file:'ref.png'}]);
         assert.equal(f.q('.slb-library-entry-image-element').getAttribute('src'),'/user/images/entry-image.png');

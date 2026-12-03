@@ -29,6 +29,7 @@ async function mock(linked, type = 'general') {
    getType:()=>type,setType:()=>{},
    getTags:()=>[],getTagMap:()=>({}),setTags:async()=>{metadataSaves++},
    getEntryImage:(book,entry)=>imageMap[book+':'+entry.uid]||'',
+   getEntryImageMap:book=>Object.fromEntries(Object.entries(imageMap).filter(([key])=>key.startsWith(book+':')).map(([key,path])=>[key.slice(book.length+1),path])),
    uploadEntryImage:async(book,entry,file)=>{
      uploads++;
      assert.equal(file.name,'painting.png');
@@ -114,9 +115,10 @@ test('single lore image is opt-in, lazy, local and independent of source/transla
    const file={name:'painting.png',size:4000,type:'image/png'};
    Object.defineProperty(input,'files',{value:[file],configurable:true});
    input.dispatchEvent(new f.w.Event('change',{bubbles:true}));
-   assert.equal(f.stats().uploads,0,'selecting a file alone must not upload it');
-   assert.equal(f.w.document.querySelector('.slb-library-image-file-name').textContent,'painting.png');
-   f.click('[data-action="image-save"][data-uid="10"]');
+   assert.equal(f.stats().uploads,1,'valid selection starts the single upload immediately');
+   input.dispatchEvent(new f.w.Event('change',{bubbles:true}));
+   assert.equal(f.stats().uploads,1,'busy guard prevents duplicate upload');
+   assert.equal(f.w.document.querySelector('[data-action="image-save"]'),null);
    await new Promise(r=>setImmediate(r));
    assert.equal(f.stats().uploads,1);
    const img=f.w.document.querySelector('.slb-library-entry-image img');
@@ -167,18 +169,21 @@ test('navigation inputs share dedicated second row with no form font override',(
  assert.match(index,/getEntryImage: \(book, entry\) => libraryImagePath/);
 });
 
-test('people portrait replaces the initial only in the opened profile; unlink restores it',async()=>{
+test('people directory uses a small lazy thumbnail and detail uses one full-width image; unlink restores the initial',async()=>{
  const f=await mock(new Set(['기억']),'people');
  try {
    f.imageMap['기억:10']='/user/images/my-picture.png';
    await f.load('기억');
    const d=f.w.document;
-   assert.equal(d.querySelector('.slb-library-profile-photo'),null,'no image on the directory');
+   assert.equal(d.querySelector('.slb-library-profile-photo'),null,'no full-size image on the directory');
+   assert.equal(d.querySelector('.slb-library-person-initial img').getAttribute('src'),'/user/images/my-picture.png');
+   assert.equal(d.querySelector('.slb-library-person-initial img').getAttribute('loading'),'lazy');
    f.click('[data-action="entry"][data-uid="10"]');
    const h=d.querySelector('.slb-library-detail-people .slb-library-detail-head');
    assert.ok(h);
    assert.equal(h.querySelector('.slb-library-avatar'),null);
-   const img=h.querySelector('.slb-library-profile-photo img');
+   assert.equal(h.querySelector('img'),null,'title stands above the full-width illustration');
+   const img=d.querySelector('.slb-library-detail-people > .slb-library-profile-photo img');
    assert.equal(img.getAttribute('src'),'/user/images/my-picture.png');
    assert.equal(img.getAttribute('loading'),'lazy');
    assert.equal(d.querySelectorAll('.slb-library-entry-image img').length,1);
@@ -190,6 +195,8 @@ test('people portrait replaces the initial only in the opened profile; unlink re
    await new Promise(r=>setImmediate(r));
    assert.equal(d.querySelector('.slb-library-profile-photo'),null);
    assert.ok(d.querySelector('.slb-library-detail-head .slb-library-avatar'));
+   assert.equal(d.querySelector('.slb-library-person-initial img'),null);
+   assert.equal(d.querySelector('.slb-library-person-initial').textContent,'첫');
    assert.equal(f.stats().reads,1);
    assert.equal(f.stats().translations,1);
    assert.equal(f.stats().uploads,0);
