@@ -71,9 +71,16 @@ test('character filter preference lives in extension settings without an extra t
     } finally { w.close(); }
 });
 
-test('reopening with incomplete rows repairs them before revealing a mixed native/manager UI', () => {
-    const dom = new JSDOM('<div id="world_popup_entries_list"><div class="world_entry" data-slb-header-enhanced="1"></div><div class="world_entry"></div></div>', { runScripts: 'outside-only' });
+test('reopening shows complete rows while incomplete native headers stay hidden until repair', () => {
+    const dom = new JSDOM('<div id="WorldInfo" class="slb-active"><div id="world_popup_entries_list"><div id="ready" class="world_entry" data-slb-header-enhanced="1" data-slb-display-ready="true"></div><div id="incomplete" class="world_entry"></div></div></div>', { runScripts: 'outside-only' });
     const w = dom.window;
+    const css = readFileSync(join(__dirname, '../style.css'), 'utf8');
+    const start = css.indexOf('/* Prevent mixed native / manager rows');
+    const end = css.indexOf('#WorldInfo.slb-active #world_popup_entries_list > .world_entry {', start);
+    assert.ok(start >= 0 && end > start);
+    const style = w.document.createElement('style');
+    style.textContent = css.slice(start, end);
+    w.document.head.append(style);
     w.eval(`
         const state = {drawerOpenLoadingTimer:null, worldDrawerOpening:false, currentBook:'Remus',bookSwitch:null};
         const currentBookName = () => 'Remus';
@@ -89,7 +96,12 @@ test('reopening with incomplete rows repairs them before revealing a mixed nativ
     `);
     try {
         w.reopen();
-        assert.equal(w.readCounts().masked, 1, 'incomplete rows are not exposed');
+        assert.equal(w.readCounts().masked, 0, 'same-book ready rows are not masked');
+        assert.equal(w.getComputedStyle(w.document.getElementById('ready')).visibility, 'visible');
+        const incomplete = w.document.getElementById('incomplete');
+        assert.equal(w.getComputedStyle(incomplete).visibility, 'hidden', 'unconverted native header stays hidden');
         assert.equal(w.readCounts().scheduled, 1, 'repair is still scheduled without polling');
+        incomplete.dataset.slbDisplayReady = 'true';
+        assert.equal(w.getComputedStyle(incomplete).visibility, 'visible');
     } finally { w.close(); }
 });

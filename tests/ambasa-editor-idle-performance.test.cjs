@@ -83,25 +83,26 @@ async function verify(source, assert) {
             bulkEditorHydrationRaf:4,bulkEditorHydrationQueue:[1,2],bulkEditorHydrationHead:1,
             responsiveRaf:5,bookSwitch:{timer:timer.setTimeout(()=>{},120),ready:false}};
         state.entryTokenTimers.set('book:1',timer.setTimeout(()=>{},80));
-        const frames=[], idle=[]; let open=true, paused=0, resumed=0, layouts=0, tokens=0, transition=0;
+        const frames=[], idle=[]; let open=true, paused=0, resumed=0, layouts=0, tokens=0, transition=0, observerPauses=0, observerResumes=0;
         const doc={visibilityState:'visible'};
         const api=bind(['pauseEditorUiWork','syncEditorActivity'],{state, document:doc, isNativeLorebookMode:()=>false,
             isWorldInfoDrawerOpen:()=>open,syncLiveEditorTimer(){},cancelAnimationFrame(id){frames.push(id)},
+            pauseEditorVisualObservers(){observerPauses++},resumeEditorVisualObservers(){observerResumes++},
             setTimeout:timer.setTimeout,clearTimeout:timer.clearTimeout,cancelIdleCallback(id){idle.push(id)},
             finishWorldDrawerOpenLoading(){paused++},setBookSwitchLoading(){},releaseNativePageCache(){},
             scheduleBookSwitchReadyCheck(){transition++},scheduleEnhance(){resumed++},
             scheduleResponsiveEntryLayouts(){layouts++},resumeDeferredTokenSummary(){tokens++}});
         open=false;api.syncEditorActivity();api.syncEditorActivity();
-        assert.equal(paused,1);assert.equal(timer.jobs.size,0);assert.equal(state.enhancing,false);
+        assert.equal(paused,1);assert.equal(observerPauses,1);assert.equal(timer.jobs.size,0);assert.equal(state.enhancing,false);
         assert.equal(state.tokenRunId,5);assert.equal(state.tokenRefreshRunId,0);assert.equal(state.entryTokenTimers.size,0);
         assert.equal(state.bookSwitch.timer,null);assert.equal(state.deferredEntryRecheck,true);
         assert.equal(frames.length,4);assert.equal(idle.length,1);
         open=true;api.syncEditorActivity();api.syncEditorActivity();
-        assert.equal(transition,1);assert.equal(resumed,0);assert.equal(layouts,1);assert.equal(tokens,1);
+        assert.equal(transition,1);assert.equal(resumed,0);assert.equal(layouts,1);assert.equal(tokens,1);assert.equal(observerResumes,1);
         state.bookSwitch=null;
         doc.visibilityState='hidden';api.syncEditorActivity();
         doc.visibilityState='visible';api.syncEditorActivity();
-        assert.equal(resumed,1);
+        assert.equal(resumed,1);assert.equal(observerPauses,2);assert.equal(observerResumes,2);
     }
     {
         const api=bind(['mapLimit'],{});

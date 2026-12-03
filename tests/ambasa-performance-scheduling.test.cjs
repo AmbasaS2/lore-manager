@@ -123,7 +123,7 @@ test('content edits update the live source immediately but coalesce total redraw
 });
 
 test('fallback interval only runs while the integrated editor is open',()=>{
-    assert.match(source,/const LIVE_SYNC_FALLBACK_INTERVAL_MS = 4000;/);
+    assert.match(source,/const LIVE_SYNC_FALLBACK_INTERVAL_MS = 12000;/);
     const init=source.slice(source.indexOf('function init()'),source.indexOf('jQuery(() => {'));
     let drawerOpen = false;
     let checks = 0, scans = 0, tokenChecks = 0;
@@ -135,11 +135,12 @@ test('fallback interval only runs while the integrated editor is open',()=>{
         isNativeLorebookMode: () => false,
         isWorldInfoDrawerOpen: () => drawerOpen,
         clearInterval: () => { active = null; },
-        setInterval: (fn, ms) => { assert.equal(ms, 4000); active = fn; return 1; },
+        setInterval: (fn, ms) => { assert.equal(ms, 12000); active = fn; return 1; },
+        currentBookName: () => 'book',
         renderedEntries: () => { scans++; return rows; },
-        enforceActivationOverviewIntegrity: entries => { assert.equal(entries, rows); checks++; },
+        enforceActivationOverviewIntegrity: entries => { assert.equal(entries.length, 1); assert.equal(entries[0], rows[0]); checks++; },
         syncLiveEditorTokens: entries => { assert.equal(entries, rows); tokenChecks++; },
-        LIVE_SYNC_FALLBACK_INTERVAL_MS: 4000,
+        LIVE_SYNC_FALLBACK_INTERVAL_MS: 12000,
     };
     vm.runInNewContext(production('syncLiveEditorTimer')+'\nglobalThis.sync=syncLiveEditorTimer',context);
     context.sync();
