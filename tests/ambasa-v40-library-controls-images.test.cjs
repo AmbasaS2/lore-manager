@@ -9,7 +9,7 @@ const libUrl=pathToFileURL(join(root,'library-shelf.js')).href;
 const css=readFileSync(join(root,'library-shelf.css'),'utf8');
 const index=readFileSync(join(root,'index.js'),'utf8');
 
-async function mock(linked) {
+async function mock(linked, type = 'general') {
  const {createStandaloneLibrary}=await import(libUrl);
  const dom=new JSDOM('<!doctype html><html><head></head><body></body></html>',
      {runScripts:'outside-only',pretendToBeVisual:true});
@@ -26,7 +26,7 @@ async function mock(linked) {
    saveContent:async()=>{throw Error('No WorldInfo save')},
    saveTranslation:async()=>{throw Error('No translation save')},
    translateOne:async()=>{throw Error('No AI')},openAdvanced:()=>{},
-   getType:()=> 'general',setType:()=>{},
+   getType:()=>type,setType:()=>{},
    getTags:()=>[],getTagMap:()=>({}),setTags:async()=>{metadataSaves++},
    getEntryImage:(book,entry)=>imageMap[book+':'+entry.uid]||'',
    uploadEntryImage:async(book,entry,file)=>{
@@ -163,4 +163,31 @@ test('navigation inputs share dedicated second row with no form font override',(
  assert.match(index,/libraryEntryImages/);
  assert.match(index,/saveLibraryEntryImagePath/);
  assert.match(index,/getEntryImage: \(book, entry\) => libraryImagePath/);
+});
+
+test('people portrait replaces the initial only in the opened profile; unlink restores it',async()=>{
+ const f=await mock(new Set(['기억']),'people');
+ try {
+   f.imageMap['기억:10']='/user/images/my-picture.png';
+   await f.load('기억');
+   const d=f.w.document;
+   assert.equal(d.querySelector('.slb-library-profile-photo'),null,'no image on the directory');
+   f.click('[data-action="entry"][data-uid="10"]');
+   const h=d.querySelector('.slb-library-detail-people .slb-library-detail-head');
+   assert.ok(h);
+   assert.equal(h.querySelector('.slb-library-avatar'),null);
+   const img=h.querySelector('.slb-library-profile-photo img');
+   assert.equal(img.getAttribute('src'),'/user/images/my-picture.png');
+   assert.equal(img.getAttribute('loading'),'lazy');
+   assert.equal(d.querySelectorAll('.slb-library-entry-image img').length,1);
+   f.click('[data-action="toggle-view"][data-uid="10"]');
+   assert.equal(d.querySelectorAll('.slb-library-profile-photo img').length,1);
+   f.click('[data-action="image-remove"][data-uid="10"]');
+   await new Promise(r=>setImmediate(r));
+   assert.equal(d.querySelector('.slb-library-profile-photo'),null);
+   assert.ok(d.querySelector('.slb-library-detail-head .slb-library-avatar'));
+   assert.equal(f.stats().reads,1);
+   assert.equal(f.stats().translations,1);
+   assert.equal(f.stats().uploads,0);
+ } finally { f.dom.window.close(); }
 });

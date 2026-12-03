@@ -376,3 +376,14 @@ test('bounded timeline previews render ATX headings without expanding or interpr
         assert.match(p.textContent,/## literal/);
     } finally { dom.window.close(); }
 });
+
+test('timeline preview keeps exact text and compresses paragraph breaks without full rendering',async()=>{
+    const f=await fixture('antique',390,'timeline',true,(target,content)=>{target.textContent=content;});
+    try {
+        const p=f.records()[0].querySelector('.slb-library-memory-preview');
+        const separator=p.querySelector('.slb-library-preview-paragraph-break');
+        assert.ok(separator,'blank-line run must have a compact visual separator');
+        assert.match(separator.textContent,/\n[\t ]*\n/);
+        assert.equal(f.state.fullRenders,0);
+    }finally{f.dom.window.close();}
+});

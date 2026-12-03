@@ -681,6 +681,29 @@
     border-radius: 9px;
     box-shadow: 0 4px 12px rgba(44, 24, 15, .13);
 }
+/* The profile photo replaces the initial only in an opened people detail.
+   A fixed, responsive portrait frame avoids image-load layout shifts. */
+#slb-library-overlay .slb-library-detail-people .slb-library-detail-head .slb-library-profile-photo {
+    box-sizing: border-box;
+    flex: 0 0 clamp(68px, 23cqw, 112px);
+    width: clamp(68px, 23cqw, 112px);
+    max-width: 42%;
+    aspect-ratio: 3 / 4;
+    align-self: flex-start;
+    margin: 0;
+    padding: 2px;
+    border-radius: 5px;
+    background: transparent;
+    box-shadow: none;
+}
+#slb-library-overlay .slb-library-profile-photo .slb-library-entry-image-element {
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    object-fit: contain;
+    border-radius: 3px;
+    box-shadow: none;
+}
 #slb-library-overlay .slb-library-entry-image-controls {
     display: flex;
     flex-wrap: wrap;
@@ -7378,6 +7401,15 @@
 }
 #slb-library-overlay .slb-library-memory-preview {
     margin: 0; white-space: pre-wrap; line-height: 1.5; overflow-wrap: anywhere;
+}
+/* Preserve actual paragraph separators while avoiding a full empty text line. */
+#slb-library-overlay .slb-library-memory-preview .slb-library-preview-paragraph-break {
+    display: block;
+    block-size: .3em;
+    margin: 0;
+    padding: 0;
+    white-space: normal;
+    line-height: 0;
 }
 #slb-library-overlay .slb-library-memory-preview strong { font-weight: 700; }
 #slb-library-overlay .slb-library-memory-preview em { font-style: italic; }

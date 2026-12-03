@@ -141,3 +141,56 @@ test('Chromium: 3 memory views, all 4 themes, 3 widths; append and exact UID nav
     }finally{await browser.close();}
     assert.equal(checked,36);
 });
+
+test('Chromium: compact paragraph separators and responsive lazy people portraits across all skins', async()=>{
+ const browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH,args:['--no-sandbox']}:{})});
+ try {
+   for(const width of [320,460,900]){
+     const page=await browser.newPage({viewport:{width,height:780}});
+     try {
+       await page.setContent('<!doctype html><html><body></body></html>');
+       await page.addStyleTag({content:css});
+       await page.addScriptTag({content:library});
+       for(const theme of ['mac','blackberry','ebook','antique']){
+         await page.evaluate(({theme,width})=>{
+           window.libraryFixture?.close();
+           window.libraryFixture=window.createStandaloneLibrary({
+             document,listBooks:()=>['Memory','People'],linkedBooks:()=>new Set(['Memory','People']),
+             loadBook:async()=>({entries:{1:{uid:1,order:1,comment:'Portrait title',content:'First paragraph.\n\nSecond paragraph.\n\n## Section\nLast line.'}}}),
+             loadTranslations:async()=>{},translationFor:()=>({}),getTheme:()=>theme,
+             getType:book=>book==='Memory'?'memory':'people',getMemoryView:()=> 'timeline',
+             getEntryImage:book=>book==='People'?'/user/images/portrait.png':'',
+             getWindowSize:()=>({width:Math.min(width-16,820),height:720}),
+             notify:()=>{}
+           });
+           window.libraryFixture.open();
+         },{theme,width});
+         await page.locator('[data-action="select-book"][data-book="Memory"]').click();
+         const preview=page.locator('.slb-library-memory-preview');
+         await preview.waitFor();
+         const rhythm=await preview.evaluate(p=>{
+           const gaps=[...p.querySelectorAll('.slb-library-preview-paragraph-break')].map(n=>n.getBoundingClientRect().height);
+           return {gaps,font:parseFloat(getComputedStyle(p).fontSize),text:p.textContent,overflow:p.scrollWidth-p.clientWidth};
+         });
+         assert.equal(rhythm.gaps.length,2,JSON.stringify({theme,width,rhythm}));
+         assert.ok(rhythm.gaps.every(g=>g>0&&g<rhythm.font*.5),JSON.stringify({theme,width,rhythm}));
+         assert.match(rhythm.text,/First paragraph\.\n\nSecond paragraph\./);
+         assert.ok(rhythm.overflow<=1,JSON.stringify({theme,width,rhythm}));
+         assert.equal(await page.evaluate(()=>window.libraryFixture.openEntry('People','1')),true);
+         const photo=page.locator('.slb-library-detail-head .slb-library-profile-photo');
+         await photo.waitFor();
+         const geo=await photo.evaluate(f=>{
+           const r=f.getBoundingClientRect(), h=f.parentElement.getBoundingClientRect(), t=f.parentElement.querySelector('h3').getBoundingClientRect();
+           const img=f.querySelector('img');
+           return {w:r.width,h:r.height,titleGap:t.left-r.right,titleWidth:t.width,fit:r.left>=h.left-1&&t.right<=h.right+1,objectFit:getComputedStyle(img).objectFit,lazy:img.loading};
+         });
+         assert.ok(geo.w>=64&&geo.h>geo.w&&geo.titleGap>=0&&geo.titleWidth>=35&&geo.fit,JSON.stringify({theme,width,geo}));
+         assert.equal(geo.objectFit,'contain');
+         assert.equal(geo.lazy,'lazy');
+         assert.equal(await page.locator('.slb-library-entry-image img').count(),1);
+         await page.evaluate(()=>window.libraryFixture.close());
+       }
+     }finally{await page.close();}
+   }
+ }finally{await browser.close();}
+});

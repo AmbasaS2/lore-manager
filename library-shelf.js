@@ -2970,7 +2970,25 @@ export function createStandaloneLibrary({
         // Keep the bounded preview lazy and inert; full Markdown and images
         // are still rendered only when this record is expanded.
         const paragraph = element(doc, 'p', 'slb-library-memory-preview');
-        appendTimelinePreviewInline(paragraph, preview.text || uiText("본문이 비어 있습니다."));
+        const source = preview.text || uiText("본문이 비어 있습니다.");
+        appendTimelinePreviewInline(paragraph, source);
+        // Compact only the displayed blank lines in this bounded excerpt.
+        // Keep original whitespace in textContent and never rewrite lore.
+        if (/\r?\n(?:[ \t]*\r?\n)+/u.test(source)) {
+            paragraph.normalize();
+            for (const node of [...paragraph.childNodes]) {
+                if (node.nodeType !== 3) continue;
+                const chunks = node.textContent.split(/(\r?\n(?:[ \t]*\r?\n)+)/u);
+                if (chunks.length === 1) continue;
+                const fragment = doc.createDocumentFragment();
+                chunks.forEach((chunk, i) => {
+                    if (!chunk) return;
+                    if (i % 2) fragment.append(element(doc, 'span', 'slb-library-preview-paragraph-break', chunk));
+                    else fragment.append(chunk);
+                });
+                node.replaceWith(fragment);
+            }
+        }
         summary.append(paragraph);
     }
     function refreshTimelineSummary(record, entry) {
@@ -3394,15 +3412,16 @@ export function createStandaloneLibrary({
         const uid = String(entry.uid);
         const article = element(doc, 'article', 'slb-library-detail slb-library-detail-' + type);
         article.dataset.uid = uid;
+        const imagePath = safeLibraryImagePath(getEntryImage(currentBook, entry));
+        let header = null;
         if (type !== 'memory') {
-            const header = element(doc, 'header', 'slb-library-detail-head');
+            header = element(doc, 'header', 'slb-library-detail-head');
             header.append(entryTitle('h3', entry));
-            if (type === 'people') header.prepend(element(doc, 'span', 'slb-library-avatar', (titleOf(entry).trim()[0] || '?').toUpperCase()));
+            if (type === 'people' && !imagePath) header.prepend(element(doc, 'span', 'slb-library-avatar', (titleOf(entry).trim()[0] || '?').toUpperCase()));
             article.append(header);
         }
         const record = translationFor(currentBook, entry) || {};
         const view = readView(entry, record);
-        const imagePath = safeLibraryImagePath(getEntryImage(currentBook, entry));
         const selectedImage = pendingImages.get(uid);
         const tools = element(doc, 'div', 'slb-library-reader-tools');
         const toggle = button(doc, 'slb-library-view-toggle',
@@ -3441,14 +3460,15 @@ export function createStandaloneLibrary({
         // The saved picture is user metadata; render only when the detail is open.
         let trailingImage = null;
         if (imagePath) {
-            const frame = element(doc, 'figure', 'slb-library-entry-image');
+            const frame = element(doc, 'figure', 'slb-library-entry-image' + (type === 'people' ? ' slb-library-profile-photo' : ''));
             const img = element(doc, 'img', 'slb-library-entry-image-element');
             img.src = imagePath;
             img.alt = uiText("로어 참고 이미지");
             img.setAttribute('loading', 'lazy');
             img.setAttribute('decoding', 'async');
             frame.append(img);
-            if (timeline) trailingImage = frame;
+            if (type === 'people' && header) header.prepend(frame);
+            else if (timeline) trailingImage = frame;
             else article.append(frame);
         }
         const pages = element(doc, 'div', 'slb-library-pages');
