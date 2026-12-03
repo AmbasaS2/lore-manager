@@ -365,14 +365,20 @@ try{
      if (!await card.count()) {
        const all = manager.locator('#stlo-manager-all');
        if (!await all.isChecked()) await all.check();
+       await manager.locator('.stlo-manager-add-select').selectOption(aBook);
        await manager.locator('.stlo-manager-add').click();
-       await manager.locator('.stlo-book-picker').last().selectOption(aBook);
      }
-     const budget=card.locator('[data-stlo-field="lorebook_budget_value"]');
-     await budget.waitFor({state:'attached'});
-     await budget.evaluate(e=>{e.value='650';e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));});
+     // Current STLO uses an inline unit selector and an explicit Save Settings button.
+     const mode=card.locator('.stlo-budget-mode-select');
+     await mode.waitFor({state:'visible'});
+     await mode.selectOption('fixed');
+     const budget=card.locator('.stlo-budget-number');
+     await budget.waitFor({state:'visible'});
+     await budget.fill('650');
+     await manager.locator('.stlo-manager-save').click();
+     await waitDisk(aBook,book=>book.stlo.budget===650&&book.stlo.budgetMode==='fixed','STLO fixed budget');
+     await page.waitForFunction(()=>document.querySelector('dialog[open] .stlo-manager-save')?.disabled===true);
      await page.locator('dialog[open]').last().locator('.popup-button-ok').evaluate(e=>e.click());
-     await waitDisk(aBook,book=>book.stlo.budget===650,'STLO budget');
      await page.waitForFunction(()=>!document.querySelector('dialog[open] .stlo-book-manager'));
      await row(2).waitFor({state:'attached'});
      await titleEdit(2,'HARBOR_PROMISE_NATIVE');
