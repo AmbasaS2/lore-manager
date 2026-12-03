@@ -391,6 +391,8 @@ export function createStandaloneLibrary({
     let coverLongPressTimer = null;
     let coverLongPressPointer = null;
     let activeToolsUid = null;
+    let readerToolsScroller = null;
+    let confirmation = null;
     let appearanceSaving = false;
     let minimized = false;
     let pendingExternalWorldUpdate = null;
@@ -674,7 +676,7 @@ export function createStandaloneLibrary({
         editor.hidden = false;
         input.focus();
     }
-    function finishPageJump(input, commit) {
+    async function finishPageJump(input, commit) {
         const editor = input.closest('.slb-library-page-jump-editor');
         if (!editor || editor.hidden) return;
         editor.hidden = true;
@@ -691,7 +693,8 @@ export function createStandaloneLibrary({
         }
         const target = Math.max(1, Math.min(Math.trunc(inputPage), pageCount));
         if (target === currentPage) { jump.focus?.(); return; }
-        if (!discardOrStay({ allowTags: true })) {
+        const decision = discardOrStay({ allowTags: true });
+        if (decision !== true && !await decision) {
             jump.focus?.();
             return;
         }
@@ -738,12 +741,58 @@ export function createStandaloneLibrary({
         return Boolean((edit && edit.textarea && edit.textarea.value !== edit.initial)
             || (!allowTags && currentBook && (tagDraft !== tagInitial || pendingImages.size > 0)));
     }
+    // The clean path stays synchronous. Only a real unsaved draft or an
+    // explicit unlink needs a temporary in-window confirmation.
+    function finishConfirmation(accepted) {
+        const active = confirmation;
+        if (!active) return;
+        confirmation = null;
+        active.backdrop.remove();
+        for (const node of active.inertNodes) node.removeAttribute('inert');
+        if (active.focus?.isConnected) active.focus.focus?.({ preventScroll: true });
+        active.resolve(Boolean(accepted && overlay === active.overlay && loadVersion === active.version));
+    }
+    function confirmInside(message, actionLabel = uiText("확인")) {
+        if (!isOpen() || minimized || confirmation) return false;
+        closeReaderTools();
+        const shell = overlay.querySelector('.slb-library-shell');
+        if (!shell) return false;
+        const focus = doc.activeElement;
+        const backdrop = element(doc, 'div', 'slb-library-cover-backdrop slb-library-confirm-backdrop');
+        const dialog = element(doc, 'section', 'slb-library-cover-dialog slb-library-confirm-dialog');
+        dialog.setAttribute('role', 'alertdialog');
+        dialog.setAttribute('aria-modal', 'true');
+        dialog.setAttribute('aria-describedby', 'slb-library-confirm-message');
+        dialog.setAttribute('aria-label', actionLabel);
+        const copy = element(doc, 'p', 'slb-library-confirm-message', message);
+        copy.id = 'slb-library-confirm-message';
+        const actions = element(doc, 'div', 'slb-library-cover-dialog-actions');
+        const cancel = button(doc, '', uiText("취소"), 'confirm-cancel');
+        const accept = button(doc, 'slb-library-cover-save', actionLabel, 'confirm-accept');
+        actions.append(cancel, accept);
+        dialog.append(copy, actions);
+        backdrop.append(dialog);
+        return new Promise(resolve => {
+            const inertNodes = [...shell.children].filter(node => !node.hasAttribute('inert'));
+            for (const node of inertNodes) node.setAttribute('inert', '');
+            confirmation = { backdrop, cancel, accept, focus, inertNodes, resolve, overlay, version: loadVersion };
+            cancel.addEventListener('click', event => { event.stopPropagation(); finishConfirmation(false); });
+            accept.addEventListener('click', event => { event.stopPropagation(); finishConfirmation(true); });
+            backdrop.addEventListener('click', event => {
+                event.stopPropagation();
+                if (event.target === backdrop) finishConfirmation(false);
+            });
+            shell.append(backdrop);
+            cancel.focus({ preventScroll: true });
+        });
+    }
     function discardOrStay({ allowTags = false } = {}) {
+        if (confirmation) return false;
         if (saving || tagSaving || appearanceSaving || coverEditor?.saving) {
             notifyStatus(uiText("저장 작업이 완료된 후 이동할 수 있습니다."), 'warning');
             return false;
         }
-        return !hasPendingEdit({ allowTags }) || doc.defaultView.confirm(uiText("저장하지 않은 수정 사항이 있습니다. 변경 내용을 버리고 이동하시겠습니까?"));
+        return !hasPendingEdit({ allowTags }) || confirmInside(uiText("저장하지 않은 수정 사항이 있습니다. 변경 내용을 버리고 이동하시겠습니까?"));
     }
     function flushPendingExternalWorldUpdate() {
         if (!isOpen() || minimized || edit || saving) return;
@@ -843,6 +892,8 @@ export function createStandaloneLibrary({
         minimizedDragCleanup?.();
         minimizedDragCleanup = null;
         if (next) {
+            if (confirmation) return;
+            closeReaderTools();
             captureReadingPosition();
             pauseReadingPosition();
             savedScrollPositions = [...shell.querySelectorAll('.slb-library-screen-scroll, .slb-library-body')]
@@ -939,7 +990,11 @@ export function createStandaloneLibrary({
         win.addEventListener('pointerup', end);
         win.addEventListener('pointercancel', end);
     }
-    function close({ force = false } = {}) {
+    function close({ force = false, confirmed = false } = {}) {
+        if (confirmation) {
+            if (!force) return false;
+            finishConfirmation(false);
+        }
         if (!isOpen()) {
             if (force) ++externalOpenSerial;
             return false;
@@ -949,7 +1004,13 @@ export function createStandaloneLibrary({
             dismissCoverEditor(true);
         }
         closeReaderTools();
-        if (!force && !discardOrStay()) return false;
+        if (!force && !confirmed) {
+            const decision = discardOrStay();
+            if (decision !== true) {
+                if (decision !== false) void decision.then(ok => { if (ok) close({ confirmed: true }); });
+                return false;
+            }
+        }
         captureReadingPosition();
         pauseReadingPosition();
         readingNodes = [];
@@ -1005,6 +1066,17 @@ export function createStandaloneLibrary({
         // While minimized, Escape belongs to SillyTavern and other extensions,
         // not to this hidden reader with possible unsaved edits.
         if (!isOpen() || minimized) return;
+        if (confirmation) {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                finishConfirmation(false);
+            } else if (event.key === 'Tab') {
+                event.preventDefault();
+                (doc.activeElement === confirmation.cancel ? confirmation.accept : confirmation.cancel).focus();
+            }
+            return;
+        }
         if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229
             && overlay.contains(event.target)) {
             if (event.target.id === 'slb-library-shelf-search') {
@@ -1046,7 +1118,7 @@ export function createStandaloneLibrary({
     // One listener exists only while the floating library is open. The
     // optional inside-book search closes when focus moves outside its controls.
     function onOutsideSearchClick(event) {
-        if (!isOpen() || coverEditor) return;
+        if (!isOpen() || coverEditor || confirmation) return;
         const target = event.target;
         if (readerSearchOpen && !target.closest?.('.slb-library-reader-search-anchor')) closeReaderSearch();
     }
@@ -1104,11 +1176,47 @@ export function createStandaloneLibrary({
         if (coverLongPressPointer?.id === event.pointerId) cancelCoverLongPress();
     }
     function closeReaderTools() {
+        if (readerToolsScroller) {
+            readerToolsScroller.removeEventListener('scroll', closeReaderTools);
+            readerToolsScroller = null;
+        }
+        if (activeToolsUid === null) return;
         activeToolsUid = null;
         if (!overlay) return;
         for (const menu of overlay.querySelectorAll('.slb-library-tools-popover')) menu.hidden = true;
         for (const trigger of overlay.querySelectorAll('[data-action="more-tools"]'))
             trigger.setAttribute('aria-expanded', 'false');
+    }
+    function fitReaderTools(article) {
+        const menu = article?.querySelector('.slb-library-tools-popover');
+        const row = menu?.parentElement;
+        const trigger = row?.querySelector('[data-action="more-tools"]');
+        const screen = overlay?.querySelector('.slb-library-screen-scroll');
+        if (!menu || menu.hidden || !trigger || !screen) return;
+        const bounds = screen.getBoundingClientRect();
+        const anchor = trigger.getBoundingClientRect();
+        const origin = row.getBoundingClientRect();
+        if (!bounds.height || !bounds.width) return;
+        const top = bounds.top + 5, bottom = bounds.bottom - 5;
+        const total = Math.max(1, bottom - top);
+        menu.style.maxHeight = Math.min(310, total) + 'px';
+        const desired = Math.min(310, menu.getBoundingClientRect().height);
+        const above = Math.max(0, anchor.top - 4 - top);
+        const below = Math.max(0, bottom - anchor.bottom - 4);
+        const upward = below < desired && above > below;
+        const available = upward ? above : below;
+        // If the anchor is between two very small spaces, use the available
+        // screen instead of squeezing the popup to a single unreadable row.
+        const height = Math.min(desired, available >= 60 ? available : total);
+        const y = Math.max(top, Math.min(bottom - height, upward ? anchor.top - 4 - height : anchor.bottom + 4));
+        menu.style.maxHeight = Math.max(1, height) + 'px';
+        menu.style.top = (y - origin.top) + 'px';
+        menu.style.bottom = 'auto';
+        if (readerToolsScroller !== screen) {
+            readerToolsScroller?.removeEventListener('scroll', closeReaderTools);
+            readerToolsScroller = screen;
+            screen.addEventListener('scroll', closeReaderTools, { passive: true });
+        }
     }
     function toggleReaderTools(uid) {
         if (!isOpen()) return;
@@ -1122,6 +1230,7 @@ export function createStandaloneLibrary({
         activeToolsUid = id;
         menu.hidden = false;
         article.querySelector('[data-action="more-tools"]')?.setAttribute('aria-expanded', 'true');
+        fitReaderTools(article);
     }
     function createShell() {
         overlay = element(doc, 'div', 'slb-library-overlay');
@@ -1296,6 +1405,7 @@ export function createStandaloneLibrary({
         resizeGrip.addEventListener('pointerdown', beginResize);
         resizeGrip.addEventListener('keydown', onResizeKeyDown);
         overlay.addEventListener('click', event => {
+            if (confirmation) return;
             if (settingsOpen && !event.target.closest('.slb-library-settings-panel, [data-action="settings"]')) setSettingsOpen(false);
             if (activeToolsUid !== null && !event.target.closest('.slb-library-tools-popover, [data-action="more-tools"]')) closeReaderTools();
             if (coverContextBook && !event.target.closest('.slb-library-cover-menu, .slb-library-cover-open')) closeCoverMenu();
@@ -1330,7 +1440,8 @@ export function createStandaloneLibrary({
         if (opener) opener.setAttribute('aria-expanded', String(settingsOpen));
     }
     function refreshAfterResize() {
-        if (!isOpen() || minimized || globalSearchOpen) return;
+        if (!isOpen() || minimized || globalSearchOpen || confirmation) return;
+        closeReaderTools();
         if (!currentBook) {
             const body = overlay.querySelector('.slb-library-body');
             if (body?.dataset.type === 'books' && shelfColumns(body, libraryTheme()) !== shelfColumnCount)
@@ -1434,7 +1545,8 @@ export function createStandaloneLibrary({
         if (event.target.closest('button, input, select, textarea, a, [contenteditable="true"], [data-no-drag]')) return;
         const shell = overlay.querySelector('.slb-library-shell');
         const header = event.currentTarget;
-        if (!shell || coverEditor) return;
+        if (!shell || coverEditor || confirmation) return;
+        closeReaderTools();
         const rect = shell.getBoundingClientRect();
         const deltaX = event.clientX - rect.left, deltaY = event.clientY - rect.top;
         const startX=event.clientX, startY=event.clientY;
@@ -1552,7 +1664,8 @@ export function createStandaloneLibrary({
     function beginResize(event) {
         if (event.button !== 0 && event.pointerType !== 'touch') return;
         const shell = overlay?.querySelector('.slb-library-shell');
-        if (!shell || !isOpen() || coverEditor) return;
+        if (!shell || !isOpen() || coverEditor || confirmation) return;
+        closeReaderTools();
         event.preventDefault();
         resizeCleanup?.();
         const rect = shell.getBoundingClientRect();
@@ -1623,14 +1736,18 @@ export function createStandaloneLibrary({
     }
     // This editor is mounted only when a user explicitly opens a cover
     // setting; neither book data nor images are fetched for the antique shelf.
-    function dismissCoverEditor(force = false) {
+    function dismissCoverEditor(force = false, confirmed = false) {
         if (!coverEditor) return true;
+        if (confirmation && !force) return false;
         if (coverEditor.saving && !force) {
             notifyStatus(uiText("표지 저장이 완료된 후 이동할 수 있습니다."), 'warning');
             return false;
         }
-        if (!force && coverEditor.file
-            && !doc.defaultView.confirm(uiText("저장하지 않은 표지 이미지가 있습니다. 변경을 취소하시겠습니까?"))) return false;
+        if (!force && !confirmed && coverEditor.file) {
+            const decision = confirmInside(uiText("저장하지 않은 표지 이미지가 있습니다. 변경을 취소하시겠습니까?"));
+            if (decision !== false) void decision.then(ok => { if (ok) dismissCoverEditor(false, true); });
+            return false;
+        }
         const previous = coverEditor;
         coverEditor = null;
         if (previous.previewUrl) doc.defaultView.URL?.revokeObjectURL?.(previous.previewUrl);
@@ -1795,7 +1912,8 @@ export function createStandaloneLibrary({
     }
     async function updateAppearance(value) {
         if (!isOpen() || appearanceSaving || coverEditor) return;
-        if (!discardOrStay()) { syncAppearanceControls(); return; }
+        const decision = discardOrStay();
+        if (decision !== true && !await decision) { syncAppearanceControls(); return; }
         if (!Object.hasOwn(LIBRARY_THEME_LABELS, value)) { syncAppearanceControls(); return; }
         const previous = libraryTheme();
         if (value === previous) return;
@@ -1832,7 +1950,8 @@ export function createStandaloneLibrary({
             for (const input of inputs) input.value = String(libraryPageSize());
             return;
         }
-        if (!discardOrStay({ allowTags: true })) {
+        const decision = discardOrStay({ allowTags: true });
+        if (decision !== true && !await decision) {
             for (const input of inputs) input.value = String(libraryPageSize());
             return;
         }
@@ -1866,7 +1985,8 @@ export function createStandaloneLibrary({
             for (const select of selects) select.value = libraryListOrder();
             return;
         }
-        if (!discardOrStay({ allowTags: true })) {
+        const decision = discardOrStay({ allowTags: true });
+        if (decision !== true && !await decision) {
             for (const select of selects) select.value = libraryListOrder();
             return;
         }
@@ -1982,8 +2102,11 @@ export function createStandaloneLibrary({
         body?.querySelector('.slb-library-global-panel')?.remove();
         body?.classList.remove('is-global-search');
     }
-    function returnToShelf() {
-        if (currentBook && !discardOrStay()) return;
+    async function returnToShelf() {
+        if (currentBook) {
+            const decision = discardOrStay();
+            if (decision !== true && !await decision) return;
+        }
         ++externalOpenSerial;
         clearGlobalSearch();
         const body = overlay?.querySelector('.slb-library-body');
@@ -2461,7 +2584,9 @@ export function createStandaloneLibrary({
         }
     }
     async function selectBook(book, preloadedData = null, readTarget = null) {
-        if (!bookNames.includes(book) || !discardOrStay()) return false;
+        if (!bookNames.includes(book)) return false;
+        const decision = discardOrStay();
+        if (decision !== true && !await decision) return false;
         captureReadingPosition();
         pauseReadingPosition();
         readingNodes = [];
@@ -2826,7 +2951,7 @@ export function createStandaloneLibrary({
         }
         overlay.querySelector('.slb-library-navigation')?.classList.toggle('is-search-open', readerSearchOpen);
         overlay.querySelector('[data-action="reader-search-toggle"]')?.setAttribute('aria-expanded', String(readerSearchOpen));
-        if (type === 'memory' && memoryView === 'timeline') activeToolsUid = null;
+        closeReaderTools();
         const found = filtered();
         const priorCatalogToc = body.querySelector('.slb-library-catalog-toc');
         const catalogTocOpen = type === 'general' && found.length > 0 && (priorCatalogToc
@@ -2940,12 +3065,14 @@ export function createStandaloneLibrary({
         preview.append(renderDetail(chosen, 'general'));
         body.append(preview);
     }
-    function shiftCatalog(direction) {
+    async function shiftCatalog(direction) {
         const found = filtered();
         const current = found.findIndex(item => String(item.uid) === selectedUid);
         if (current < 0) return;
         const next = current + direction;
-        if (next < 0 || next >= found.length || !discardOrStay({ allowTags: true })) return;
+        if (next < 0 || next >= found.length) return;
+        const decision = discardOrStay({ allowTags: true });
+        if (decision !== true && !await decision) return;
         resetEdit();
         selectedUid = String(found[next].uid);
         catalogPage = Math.floor(next / libraryPageSize());
@@ -3024,7 +3151,7 @@ export function createStandaloneLibrary({
         }
         return record;
     }
-    function toggleTimelineRecord(target) {
+    function toggleTimelineRecord(target, confirmed = false) {
         if (memoryView !== 'timeline' || getType(currentBook) !== 'memory') return false;
         const record = target?.closest('.slb-library-memory-record');
         if (!record || !overlay?.contains(record)) return false;
@@ -3034,7 +3161,14 @@ export function createStandaloneLibrary({
         const full = record.querySelector('.slb-library-memory-expanded');
         if (!entry || !summary || !full) return false;
         if (!full.hidden) {
-            if (saving || (edit?.uid === uid && !discardOrStay({ allowTags: true }))) return false;
+            if (saving || confirmation) return false;
+            if (edit?.uid === uid && !confirmed) {
+                const decision = discardOrStay({ allowTags: true });
+                if (decision !== true) {
+                    if (decision !== false) void decision.then(ok => { if (ok) toggleTimelineRecord(target, true); });
+                    return false;
+                }
+            }
             if (edit?.uid === uid) resetEdit();
             if (activeToolsUid === uid) closeReaderTools();
             // Read the current translation/source selection when folding.
@@ -3131,9 +3265,10 @@ export function createStandaloneLibrary({
         renderBook();
         scrollMemoryAnchor();
     }
-    function changeMemoryView(mode, index = null) {
-        if (!memoryViews.includes(mode) || (memoryView === mode && index === null)
-            || !discardOrStay({ allowTags: true })) return;
+    async function changeMemoryView(mode, index = null) {
+        if (!memoryViews.includes(mode) || (memoryView === mode && index === null)) return;
+        const decision = discardOrStay({ allowTags: true });
+        if (decision !== true && !await decision) return;
         const found = filtered();
         const targetIndex = index ?? memoryAnchorIndex();
         if (!Number.isInteger(targetIndex) || targetIndex < 0 || targetIndex >= found.length) return;
@@ -3151,9 +3286,12 @@ export function createStandaloneLibrary({
         }
         const activeMemory = currentData && getType(currentBook) === 'memory';
         const needsViewChange = activeMemory && mode !== memoryView;
-        if (needsViewChange && !discardOrStay({ allowTags: true })) {
-            restorePicker(picker);
-            return;
+        if (needsViewChange) {
+            const decision = discardOrStay({ allowTags: true });
+            if (decision !== true && !await decision) {
+                restorePicker(picker);
+                return;
+            }
         }
         // A saved preference also works on the shelf and on non-memory books.
         // Only an open memory reader with a different view needs a rerender.
@@ -3525,6 +3663,7 @@ export function createStandaloneLibrary({
                 timeline: Boolean(current.closest('.slb-library-memory-expanded')),
             });
             current.replaceWith(replacement);
+            if (activeToolsUid === String(uid)) fitReaderTools(replacement);
             const anchorIndex = readingNodes.indexOf(current);
             if (anchorIndex >= 0) readingNodes[anchorIndex] = replacement;
             if (focusAction) [...replacement.querySelectorAll('[data-action]')]
@@ -3566,9 +3705,10 @@ export function createStandaloneLibrary({
         if (saving || !currentBook || !isOpen()) return;
         const entry = entries.find(item => String(item.uid) === String(uid));
         if (!entry || !safeLibraryImagePath(getEntryImage(currentBook, entry))) return;
-        if (!doc.defaultView.confirm(uiText("이 로어에서 이미지 연결을 해제하시겠습니까? 서버의 원본 이미지 파일은 삭제하지 않습니다."))) return;
         const book = currentBook;
         const version = loadVersion;
+        if (!await confirmInside(uiText("이 로어에서 이미지 연결을 해제하시겠습니까? 서버의 원본 이미지 파일은 삭제하지 않습니다."), uiText("이미지 연결 해제"))) return;
+        if (!currentReaderOperation(book, version) || saving) return;
         saving = true;
         try {
             await removeEntryImage(book, entry);
@@ -3587,8 +3727,9 @@ export function createStandaloneLibrary({
             }
         }
     }
-    function showEntry(uid) {
-        if (!discardOrStay({ allowTags: true })) return;
+    async function showEntry(uid) {
+        const decision = discardOrStay({ allowTags: true });
+        if (decision !== true && !await decision) return;
         resetEdit();
         closeReaderTools();
         selectedUid = String(uid);
@@ -3600,8 +3741,9 @@ export function createStandaloneLibrary({
         const selected = overlay?.querySelector('.slb-library-detail[data-uid="' + String(uid).replace(/[^a-zA-Z0-9_-]/g, '') + '"]');
         if (selected) selected.scrollIntoView?.({ block: 'nearest', behavior: 'auto' });
     }
-    function showEdit(uid) {
-        if (!discardOrStay({ allowTags: true })) return;
+    async function showEdit(uid) {
+        const decision = discardOrStay({ allowTags: true });
+        if (decision !== true && !await decision) return;
         const entry = entries.find(item => String(item.uid) === String(uid));
         if (!entry) return;
         const previousEditUid = edit?.uid;
@@ -3670,13 +3812,14 @@ export function createStandaloneLibrary({
         }
     }
     async function runTranslate(uid) {
-        if (saving || !discardOrStay({ allowTags: true })) return;
+        if (saving) return;
+        const decision = discardOrStay({ allowTags: true });
+        if (decision !== true && !await decision) return;
         const entry = entries.find(item => String(item.uid) === String(uid));
         if (!entry?.content?.trim()) {
             notifyStatus(uiText("번역할 원문이 없습니다."), 'warning');
             return;
         }
-        if (!doc.defaultView.confirm(uiText("이 항목의 원문을 AI로 번역하시겠습니까? 연결 방식에 따라 API 이용 요금이 발생할 수 있습니다."))) return;
         const previousEditUid = edit?.uid;
         resetEdit();
         if (previousEditUid) replaceEntryDetail(previousEditUid);
@@ -3702,8 +3845,9 @@ export function createStandaloneLibrary({
             }
         }
     }
-    function toggleView(uid) {
-        if (!discardOrStay({ allowTags: true })) return;
+    async function toggleView(uid) {
+        const decision = discardOrStay({ allowTags: true });
+        if (decision !== true && !await decision) return;
         const entry = entries.find(item => String(item.uid) === String(uid));
         if (!entry) return;
         const previousEditUid = edit?.uid;
@@ -3798,7 +3942,7 @@ export function createStandaloneLibrary({
         const target = event.target.closest?.('[data-action]');
         if (!target || !overlay?.contains(target)) return;
         const action = target.dataset.action, uid = target.dataset.uid;
-        if (coverEditor && !coverEditor.backdrop.contains(target)) return;
+        if (confirmation || (coverEditor && !coverEditor.backdrop.contains(target))) return;
         if (['edit', 'translate', 'advanced'].includes(action)) closeReaderTools();
         if (action === 'page-jump') openPageJump(target);
         else if (action === 'minimize') setMinimized(true);
@@ -3924,12 +4068,14 @@ export function createStandaloneLibrary({
         } else if (action === 'image-remove') {
             void clearEntryImage(uid);
         } else if (action === 'catalog-back') {
-            if (!discardOrStay({ allowTags: true })) return;
+            const decision = discardOrStay({ allowTags: true });
+            if (decision !== true && !await decision) return;
             resetEdit();
             selectedUid = null;
             renderBook();
         } else if (/^(catalog-list|memory-list)-(first|prev|next|last)$/.test(action)) {
-            if (!discardOrStay({ allowTags: true })) return;
+            const decision = discardOrStay({ allowTags: true });
+            if (decision !== true && !await decision) return;
             const direction = action.endsWith('-first') ? 'first'
                 : action.endsWith('-last') ? 'last' : action.endsWith('-next') ? 'next' : 'prev';
             const lastPage = pageData(filtered().length, 0).pageCount - 1;
@@ -3950,7 +4096,8 @@ export function createStandaloneLibrary({
         } else if (action === 'memory-more' || action === 'memory-more-prev') {
             extendMemoryStream(action === 'memory-more-prev');
         } else if (action === 'diary-entry') {
-            if (!discardOrStay({ allowTags: true })) return;
+            const decision = discardOrStay({ allowTags: true });
+            if (decision !== true && !await decision) return;
             const nextIndex = Number(target.dataset.index);
             if (!Number.isInteger(nextIndex) || nextIndex < 0 || nextIndex >= filtered().length) return;
             diaryIndex = nextIndex;
@@ -3962,7 +4109,8 @@ export function createStandaloneLibrary({
         } else if (action === 'catalog-prev') shiftCatalog(-1);
         else if (action === 'catalog-next') shiftCatalog(1);
         else if (action === 'catalog-first' || action === 'catalog-last') {
-            if (!discardOrStay({ allowTags: true })) return;
+            const decision = discardOrStay({ allowTags: true });
+            if (decision !== true && !await decision) return;
             const found = filtered();
             if (!found.length) return;
             const targetIndex = action === 'catalog-first' ? 0 : found.length - 1;
@@ -3972,7 +4120,8 @@ export function createStandaloneLibrary({
             renderBook();
             resetReaderScroll();
         } else if (/^diary-(first|prev|next|last)$/.test(action)) {
-            if (!discardOrStay({ allowTags: true })) return;
+            const decision = discardOrStay({ allowTags: true });
+            if (decision !== true && !await decision) return;
             const found = filtered();
             if (!found.length) return;
             const step = diaryStep();
@@ -3985,27 +4134,32 @@ export function createStandaloneLibrary({
             renderBook();
             resetReaderScroll();
         } else if (/^world-(first|prev|next|last)$/.test(action)) {
-            if (!discardOrStay({ allowTags: true })) return;
+            const decision = discardOrStay({ allowTags: true });
+            if (decision !== true && !await decision) return;
             const lastPage = pageData(filtered().length, 0).pageCount - 1;
             worldTocPage = action === 'world-first' ? 0
                 : action === 'world-last' ? lastPage
                 : Math.max(0, Math.min(worldTocPage + (action === 'world-next' ? 1 : -1), lastPage));
             renderBook();
         } else if (/^people-(first|prev|next|last)$/.test(action)) {
-            if (!discardOrStay({ allowTags: true })) return;
+            const decision = discardOrStay({ allowTags: true });
+            if (decision !== true && !await decision) return;
             const lastPage = pageData(filtered().length, 0).pageCount - 1;
             peoplePage = action === 'people-first' ? 0
                 : action === 'people-last' ? lastPage
                 : Math.max(0, Math.min(peoplePage + (action === 'people-next' ? 1 : -1), lastPage));
             renderBook();
         } else if (action === 'people-back') {
-            if (!discardOrStay({ allowTags: true })) return;
+            const decision = discardOrStay({ allowTags: true });
+            if (decision !== true && !await decision) return;
             selectedUid = null;
             resetEdit();
             renderBook();
         } else if (action === 'entry' || action === 'catalog-jump') showEntry(uid);
         else if (action === 'book-language') {
-            if (!currentData || !discardOrStay({ allowTags: true })) return;
+            if (!currentData) return;
+            const decision = discardOrStay({ allowTags: true });
+            if (decision !== true && !await decision) return;
             resetEdit();
             bookReadView = target.getAttribute('aria-pressed') === 'true' ? 'source' : 'translated';
             entryReadViews.clear();
@@ -4015,21 +4169,24 @@ export function createStandaloneLibrary({
         else if (action === 'toggle-view') toggleView(uid);
         else if (action === 'edit') showEdit(uid);
         else if (action === 'cancel-edit') {
-            if (!discardOrStay({ allowTags: true })) return;
+            const decision = discardOrStay({ allowTags: true });
+            if (decision !== true && !await decision) return;
             const previousUid = edit?.uid;
             resetEdit();
             if (previousUid) replaceEntryDetail(previousUid);
         } else if (action === 'save-edit') void saveEdit();
         else if (action === 'translate') void runTranslate(uid);
         else if (action === 'advanced') {
-            if (!discardOrStay()) return;
+            const decision = discardOrStay();
+            if (decision !== true && !await decision) return;
             const book = currentBook;
             captureReadingPosition();
             rememberEntry(uid);
-            if (close()) void openAdvanced(book, uid);
+            if (close({ confirmed: true })) void openAdvanced(book, uid);
         }
     }
-    function onChange(event) {
+    async function onChange(event) {
+        if (confirmation) return;
         if (event.target?.id === 'slb-library-launcher-level') {
             void commitLauncherLevel(event.target);
             return;
@@ -4088,7 +4245,8 @@ export function createStandaloneLibrary({
             return;
         }
         if (event.target?.id !== 'slb-library-book-type') return;
-        if (!discardOrStay({ allowTags: true })) {
+        const decision = discardOrStay({ allowTags: true });
+        if (decision !== true && !await decision) {
             event.target.value = getType(currentBook);
             return;
         }
@@ -4114,9 +4272,11 @@ export function createStandaloneLibrary({
             syncTagSuggestionStates();
         }
     }
-    function submitReaderSearch() {
+    async function submitReaderSearch() {
         const input = overlay?.querySelector('#slb-library-search');
-        if (!input || !currentData || !currentBook || !discardOrStay({ allowTags: true })) return;
+        if (!input || !currentData || !currentBook) return;
+        const decision = discardOrStay({ allowTags: true });
+        if (decision !== true && !await decision) return;
         const next = input.value;
         if (next === query && (!next.trim() || !searchIndexDirty)) return;
         resetEdit();
@@ -4135,6 +4295,7 @@ export function createStandaloneLibrary({
     // book name + UID, never a displayed/translated title or positional index.
     // A missing entry must not leave an empty modal behind.
     async function openEntry(book, uid, { anchor = null, keepMinimized = false } = {}) {
+        if (confirmation) return false;
         const serial = ++externalOpenSerial;
         const name = typeof book === 'string' ? book : '';
         const entryUid = typeof uid === 'string' || typeof uid === 'number' ? String(uid) : '';
@@ -4178,8 +4339,9 @@ export function createStandaloneLibrary({
             const opened = await selectBook(name, data, target);
             if (!opened && !wasOpen && serial === externalOpenSerial) close();
             return opened && serial === externalOpenSerial;
-        } else if (!discardOrStay({ allowTags: true })) {
-            return false;
+        } else {
+            const decision = discardOrStay({ allowTags: true });
+            if (decision !== true && !await decision) return false;
         }
         if (serial !== externalOpenSerial) return false;
         resetEdit();
