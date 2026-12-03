@@ -28,10 +28,13 @@ function verify(source, assert, test) {
         function jq() {
             return {on(_names,fn){eventHandler=fn;},trigger(name){events.push(name); if(name==='change')native[1].selected=true; eventHandler();return this;}};
         }
+        const state={editorUiSuspended:false};
+        const nativeConnectionFilterLists=new WeakMap();
+        let observations=0, disconnections=0;
         const fn=bind('useNativeConnectionFilterLists',{
-            document:{createElement:tag=>tag==='input'?new Input():new Element()},
-            jQuery:jq, uiText:x=>x, HTMLInputElement:Input, nativeConnectionFilterLists:new WeakMap(),
-            MutationObserver:class {constructor(cb){observer=cb;}observe(){}}
+            state, document:{createElement:tag=>tag==='input'?new Input():new Element()},
+            jQuery:jq, uiText:x=>x, HTMLInputElement:Input, nativeConnectionFilterLists,
+            MutationObserver:class {constructor(cb){observer=cb;}observe(){observations++;}disconnect(){disconnections++;}}
         });
         fn({querySelectorAll:selector=>selector.includes('select[multiple]')?[select]:[]});
         const inputs=list.querySelectorAll('input');
@@ -42,6 +45,14 @@ function verify(source, assert, test) {
         assert.equal(inputs[1].checked,true); // reflects native synchronous handlers
         native[0].selected=false;eventHandler();assert.equal(inputs[0].checked,false);
         native[1].selected=false;observer([{type:'childList'}]);assert.equal(inputs[1].checked,false);
+        const record=nativeConnectionFilterLists.get(select);
+        state.editorUiSuspended=true;record.pause();record.pause();
+        assert.equal(disconnections,1);
+        reads=0;native[1].selected=true;observer([{type:'childList'}]);eventHandler();
+        assert.equal(reads,0);
+        state.editorUiSuspended=false;record.resume();record.resume();
+        assert.equal(observations,2);
+        assert.equal(inputs[1].checked,true);
     });
     test('hidden row observer skips repeat inspection, except during a book switch', () => {
         const state={editorUiSuspended:true,deferredEditorEnhance:true,deferredEntryRecheck:true,navigatorDirty:true};

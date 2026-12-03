@@ -46,7 +46,7 @@ function slothToastTitle(detail = '') {
 
 const EXTENSION_NAME = 'simple-lorebook';
 const translationFallbackLookup = createTranslationFallbackLookup();
-const VERSION = '1.4.85-ambasa.123';
+const VERSION = '1.4.85-ambasa.124';
 const verifiedWorldSaver = createVerifiedWorldSaver({
     read: readServerLorebookForSave,
     list: readServerLorebookNamesForSave,
@@ -106,7 +106,8 @@ const MIN_AI_OUTPUT_TOKENS = 512;
 const MAX_AI_OUTPUT_TOKENS = 65536;
 // Event handlers keep interactive edits immediate. A low-frequency fallback
 // only catches external scripts that replace values without firing events.
-const LIVE_SYNC_FALLBACK_INTERVAL_MS = 4000;
+const LIVE_SYNC_FALLBACK_INTERVAL_MS = 12000;
+const WORLD_DRAWER_REVEAL_FALLBACK_MS = 1200;
 const BACKUP_DB_NAME = 'simple-lorebook-backups';
 const BACKUP_DB_VERSION = 1;
 const BACKUP_STORE_NAME = 'lorebook-backups';
@@ -2871,6 +2872,7 @@ function stopExtensionRuntime() {
     state.editorUiSuspended = true;
     clearInterval(state.liveSyncTimer);
     state.liveSyncTimer = null;
+    pauseEditorVisualObservers();
     pauseEditorUiWork();
     unbindWorkspaceEntries();
     state.workspaceObserver?.disconnect();
@@ -4466,7 +4468,7 @@ function syncMetadataFieldAppearance(view, field, name, force = false) {
         }
     }
     if (textarea) view.rows = textarea.rows;
-    if (name !== 'comment' && typeof ResizeObserver === 'function' && view.slbAppearanceObservedTarget !== target) {
+    if (name !== 'comment' && !state.editorUiSuspended && typeof ResizeObserver === 'function' && view.slbAppearanceObservedTarget !== target) {
         unobserveMetadataAppearance(view);
         metadataAppearanceObserver ??= new ResizeObserver(records => {
             if (state.editorUiSuspended) {
@@ -5675,7 +5677,7 @@ function syncEntryHeaderActions(entry) {
 }
 
 function observeResponsiveHeader(entry) {
-    if (!state.responsiveObserver || !entry) return;
+    if (state.editorUiSuspended || !state.responsiveObserver || !entry) return;
     if (state.responsiveMedia?.matches || window.matchMedia('(max-width: 760px)').matches) return;
     // 항목마다 세 요소를 관찰하면 100개 로어북에서 첫 렌더 직전 수백 개의
     // ResizeObserver 레코드와 레이아웃 재측정이 발생한다. 모든 행의 가용 폭은
@@ -6201,10 +6203,10 @@ function bindEntryDrawerLifecycle(entry) {
                     const edit = queryCompatible(entry, ['.world_entry_edit', '.world-entry-edit', '[data-role="entry-editor"]']);
                     if (edit && (!edit.dataset.slbEnhanced || !edit.querySelector('.slb-tabbar'))) {
                         enhanceEntry(entry);
-                    } else if (edit?.slbTranslationUI) {
-                        // Reopening an existing editor reconnects keyword
-                        // presentation only now, not while it was hidden.
-                        syncMetadataTranslations(entry);
+                    } else if (edit) {
+                        // Reconnect existing filter lists only when their editor is opened.
+                        useNativeConnectionFilterLists(edit);
+                        if (edit.slbTranslationUI) syncMetadataTranslations(entry);
                     }
                     placeResponsiveHeaderFields(entry);
                     if (edit && !edit.dataset.slbEnhanced && ++attempts < 3) {
@@ -7535,7 +7537,7 @@ function useNativeConnectionFilterLists(root) {
     root.querySelectorAll('.slb-filter-control-slot select[multiple]').forEach(select => {
         const existing = nativeConnectionFilterLists.get(select);
         if (existing) {
-            existing.sync();
+            existing.resume();
             return;
         }
         // Preserve native controls/handlers for saving, but render theme-colored
@@ -7597,15 +7599,30 @@ function useNativeConnectionFilterLists(root) {
             }
         });
         jQuery(select).on('input.slbNativeFilter change.slbNativeFilter', () => {
-            if (!applyingSelection) sync();
+            if (!applyingSelection && !state.editorUiSuspended) sync();
         });
-        new MutationObserver(mutations => {
+        let observing = false;
+        const observer = new MutationObserver(mutations => {
+            if (state.editorUiSuspended || state.extensionStopping) return;
             if (mutations.some(mutation => mutation.type !== 'attributes'
                 || mutation.target.matches?.('option, optgroup'))) sync();
-        }).observe(select, { childList: true, subtree: true, attributes: true,
-            attributeFilter: ['selected', 'disabled', 'value', 'label'], characterData: true });
-        nativeConnectionFilterLists.set(select, { list, sync });
-        sync();
+        });
+        const pause = () => {
+            if (!observing) return;
+            observer.disconnect();
+            observing = false;
+        };
+        const resume = () => {
+            if (state.editorUiSuspended || state.extensionStopping) return;
+            if (!observing) {
+                observer.observe(select, { childList: true, subtree: true, attributes: true,
+                    attributeFilter: ['selected', 'disabled', 'value', 'label'], characterData: true });
+                observing = true;
+            }
+            sync();
+        };
+        nativeConnectionFilterLists.set(select, { list, sync, pause, resume });
+        resume();
     });
 }
 
@@ -8984,11 +9001,51 @@ function syncLiveEditorTimer() {
         // drag or book transition; both checks share one native row snapshot.
         if (state.editorUiSuspended || state.sorting || state.navDragging || state.enhancing || state.bookSwitch
             || document.visibilityState === 'hidden' || !isWorldInfoDrawerOpen()) return;
+        if (!currentBookName()) return;
         const entries = renderedEntries();
-        enforceActivationOverviewIntegrity(entries);
+        const openEntries = entries.filter(entry => entry.dataset?.slbDrawerOpen !== 'false');
+        if (openEntries.length) enforceActivationOverviewIntegrity(openEntries);
         syncLiveEditorTokens(entries);
         if (state.deferredTokenSummary) resumeDeferredTokenSummary();
     }, LIVE_SYNC_FALLBACK_INTERVAL_MS);
+}
+
+// Keep the narrow mutation observers that record hidden native book changes.
+// Suspend layout and per-editor filter observers until the UI is visible.
+function pauseEditorVisualObservers() {
+    metadataAppearanceObserver?.disconnect();
+    state.responsiveObserver?.disconnect();
+    state.linkedBookResultObserver?.disconnect();
+    state.linkedBookResultObserver = null;
+    state.linkedBookResultContainer = null;
+    const entries = state.workspace?.entries;
+    for (const select of entries?.querySelectorAll('select.slb-themed-filter-source') || []) {
+        nativeConnectionFilterLists.get(select)?.pause();
+    }
+}
+
+function resumeEditorVisualObservers() {
+    const target = state.responsiveObserverTarget;
+    if (target?.isConnected && !state.responsiveMedia?.matches) {
+        state.responsiveObserver?.observe(target);
+    } else {
+        state.responsiveObserverTarget = null;
+        state.responsiveObservedWidth = 0;
+    }
+    for (const [node, item] of metadataAppearanceTargets) {
+        if (!node.isConnected || !item.view.isConnected || item.view.hidden
+            || item.field.closest('.world_entry')?.dataset?.slbDrawerOpen === 'false') {
+            unobserveMetadataAppearance(item.view);
+        } else {
+            metadataAppearanceObserver?.observe(node);
+        }
+    }
+    const entries = state.workspace?.entries;
+    for (const select of entries?.querySelectorAll('select.slb-themed-filter-source') || []) {
+        if (select.closest('.world_entry')?.dataset?.slbDrawerOpen !== 'false') {
+            nativeConnectionFilterLists.get(select)?.resume();
+        }
+    }
 }
 
 function pauseEditorUiWork() {
@@ -9056,9 +9113,11 @@ function syncEditorActivity() {
     syncLiveEditorTimer();
     if (!changed) return;
     if (suspended) {
+        pauseEditorVisualObservers();
         pauseEditorUiWork();
         return;
     }
+    resumeEditorVisualObservers();
     // Resume through the existing render path, not a new observer or timer.
     if (state.editorFilterNeedsHydration) installEntryStateFilter();
     if (state.bookSwitch && !state.bookSwitch.ready) {
@@ -9092,19 +9151,16 @@ function beginWorldDrawerOpenLoading() {
     // up to thirty seconds whenever the user closes/reopens the drawer.
     const book = currentBookName();
     const existingRows = renderedEntries();
-    if (!state.bookSwitch
-        && state.currentBook === book
-        && existingRows.length > 0) {
-        if (existingRows.every(isEntryHeaderReadyForReveal)) {
-            state.worldDrawerOpening = false;
-            setBookSwitchLoading(false);
-            return;
-        }
-        // A partially hydrated page must be repaired before it is visible.
-        scheduleEnhance();
+    const readyCount = existingRows.filter(isEntryHeaderReadyForReveal).length;
+    if (!state.bookSwitch && state.currentBook === book && readyCount > 0) {
+        // Per-row CSS already hides incomplete rows. Keep healthy rows visible.
+        state.worldDrawerOpening = false;
+        setBookSwitchLoading(false);
+        if (readyCount !== existingRows.length) scheduleEnhance();
+        return;
     }
     state.worldDrawerOpening = true;
-    if (!hasCompleteVisibleEntryHeaders()) setBookSwitchLoading(true);
+    if (!existingRows.length || readyCount !== existingRows.length) setBookSwitchLoading(true);
 
     // 항목이 없는 로어북이나 다른 확장이 렌더를 중단한 경우에도 드로어를
     // 영구히 가리지 않는다. 정상 경로에서는 헤더 완료 즉시 먼저 해제된다.
@@ -9113,7 +9169,7 @@ function beginWorldDrawerOpenLoading() {
         state.worldDrawerOpening = false;
         if (!state.bookSwitch) setBookSwitchLoading(false);
         if (state.deferredTokenSummary) resumeDeferredTokenSummary();
-    }, 30000);
+    }, WORLD_DRAWER_REVEAL_FALLBACK_MS);
 }
 
 function finishWorldDrawerOpenLoading() {
