@@ -50,11 +50,12 @@ test('drawer click defers editor rebuilding to the next frame and only hydrates 
         "const isEntryDrawerOpen=()=>true;",
         "const isEntryEditorRendered=()=>true;",
         "const queryCompatible=(root,selectors)=>root.querySelector(Array.isArray(selectors)?selectors[0]:selectors);",
-        "let rebuilds=0,layout=0;",
+        "let rebuilds=0,layout=0,filterResumes=0;",
+        "const useNativeConnectionFilterLists=()=>{filterResumes++;};",
         "const enhanceEntry=entry=>{rebuilds++;const edit=entry.querySelector('.world_entry_edit');edit.dataset.slbEnhanced='test';if(!edit.querySelector('.slb-tabbar')){let bar=document.createElement('div');bar.className='slb-tabbar';edit.prepend(bar)}};",
         "const placeResponsiveHeaderFields=()=>{layout++;};",
         production('bindEntryDrawerLifecycle'),
-        "window.api={bindEntryDrawerLifecycle,counts:()=>({rebuilds,layout})};"
+        "window.api={bindEntryDrawerLifecycle,counts:()=>({rebuilds,layout,filterResumes})};"
     ].join('\n'));
     const row=w.document.querySelector('.world_entry');
     const drawer=w.document.querySelector('.inline-drawer');
@@ -69,6 +70,7 @@ test('drawer click defers editor rebuilding to the next frame and only hydrates 
     w.jQuery(drawer).trigger('inline-drawer-toggle');
     jobs.shift()();
     assert.equal(w.api.counts().rebuilds,1,'ready editor not rebuilt on repeated open');
+    assert.equal(w.api.counts().filterResumes,1,'only the existing editor filter observers are resumed');
     dom.window.close();
 });
 test('all-open and all-close preserve immediate native toggles without a queued frame',()=>{
