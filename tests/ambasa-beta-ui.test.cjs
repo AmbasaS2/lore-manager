@@ -42,10 +42,13 @@ test('character filter preference lives in extension settings without an extra t
         let this_chid = 0;
         const characters = [{avatar: 'remus.png'}];
         const settings = {showOnlyLinkedLorebooks: true};
+        const state = {linkedNativePicker:null,extensionStopping:false};
         const getSettings = () => settings;
         const currentCharacterLinkedBooks = () => this_chid === undefined ? null : new Set(['Remus','Sirius']);
-        const isVisibleWorldOption = (id,text,names,links) => links === null || id === '' || links.has(names[Number(id)] || text);
         const renderConnectedWorldResults = () => {};
+        const captureBookSwitchBoundary = () => ({});
+        ${readFileSync(join(__dirname,'../linked-books.js'),'utf8').replace(/^export /gm,'')}
+        ${functionBody('connectedWorldFilter')}
         ${functionBody('syncConnectedWorldOptions')}
         window.syncFilter = syncConnectedWorldOptions;
         window.changeCharacter = () => {this_chid = undefined;};
@@ -53,19 +56,28 @@ test('character filter preference lives in extension settings without an extra t
         window.showLinked = () => {settings.showOnlyLinkedLorebooks = true;};
     `);
     try {
-        const select = w.document.querySelector('select');
+        const select = w.document.getElementById('world_editor_select');
+        const picker = () => w.document.querySelector('.slb-native-world-picker');
+        const values = node => Array.from(node.options, option => option.value);
         w.syncFilter();
         assert.equal(select.value,'1', 'currently selected book is not changed');
-        assert.equal(select.options[0].hidden,false);
-        assert.equal(select.options[1].hidden,false);
-        assert.equal(select.options[2].hidden,true);
-        assert.equal(select.options[3].hidden,false);
+        assert.deepEqual(values(select),['','0','1','2'],'canonical options retained');
+        assert.equal(Array.from(select.options).some(option => option.hidden),false);
+        assert.deepEqual(values(picker()),['','0','2'],'native popup contains only actual eligible options');
         w.showAll(); w.syncFilter();
-        assert.equal(select.options[2].hidden,false, 'disabled preference shows all books');
+        assert.equal(picker(),null,'disabled preference restores native select');
+        assert.equal(select.options[2].hidden,false,'disabled preference shows all books');
         w.showLinked(); w.syncFilter();
-        assert.equal(select.options[2].hidden,true, 'enabled preference restores filtering');
+        assert.deepEqual(values(picker()),['','0','2'],'enabled preference restores filtering');
+        select.classList.add('select2-hidden-accessible'); w.syncFilter();
+        assert.equal(picker(),null,'desktop Select2 uses original control');
+        assert.equal(select.options[2].hidden,true,'Select2 retains previous filtering');
+        assert.equal(select.options[3].hidden,false);
+        select.classList.remove('select2-hidden-accessible'); w.syncFilter();
+        assert.deepEqual(values(picker()),['','0','2']);
         w.changeCharacter(); w.syncFilter();
-        assert.equal(select.options[2].hidden,false,'no character shows all');
+        assert.equal(picker(),null,'no character shows all');
+        assert.equal(select.options[2].hidden,false);
         assert.equal(select.value,'1', 'still no selection change');
         assert.equal(w.document.querySelectorAll('#slb-connected-world-toggle').length,0,'no toolbar button');
     } finally { w.close(); }
