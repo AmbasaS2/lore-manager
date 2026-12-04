@@ -46,7 +46,7 @@ function slothToastTitle(detail = '') {
 
 const EXTENSION_NAME = 'simple-lorebook';
 const translationFallbackLookup = createTranslationFallbackLookup();
-const VERSION = '1.4.85-ambasa.126';
+const VERSION = '1.4.85-ambasa.127';
 const verifiedWorldSaver = createVerifiedWorldSaver({
     read: readServerLorebookForSave,
     list: readServerLorebookNamesForSave,
@@ -10294,10 +10294,14 @@ function librarySavedTranslation(book, entry, { titleOnly = false } = {}) {
     const title = record.fields?.comment?.source === String(entry.comment || '')
         ? String(record.fields.comment.text || '')
         : '';
+    const metadata = titleOnly ? {} : Object.fromEntries(['key', 'keysecondary'].map(field => [
+        field, currentMetadataTranslation(record, field, Array.isArray(entry[field]) ? entry[field].join(', ') : String(entry[field] ?? '')),
+    ]));
     return {
         pair,
         text: String(record.text || ''),
         title,
+        ...metadata,
         stale: Boolean(!titleOnly && record.text && record.sourceHash !== hashEntryContent(entry)),
     };
 }
@@ -10493,7 +10497,7 @@ async function saveLibraryTranslation(book, entry, nextText, originalText) {
     });
 }
 
-async function translateLibraryEntry(book, entry, { context = null, previousSource = null } = {}) {
+async function translateLibraryEntry(book, entry, { context = null, previousSource = null, missingOnly = false } = {}) {
     const uid = String(entry.uid);
     const automatic = previousSource !== null;
     const setting = automatic ? 'autoTranslateSource' : null;
@@ -10503,6 +10507,48 @@ async function translateLibraryEntry(book, entry, { context = null, previousSour
     if (automatic && !getSettings().translateContent) return;
     const { pair, record: previous } = context;
     const source = String(entry.content || '');
+    // The explicit library action translates every nonempty field, independent
+    // of the native editor's automatic-translation field preferences.
+    // Keep automatic body-edit synchronization on its existing narrow path.
+    if (!automatic) {
+        const sources = getEntryTranslationSources(entry);
+        const sameLanguage = previous?.language === pair.translationLanguage;
+        const fields = ['content', 'comment', 'key', 'keysecondary'].filter(field => sources[field].trim())
+            .filter(field => !missingOnly || !sameLanguage || (field === 'content'
+                ? !(previous.text?.trim() && previous.sourceHash === hashText(sources.content))
+                : !currentMetadataTranslation(previous, field, sources[field])));
+        if (!fields.length) return;
+        const results = await translateLoreFieldsForEntry(sources, fields, pair.translationLanguage);
+        if (fields.some(field => typeof results?.[field] !== 'string' || !results[field].trim())) {
+            throw new Error(uiText("일부 번역에 실패해 기존 번역을 유지했습니다."));
+        }
+        const fresh = await loadWorldInfo(book);
+        const disk = await readServerLorebookForSave(book);
+        const live = findLibraryEntry(fresh, uid);
+        const persisted = findLibraryEntry(disk, uid);
+        const liveSources = live && getEntryTranslationSources(live);
+        const persistedSources = persisted && getEntryTranslationSources(persisted);
+        if (!liveSources || !persistedSources || ['content', 'comment', 'key', 'keysecondary'].some(field =>
+            liveSources[field] !== sources[field] || persistedSources[field] !== sources[field])) {
+            throw new Error('번역 중 원문이 변경되어 새 결과를 저장하지 않았습니다.');
+        }
+        assertLibraryTranslationCurrent(book, uid, context);
+        const metadataFields = {
+            ...(sameLanguage ? previous.fields : {}),
+            ...Object.fromEntries(fields.filter(field => field !== 'content').map(field => [
+                field, { source: sources[field], text: results[field] },
+            ])),
+        };
+        if (fields.includes('content')) {
+            saveTranslationRecord(book, uid, source, results.content, {
+                ...pair, markSynced: true, metadataFields,
+            });
+        } else {
+            saveMetadataTranslations(book, uid, pair, sources, results);
+        }
+        await translationFiles.flushBook(book);
+        return;
+    }
     let translated;
     if (automatic && previous?.language === pair.translationLanguage && previous.text?.trim()) {
         const baseline = getTranslationReflectionBaseline(previous, previousSource, pair.translationLanguage);

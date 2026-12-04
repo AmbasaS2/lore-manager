@@ -116,7 +116,7 @@ test('record ellipsis removes tag editing but retains save, translate, jump and 
             f.click('[data-action="more-tools"]');
             const actions=f.all('.slb-library-tools-popover:not([hidden]) [data-action]')
                 .map(el=>el.dataset.action);
-            assert.deepEqual(actions,['edit','translate','advanced','image-pick']);
+            assert.deepEqual(actions,['edit','edit-translation','translate','advanced','image-pick']);
             assert.equal(f.q('[data-action="tag-edit"]'),null);
             assert.ok(f.q('.slb-library-reader-book-tags .slb-library-book-meta'));
             assert.equal(f.stats.writes,0);

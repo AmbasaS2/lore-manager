@@ -1,6 +1,8 @@
 // Extension-authored library UI only. Variants: en, ja, zh-CN, zh-TW, es; missing variants fall back to English.
 export const LIBRARY_UI = Object.freeze({
   "확인": ["Confirm", "確認", "确认", "確認", "Confirmar"],
+  "번역문이 없습니다. 번역할까요?": ["No translation is saved. Translate now?", "翻訳文がありません。翻訳しますか？", "没有已保存的译文。现在翻译吗？", "沒有已儲存的譯文。現在翻譯嗎？", "No hay traducción guardada. ¿Traducir ahora?"],
+  "번역문 직접 작성": ["Write translation manually", "翻訳文を手動で作成", "手动编写译文", "手動撰寫譯文", "Escribir traducción manualmente"],
   "서재": ["Shelf", "書庫", "书架", "書架", "Biblioteca"],
   "열람": ["Reader", "閲覧", "阅读", "閱讀", "Lectura"],
   "목차": ["Contents", "目次", "目录", "目錄", "Índice"],

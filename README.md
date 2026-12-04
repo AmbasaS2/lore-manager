@@ -254,7 +254,7 @@ Your preferred default view is remembered.
 
 <p align="left"><img src="assets/readme/notion-guide/en/library-reader-menu.webp" alt="Entry actions" width="440" /></p>
 
-1. Select an entry in a book to read its original or saved translation.
+1. Select an entry in a book to read its original or saved translation. If none exists, **View translation** asks for confirmation inside the reader. **AI translation** translates the body, title and primary/secondary keywords into the shared translation store; activation keys remain unchanged.
 2. The **... menu** lets you edit, translate, open the corresponding World Info entry or add a reference image.<br />For many entries at once, use bulk translation in the extension settings!
 3. **Open lorebook editor** takes you directly to the corresponding entry in the SillyTavern World Info editor.
 
@@ -653,7 +653,7 @@ https://github.com/AmbasaS2/lore-manager
 
 <p align="left"><img src="assets/readme/notion-guide/ko/library-reader-menu.webp" alt="항목의 ... 메뉴 열기" width="440" /></p>
 
-1. 책 안에서 항목을 누르면 원문 또는 저장 번역을 읽을 수 있습니다.
+1. 책 안에서 항목을 누르면 원문 또는 저장 번역을 읽을 수 있습니다. 번역문이 없으면 **번역 보기**에서 서재 내부 확인창을 띄웁니다. **AI 번역**은 본문·제목·주/보조 키워드를 공용 번역 저장소에 저장하며, 실제 호출 키워드는 변경하지 않습니다.
 2. <b>... 메뉴</b>에서 수정, 번역, 월드 인포의 해당 항목 열기, 참고 이미지 추가 등을 할 수 있습니다.<br />여러 로어를 한꺼번에 번역하려면 확장 관리의 일괄 번역 기능을 사용해 주세요!
 3. 로어북 바로가기를 누르면 실리태번 월드 인포 편집기의 해당 로어로 바로 이동합니다.
 

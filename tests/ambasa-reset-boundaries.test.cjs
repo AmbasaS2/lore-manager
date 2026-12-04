@@ -22,8 +22,9 @@ function fixture(){
   reflectTranslationChangesInSource:async(old,baseline,text,sl,tl)=>{calls.push(['reflect',old,baseline,text,sl,tl]);return{source:'revised source'};},
   createLorebookBackup:async()=>{calls.push(['backup']);return{status:'created'};},
   uiText:(s,...values)=>s.replace('{0}',values[0]??'{0}'),notify:(s,t)=>warnings.push([s,t]),
-  saveTranslationRecord:(book,uid,source,text,options)=>{saves.push(text);settings.translations['A:1']={text,language:options.translationLanguage,sourceHash:'hash:'+source,markSynced:Boolean(options.markSynced),...(options.markSynced?{syncedSourceText:source}:{syncedText:options.baseline?.text??'',syncedSourceHash:options.baseline?.sourceHash??'',syncedSourceText:options.baseline?.sourceText??''})};}});
- vm.runInContext(['findLibraryEntry','withLibraryEditSync','prepareLibraryTranslation','assertLibraryTranslationCurrent','warnLibrarySync','writeLibraryOriginal','saveLibraryOriginal','saveLibraryTranslation','translateLibraryEntry','getTranslationReflectionBaseline'].map(prod).join('\n'),ctx);
+  saveTranslationRecord:(book,uid,source,text,options)=>{saves.push(text);settings.translations['A:1']={text,fields:options.metadataFields,language:options.translationLanguage,sourceHash:'hash:'+source,markSynced:Boolean(options.markSynced),...(options.markSynced?{syncedSourceText:source}:{syncedText:options.baseline?.text??'',syncedSourceHash:options.baseline?.sourceHash??'',syncedSourceText:options.baseline?.sourceText??''})};}});
+ vm.runInContext(['findLibraryEntry','withLibraryEditSync','prepareLibraryTranslation','assertLibraryTranslationCurrent','warnLibrarySync','writeLibraryOriginal','saveLibraryOriginal','saveLibraryTranslation','translateLibraryEntry','getTranslationReflectionBaseline','getEntryTranslationSources','currentMetadataTranslation'].map(prod).join('\n'),ctx);
+ ctx.translateLoreFieldsForEntry=async(sources,fields,lang)=>Object.fromEntries(await Promise.all(fields.map(async field=>[field,await ctx.translateText(sources[field],lang)])));
  return {ctx,state,settings,entry,pair,saves,calls,warnings};
 }
 test('library save succeeds normally and refuses a changed record during the original read',async()=>{
@@ -146,4 +147,31 @@ test('disable cancels work and flushes without invoking destructive reset',async
  vm.runInContext(prod('disableExtensionRuntime'),ctx);
  await ctx.disableExtensionRuntime();await ctx.disableExtensionRuntime();
  assert.deepEqual(events,['block','stop','flush']);
+});
+
+test('library explicit translation includes title, primary/secondary keys and body in the same saved record',async()=>{
+ const f=fixture();
+ Object.assign(f.entry,{comment:'Title',key:['alpha','beta'],keysecondary:['gamma']});
+ let requested;
+ f.ctx.translateLoreFieldsForEntry=async(sources,fields,lang)=>{
+  requested={sources:{...sources},fields:[...fields],lang};
+  return {content:'body translated',comment:'title translated',key:'alpha translated, beta translated',keysecondary:'gamma translated'};
+ };
+ await f.ctx.translateLibraryEntry('A',f.entry);
+ assert.deepEqual(requested,{sources:{content:'source',comment:'Title',key:'alpha, beta',keysecondary:'gamma'},fields:['content','comment','key','keysecondary'],lang:'ko'});
+ const stored=f.settings.translations['A:1'];
+ assert.equal(stored.text,'body translated');
+ assert.equal(stored.fields.comment.text,'title translated');
+ assert.equal(stored.fields.key.text,'alpha translated, beta translated');
+ assert.equal(stored.fields.keysecondary.text,'gamma translated');
+ assert.deepEqual(f.entry.key,['alpha','beta']);
+ assert.deepEqual(f.entry.keysecondary,['gamma']);
+});
+test('library explicit translation cannot save a half-completed record',async()=>{
+ const f=fixture();
+ Object.assign(f.entry,{comment:'Title',key:['alpha']});
+ f.ctx.translateLoreFieldsForEntry=async()=>({content:'body only'});
+ await assert.rejects(f.ctx.translateLibraryEntry('A',f.entry),/일부 번역/);
+ assert.equal(f.settings.translations['A:1'].text,'old');
+ assert.deepEqual(f.saves,[]);
 });
