@@ -8,7 +8,7 @@ function fixture({source='Original',backup=async()=>({status:'created'}),liveSou
  const ui={book:'A',uid:'1',flags:{},root:{isConnected:true},
   source:{value:source,dispatchEvent(){events.push('write')}},
   translation:{value:'번역'},sourceLanguage:'en',translationLanguage:'ko',status:{}};
- const ctx=vm.createContext({state:{},getSettings:()=>({autoSyncToSource:false}),entryLanguageBadge:v=>v,
+ const ctx=vm.createContext({state:{},libraryEditSyncs:new Set(),translationKey:(book,uid)=>book+':'+uid,getSettings:()=>({autoSyncToSource:false}),entryLanguageBadge:v=>v,
   canTranslate:()=>true,hashText:v=>v,setEntryBusy:()=>{},translateText:async()=>'Revised',
   assertProtectedStructurePreserved:()=>{},loadWorldInfo:async()=>({entries:{'1':{uid:1,content:liveSource}}}),
   createLorebookBackup:async(book,options)=>{events.push(['backup',book,options.reason,options.data.entries['1'].content]);return backup(ui);},
