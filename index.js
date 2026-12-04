@@ -22,7 +22,7 @@ import { Popup, POPUP_TYPE, POPUP_RESULT } from '../../../popup.js';
 import { showdown, DOMPurify } from '../../../../lib.js';
 import { isMobile } from '../../../RossAscends-mods.js';
 import { getCharaFilename, select2ModifyOptions, toggleDrawer } from '../../../utils.js';
-import { linkedBooksForCharacter, isVisibleWorldOption } from './linked-books.js';
+import { linkedBooksForCharacter, isVisibleWorldOption, createNativeLinkedWorldPicker } from './linked-books.js';
 import { ConnectionManagerRequestService } from '../../shared.js';
 import { createLorebookBulkEditor } from './bulk-edit.js';
 import { withSlothLorebookWriteLane } from './slothWriteLane.js';
@@ -46,7 +46,7 @@ function slothToastTitle(detail = '') {
 
 const EXTENSION_NAME = 'simple-lorebook';
 const translationFallbackLookup = createTranslationFallbackLookup();
-const VERSION = '1.4.85-ambasa.125';
+const VERSION = '1.4.85-ambasa.126';
 const verifiedWorldSaver = createVerifiedWorldSaver({
     read: readServerLorebookForSave,
     list: readServerLorebookNamesForSave,
@@ -326,6 +326,7 @@ const state = {
     extensionStopping: false,
     resetSettingsSnapshot: null,
     linkedBookOptionObserver: null,
+    linkedNativePicker: null,
     drawerActivityObserver: null,
     worldSelectUserIntentUntil: 0,
     linkedBookResultObserver: null,
@@ -2881,6 +2882,8 @@ function stopExtensionRuntime() {
     state.workspaceObserver = null;
     state.linkedBookResultObserver?.disconnect();
     state.linkedBookOptionObserver?.disconnect();
+    state.linkedNativePicker?.dispose();
+    state.linkedNativePicker = null;
     state.drawerActivityObserver?.disconnect();
     state.libraryAdvancedCancel?.();
     standaloneLibrary?.close({ force: true });
@@ -9030,10 +9033,11 @@ function pauseEditorVisualObservers() {
 }
 
 function resumeEditorVisualObservers() {
+    // Refresh the picker once when the World Info panel becomes visible.
+    syncConnectedWorldOptions();
     const results = state.linkedBookResultContainer;
     if (state.linkedBookResultObserver && results?.isConnected
         && results.closest('.select2-container--open')) {
-        syncConnectedWorldOptions();
         state.linkedBookResultObserver.observe(results, { childList: true, subtree: true });
     } else {
         state.linkedBookResultObserver = null;
@@ -9819,15 +9823,43 @@ function renderConnectedWorldResults(linked) {
     }
 }
 
+function connectedWorldFilter() {
+    return state.extensionStopping || getSettings().managerMode === 'native'
+        || getSettings().showOnlyLinkedLorebooks === false ? null : currentCharacterLinkedBooks();
+}
+
 function syncConnectedWorldOptions() {
     const select = document.getElementById('world_editor_select');
     if (!select) return;
+    const linked = connectedWorldFilter();
+    const nativePicker = linked !== null && !select.classList.contains('select2-hidden-accessible');
 
-    // Filter the native options purely for display. Keep selected value and
-    // SillyTavern's original select / Select2 instance untouched.
-    const linked = getSettings().managerMode === 'native' || getSettings().showOnlyLinkedLorebooks === false ? null : currentCharacterLinkedBooks();
+    // Native OS popovers can ignore option.hidden. Render a filtered select
+    // beside the canonical host control; never remove its actual options.
+    // Desktop Select2 keeps the established result filtering path.
+    if (state.linkedNativePicker && (!nativePicker || state.linkedNativePicker.source !== select
+        || !state.linkedNativePicker.element.isConnected)) {
+        state.linkedNativePicker.dispose();
+        state.linkedNativePicker = null;
+    }
+    if (nativePicker) {
+        state.linkedNativePicker ??= createNativeLinkedWorldPicker(select, {
+            readLinked: connectedWorldFilter,
+            readWorldNames: () => world_names,
+            onSelect(value) {
+                if (connectedWorldFilter() === null) return;
+                state.worldSelectUserIntentUntil = Date.now() + 4000;
+                state.worldSelectTransitionBoundary = captureBookSwitchBoundary();
+                select.value = value;
+                // Deliver one real DOM change to the original ST control;
+                // both native and jQuery listeners receive the same event.
+                select.dispatchEvent(new Event('change', { bubbles: true }));
+            },
+        });
+        state.linkedNativePicker.sync(linked, world_names);
+    }
     for (const option of select.options) {
-        const visible = isVisibleWorldOption(option.value, option.textContent, world_names, linked);
+        const visible = isVisibleWorldOption(option.value, option.textContent, world_names, nativePicker ? null : linked);
         if (option.hidden !== !visible) option.hidden = !visible;
     }
     renderConnectedWorldResults(linked);
@@ -9868,6 +9900,10 @@ function bindConnectedWorldFilter() {
     jQuery(select).on('select2:opening.slbConnectedWorlds', syncConnectedWorldOptions);
     jQuery(select).on('select2:open.slbConnectedWorlds', startResultsObserver);
     jQuery(select).on('select2:close.slbConnectedWorlds', stopResultsObserver);
+    // Host navigation also uses jQuery.trigger('change'), not just DOM events.
+    jQuery(select).on('change.slbConnectedWorlds', () => {
+        if (!state.editorUiSuspended) state.linkedNativePicker?.syncSelection();
+    });
     let linkedOptionsQueued = false;
     const queueLinkedOptionsSync = () => {
         if (state.extensionStopping || linkedOptionsQueued
