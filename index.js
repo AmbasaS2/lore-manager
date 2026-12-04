@@ -9033,15 +9033,18 @@ function pauseEditorVisualObservers() {
 }
 
 function resumeEditorVisualObservers() {
-    // Refresh the picker once when the World Info panel becomes visible.
-    syncConnectedWorldOptions();
     const results = state.linkedBookResultContainer;
     if (state.linkedBookResultObserver && results?.isConnected
         && results.closest('.select2-container--open')) {
+        syncConnectedWorldOptions();
         state.linkedBookResultObserver.observe(results, { childList: true, subtree: true });
     } else {
         state.linkedBookResultObserver = null;
         state.linkedBookResultContainer = null;
+        // A native picker needs one refresh on opening; a closed Select2
+        // already refreshes at its own opening event.
+        const select = document.getElementById('world_editor_select');
+        if (select && !select.classList.contains('select2-hidden-accessible')) syncConnectedWorldOptions();
     }
     const target = state.responsiveObserverTarget;
     if (target?.isConnected && !state.responsiveMedia?.matches) {
