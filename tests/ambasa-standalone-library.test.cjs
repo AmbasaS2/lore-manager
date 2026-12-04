@@ -61,7 +61,7 @@ function fixture({ count = 3, linked = new Set(['Memory Peter', 'Cody Core']), t
                     || { text: '', pair: { sourceLanguage: 'English', translationLanguage: 'Korean' } },
                 translateOne: async (name, item) => {
                     calls.ai.push([name, item.uid]);
-                    records.set(name + ':' + item.uid, { text: '새 번역 내용' });
+                    records.set(name + ':' + item.uid, { text: '새 번역 내용', title: '새 번역 제목', key: '번역 키워드' });
                 },
                 saveTranslation: async (name, item, next, old) => {
                     calls.savedTranslations.push([name, item.uid, next, old]);
@@ -382,8 +382,12 @@ test('translation with no saved record can be created manually with no paid AI c
         assert.match(f.w.document.querySelector('.slb-library-prose').textContent, /Original line 2/,
             'missing translation defaults to the original rather than a blank page');
         f.click('[data-action="toggle-view"]');
-        assert.match(f.w.document.querySelector('.slb-library-prose').textContent, /저장된 번역본이 없습니다/);
-        f.click('[data-action="edit"]');
+        assert.ok(f.w.document.querySelector('.slb-library-shell .slb-library-confirm-dialog'));
+        f.click('[data-action="confirm-cancel"]');
+        await new Promise(resolve => setImmediate(resolve));
+        assert.match(f.w.document.querySelector('.slb-library-prose').textContent, /Original line 2/);
+        assert.equal(f.calls.ai.length, 0);
+        f.click('[data-action="edit-translation"]');
         const input = f.w.document.querySelector('.slb-library-editor-text');
         assert.equal(input.value, '');
         input.value = '수동 번역 내용';
@@ -455,11 +459,14 @@ test('diary entry source/translation buttons act on their own entries without si
         assert.equal(updated[0].querySelector('.slb-library-reading').dataset.readView, 'source');
         assert.equal(updated[1].querySelector('.slb-library-reading').dataset.readView, 'source');
         updated[1].querySelector('[data-action="toggle-view"]').click();
+        assert.ok(f.w.document.querySelector('.slb-library-confirm-dialog'));
+        f.click('[data-action="confirm-accept"]');
+        await new Promise(resolve => setImmediate(resolve));
         updated = [...f.w.document.querySelectorAll('.slb-library-diary-page')];
         assert.equal(updated[0].querySelector('.slb-library-reading').dataset.readView, 'source');
         assert.equal(updated[1].querySelector('.slb-library-reading').dataset.readView, 'translated');
         assert.equal(f.w.document.querySelectorAll('[data-action="both"]').length, 0);
-        assert.equal(f.calls.ai.length, 0);
+        assert.deepEqual(f.calls.ai, [['Memory Peter', 1]]);
     } finally { f.dom.window.close(); }
 });
 
@@ -635,4 +642,35 @@ test('unsaved book tags survive same-book controls and keep the modal open when 
         await new Promise(resolve=>setImmediate(resolve));
         assert.equal(lib.isOpen(),false);
     }finally{f.dom.window.close()}
+});
+
+
+test('missing translation prompts inside the reader, cancel preserves source, confirm translates once', async () => {
+    const f = fixture({ translate: false });
+    try {
+        const lib = await f.build();
+        lib.open();
+        await f.load();
+        f.click('[data-action="entry"][data-uid="2"]');
+        f.w.confirm = () => { throw Error('No native browser confirmation'); };
+        f.click('[data-action="toggle-view"]');
+        assert.ok(f.w.document.querySelector('.slb-library-shell .slb-library-confirm-dialog'));
+        assert.equal(f.calls.ai.length, 0);
+        f.click('[data-action="confirm-cancel"]');
+        await new Promise(resolve => setImmediate(resolve));
+        assert.match(f.w.document.querySelector('.slb-library-prose').textContent, /Original line 2/);
+        f.click('[data-action="toggle-view"]');
+        f.click('[data-action="confirm-accept"]');
+        await new Promise(resolve => setImmediate(resolve));
+        assert.deepEqual(f.calls.ai, [['Memory Peter', 2]]);
+        const detail = f.w.document.querySelector('.slb-library-detail');
+        assert.match(detail.querySelector('.slb-library-prose').textContent, /새 번역 내용/);
+        assert.match(detail.querySelector('.slb-library-title-text').textContent, /새 번역 제목/);
+        assert.match(detail.querySelector('.slb-library-entry-keywords').textContent, /번역 키워드/);
+        f.click('[data-action="toggle-view"]');
+        f.click('[data-action="toggle-view"]');
+        assert.equal(f.calls.ai.length, 1);
+        assert.equal(f.w.document.querySelector('.slb-library-confirm-dialog'), null);
+        assert.deepEqual(f.entriesByBook['Memory Peter'].entries[2].key, ['keyword2']);
+    } finally { f.dom.window.close(); }
 });

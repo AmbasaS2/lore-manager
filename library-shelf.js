@@ -3603,6 +3603,8 @@ export function createStandaloneLibrary({
         menu.setAttribute('role', 'group');
         menu.setAttribute('aria-label', uiText("기록 추가 기능"));
         menu.append(button(doc, '', uiText("수정"), 'edit', uid));
+        if (!record.text?.trim() && String(entry.content || '').trim())
+            menu.append(button(doc, '', uiText("번역문 직접 작성"), 'edit-translation', uid));
         menu.append(button(doc, '', uiText("AI 번역"), 'translate', uid));
         menu.append(button(doc, '', uiText("로어북 바로가기"), 'advanced', uid));
         const imageControls = element(doc, 'div', 'slb-library-entry-image-controls');
@@ -3637,7 +3639,11 @@ export function createStandaloneLibrary({
         if (trailingImage) article.append(trailingImage);
         // The v72 design's keyword chips reuse real ST key strings only.
         // Bound the visible chip count/length for huge lorebooks and regex keys.
-        const keys = Array.isArray(entry.key) ? entry.key : [];
+        const originalKeys = field => Array.isArray(entry[field]) ? entry[field] : [];
+        // Display-only metadata; never substitute translated activation keys
+        // into ST's original entry. Keep each field's translated list intact.
+        const keys = ['key', 'keysecondary'].flatMap(field =>
+            view === 'translated' && record[field] ? [record[field]] : originalKeys(field));
         const visibleKeys = [...new Set(keys.filter(key => typeof key === 'string')
             .map(key => key.trim()).filter(Boolean))].slice(0, 6);
         if (visibleKeys.length) {
@@ -3763,7 +3769,7 @@ export function createStandaloneLibrary({
         const selected = overlay?.querySelector('.slb-library-detail[data-uid="' + String(uid).replace(/[^a-zA-Z0-9_-]/g, '') + '"]');
         if (selected) selected.scrollIntoView?.({ block: 'nearest', behavior: 'auto' });
     }
-    async function showEdit(uid) {
+    async function showEdit(uid, requestedKind = null) {
         const decision = discardOrStay({ allowTags: true });
         if (decision !== true && !await decision) return;
         const entry = entries.find(item => String(item.uid) === String(uid));
@@ -3773,7 +3779,8 @@ export function createStandaloneLibrary({
         // If there is no saved translation the reader displays the source.
         // Therefore the single Edit action must never write a phantom
         // translated record while showing source text.
-        const kind = readView(entry, current);
+        const kind = requestedKind || readView(entry, current);
+        if (requestedKind) entryReadViews.set(String(uid), requestedKind);
         edit = {
             uid: String(uid),
             kind,
@@ -3833,12 +3840,13 @@ export function createStandaloneLibrary({
             }
         }
     }
-    async function runTranslate(uid) {
+    async function runTranslate(uid, { missingOnly = false, confirmed = false } = {}) {
         if (saving) return;
-        const decision = discardOrStay({ allowTags: true });
+        const decision = confirmed || discardOrStay({ allowTags: true });
         if (decision !== true && !await decision) return;
         const entry = entries.find(item => String(item.uid) === String(uid));
-        if (!entry?.content?.trim()) {
+        if (!entry || ![entry.content, entry.comment, ...(Array.isArray(entry.key) ? entry.key : [entry.key]),
+            ...(Array.isArray(entry.keysecondary) ? entry.keysecondary : [entry.keysecondary])].some(value => String(value ?? '').trim())) {
             notifyStatus(uiText("번역할 원문이 없습니다."), 'warning');
             return;
         }
@@ -3851,7 +3859,7 @@ export function createStandaloneLibrary({
         notifyStatus(uiText("AI 번역 중…"), 'progress');
         try {
             const beforeTitle = titleOf(entry);
-            await translateOne(book, entry);
+            await translateOne(book, entry, { missingOnly });
             if (!currentReaderOperation(book, version)) return;
             entryReadViews.set(String(uid), 'translated');
             invalidateTranslationSearch(book);
@@ -3872,9 +3880,22 @@ export function createStandaloneLibrary({
         if (decision !== true && !await decision) return;
         const entry = entries.find(item => String(item.uid) === String(uid));
         if (!entry) return;
+        const current = readView(entry);
+        if (current === 'source') {
+            const saved = translationFor(currentBook, entry) || {};
+            const hasTranslation = String(entry.content || '').trim()
+                ? Boolean(saved.text?.trim()) : Boolean(saved.title || saved.key || saved.keysecondary);
+            if (!hasTranslation) {
+                const book = currentBook;
+                const version = loadVersion;
+                if (!await confirmInside(uiText("번역문이 없습니다. 번역할까요?"))) return;
+                if (!currentReaderOperation(book, version) || saving) return;
+                await runTranslate(uid, { missingOnly: true, confirmed: true });
+                return;
+            }
+        }
         const previousEditUid = edit?.uid;
         resetEdit();
-        const current = readView(entry);
         entryReadViews.set(String(uid), current === 'source' ? 'translated' : 'source');
         if (previousEditUid && previousEditUid !== String(uid)) replaceEntryDetail(previousEditUid);
         replaceEntryDetail(uid);
@@ -3965,7 +3986,7 @@ export function createStandaloneLibrary({
         if (!target || !overlay?.contains(target)) return;
         const action = target.dataset.action, uid = target.dataset.uid;
         if (confirmation || (coverEditor && !coverEditor.backdrop.contains(target))) return;
-        if (['edit', 'translate', 'advanced'].includes(action)) closeReaderTools();
+        if (['edit', 'edit-translation', 'translate', 'advanced'].includes(action)) closeReaderTools();
         if (action === 'page-jump') openPageJump(target);
         else if (action === 'minimize') setMinimized(true);
         else if (action === 'restore') {
@@ -4188,6 +4209,7 @@ export function createStandaloneLibrary({
         }
         else if (action === 'toggle-view') toggleView(uid);
         else if (action === 'edit') showEdit(uid);
+        else if (action === 'edit-translation') showEdit(uid, 'translated');
         else if (action === 'cancel-edit') {
             const decision = discardOrStay({ allowTags: true });
             if (decision !== true && !await decision) return;
