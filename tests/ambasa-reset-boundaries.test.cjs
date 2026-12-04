@@ -9,13 +9,22 @@ function fixture(){
  const settings={translations:{'A:1':{text:'old'}},entryLanguagePairs:{}};
  const entry={uid:1,content:'source'};
  const pair={sourceLanguage:'en',translationLanguage:'ko'};
- const saves=[];
- const ctx=vm.createContext({state,canTranslate:()=>true,translationFiles:{ensureBook:async()=>{},assertBookReady(){},flushBook:async()=>{}},
+ const saves=[],calls=[],warnings=[];
+ const ctx=vm.createContext({state,libraryEditSyncs:new Set(),canTranslate:()=>true,translationFiles:{ensureBook:async()=>{},assertBookReady(){},flushBook:async()=>{}},
   getSettings:()=>settings,translationKey:(book,uid)=>book+':'+uid,getEntryLanguagePair:()=>({...pair}),
-  loadWorldInfo:async()=>({entries:{1:entry}}),translateText:async()=> 'translated',
-  getTranslationReflectionBaseline:()=>({}),saveTranslationRecord:(book,uid,source,text)=>{saves.push(text);settings.translations['A:1']={text};}});
- vm.runInContext(['saveLibraryTranslation','translateLibraryEntry'].map(prod).join('\n'),ctx);
- return {ctx,state,settings,entry,pair,saves};
+  loadWorldInfo:async()=>({entries:{1:entry}}),readServerLorebookForSave:async()=>({entries:{1:entry}}),
+  translateText:async(text,lang)=>{calls.push(['full',text,lang]);return 'translated';},
+  hashText:v=>'hash:'+v,structuredClone,withSlothLorebookWriteLane:async(book,task)=>task(),
+  verifiedWorldSaver:{prepare:async()=>({entries:{1:entry}}),commit:async(book,data)=>{entry.content=data.entries[1].content;calls.push(['write',entry.content]);return data;}},
+  setWIOriginalDataValue(){},splitReflectionDocument:s=>({segments:s.split('\n')}),
+  assertProtectedStructurePreserved(){},
+  translateChangedSourceLines:async(old,text,previous,lang)=>{calls.push(['partial',old,text,previous,lang]);return{text:'new translation'};},
+  reflectTranslationChangesInSource:async(old,baseline,text,sl,tl)=>{calls.push(['reflect',old,baseline,text,sl,tl]);return{source:'revised source'};},
+  createLorebookBackup:async()=>{calls.push(['backup']);return{status:'created'};},
+  uiText:(s,...values)=>s.replace('{0}',values[0]??'{0}'),notify:(s,t)=>warnings.push([s,t]),
+  saveTranslationRecord:(book,uid,source,text,options)=>{saves.push(text);settings.translations['A:1']={text,language:options.translationLanguage,sourceHash:'hash:'+source,markSynced:Boolean(options.markSynced),...(options.markSynced?{syncedSourceText:source}:{syncedText:options.baseline?.text??'',syncedSourceHash:options.baseline?.sourceHash??'',syncedSourceText:options.baseline?.sourceText??''})};}});
+ vm.runInContext(['findLibraryEntry','withLibraryEditSync','prepareLibraryTranslation','assertLibraryTranslationCurrent','warnLibrarySync','writeLibraryOriginal','saveLibraryOriginal','saveLibraryTranslation','translateLibraryEntry','getTranslationReflectionBaseline'].map(prod).join('\n'),ctx);
+ return {ctx,state,settings,entry,pair,saves,calls,warnings};
 }
 test('library save succeeds normally and refuses a changed record during the original read',async()=>{
  const f=fixture();
@@ -26,7 +35,7 @@ test('library save succeeds normally and refuses a changed record during the ori
  await entered.promise;
  f.settings.translations['A:1']={text:'newer'};
  gate.resolve({entries:{1:f.entry}});
- await assert.rejects(pending,/덮어쓰지 않았습니다/);
+ await assert.rejects(pending,/변경되어 이전 결과를 적용하지 않았습니다/);
  assert.equal(f.settings.translations['A:1'].text,'newer');
  assert.deepEqual(f.saves,['normal']);
 });
@@ -46,8 +55,61 @@ test('library save rejects language-pair changes while awaiting source',async()=
  const pending=f.ctx.saveLibraryTranslation('A',f.entry,'stale','old');
  await entered.promise;f.pair.translationLanguage='ja';
  gate.resolve({entries:{1:f.entry}});
- await assert.rejects(pending,/덮어쓰지 않았습니다/);
+ await assert.rejects(pending,/변경되어 이전 결과를 적용하지 않았습니다/);
  assert.deepEqual(f.saves,[]);
+});
+test('library explicit source save translates once only when the source setting is on',async()=>{
+ const f=fixture();f.settings.translateContent=true;f.settings.autoTranslateSource=false;
+ await f.ctx.saveLibraryOriginal('A',1,'source','edit');
+ assert.deepEqual(f.calls,[['write','edit']]);assert.deepEqual(f.saves,[]);
+ f.settings.autoTranslateSource=true;f.settings.autoSyncToSource=true;
+ delete f.settings.translations['A:1'];
+ await f.ctx.saveLibraryOriginal('A',1,'edit','edit again');
+ assert.deepEqual(f.calls.slice(1),[['write','edit again'],['full','edit again','ko']]);
+ assert.equal(f.settings.translations['A:1'].markSynced,true);
+ assert.equal(f.ctx.libraryEditSyncs.size,0);
+});
+test('library forward updates existing translation by changed lines only',async()=>{
+ const f=fixture();f.settings.translateContent=true;f.settings.autoTranslateSource=true;
+ f.settings.translations['A:1']={text:'old',language:'ko',sourceHash:'hash:source'};
+ await f.ctx.saveLibraryOriginal('A',1,'source','edit');
+ assert.deepEqual(f.calls,[['write','edit'],['partial','source','edit','old','ko']]);
+ assert.deepEqual(f.saves,['new translation']);
+});
+test('library reverse applies only when enabled and never retranslates the saved edit',async()=>{
+ const f=fixture();f.settings.autoTranslateSource=true;f.settings.autoSyncToSource=false;
+ f.settings.translations['A:1']={text:'old',language:'ko',sourceHash:'hash:source'};
+ await f.ctx.saveLibraryTranslation('A',f.entry,'first','old');
+ assert.equal(f.entry.content,'source');assert.deepEqual(f.calls,[]);
+ f.settings.autoSyncToSource=true;
+ const result=await f.ctx.saveLibraryTranslation('A',f.entry,'second','first');
+ assert.equal(result.entries[1].content,'revised source');
+ assert.deepEqual(f.calls,[['reflect','source','old','second','en','ko'],['write','revised source']]);
+ assert.equal(f.settings.translations['A:1'].text,'second');
+ assert.equal(f.settings.translations['A:1'].markSynced,true);
+});
+test('library full reverse translation requires a safety backup and preserves the edit on failure',async()=>{
+ const f=fixture();f.settings.autoSyncToSource=true;
+ f.ctx.createLorebookBackup=async()=>{f.calls.push(['backup']);return {status:'clearing'};};
+ await f.ctx.saveLibraryTranslation('A',f.entry,'edit','old');
+ assert.deepEqual(f.calls,[['full','edit','en'],['backup']]);assert.equal(f.entry.content,'source');
+ assert.equal(f.settings.translations['A:1'].text,'edit');assert.equal(f.warnings.length,1);
+ assert.equal(f.ctx.libraryEditSyncs.size,0);
+});
+test('library source edit survives a failed automatic translation',async()=>{
+ const f=fixture();f.settings.translateContent=true;f.settings.autoTranslateSource=true;
+ f.ctx.translateText=async()=>{throw Error('provider failed');};
+ await f.ctx.saveLibraryOriginal('A',1,'source','edit');
+ assert.equal(f.entry.content,'edit');assert.equal(f.settings.translations['A:1'].text,'old');
+ assert.equal(f.warnings.length,1);assert.equal(f.ctx.libraryEditSyncs.size,0);
+});
+test('library reverse result does not overwrite a source changed during translation',async()=>{
+ const f=fixture();f.settings.autoSyncToSource=true;
+ f.settings.translations['A:1']={text:'old',language:'ko',sourceHash:'hash:source'};
+ f.ctx.reflectTranslationChangesInSource=async()=>{f.entry.content='other';return{source:'late'};};
+ await f.ctx.saveLibraryTranslation('A',f.entry,'edit','old');
+ assert.equal(f.entry.content,'other');assert.equal(f.settings.translations['A:1'].text,'edit');
+ assert.deepEqual(f.calls,[]);assert.equal(f.warnings.length,1);
 });
 test('reset boundary increments epoch, cancels existing bulk and clears both existing timer maps',()=>{
  const cleared=[];let cancelled=0,released=0;
