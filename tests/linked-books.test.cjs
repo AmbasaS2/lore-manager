@@ -122,3 +122,18 @@ test('stale native picker rejects a removed character link and disabled host', a
         f.change('3'); assert.deepEqual(f.events,[]);
     } finally { f.picker.dispose(); f.dom.window.close(); }
 });
+test('native picker refuses obsolete popover selection if source list was rebuilt during interaction', async () => {
+    const f = nativePickerFixture(await importer);
+    try {
+        f.picker.sync();
+        f.select.dispatchEvent(new f.dom.window.Event('pointerdown'));
+        f.setNames(['Unrelated','Chatcity','Memory','Core']);
+        for (const [i,name] of ['Unrelated','Chatcity','Memory','Core'].entries()) f.source.options[i+1].textContent=name;
+        f.picker.sync();
+        f.change('1');
+        assert.deepEqual(f.events,[]); assert.equal(f.source.value,'');
+        f.select.dispatchEvent(new f.dom.window.Event('pointerdown'));
+        f.change('3');
+        assert.deepEqual(f.events,['3']); assert.equal(f.source.selectedOptions[0].textContent,'Core');
+    } finally { f.picker.dispose(); f.dom.window.close(); }
+});
