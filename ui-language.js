@@ -4,6 +4,18 @@ import { SETTINGS_UI } from './ui-language-settings.js';
 import { LIBRARY_UI } from './ui-language-library.js';
 import { EDITOR_UI } from './ui-language-editor.js';
 const EXTRA_UI = Object.freeze({
+  "저장 완료 · 자동 번역/원문 반영은 완료하지 못했습니다: {0}": [
+    "Edit saved; automatic translation/source sync could not finish: {0}",
+    "編集は保存されましたが、自動翻訳・原文反映を完了できませんでした：{0}",
+    "编辑已保存，但自动翻译或原文同步未能完成：{0}",
+    "編輯已儲存，但自動翻譯或原文同步未能完成：{0}",
+    "Edición guardada; no se pudo completar la traducción o sincronización automática: {0}"
+  ],
+  "이 항목을 이미 저장하거나 번역 중입니다.": ["This entry is already being saved or translated.", "この項目は保存または翻訳中です。", "此条目正在保存或翻译。", "此條目正在儲存或翻譯。", "Esta entrada ya se está guardando o traduciendo."],
+  "번역 중 내용, 언어 방향 또는 설정이 변경되어 이전 결과를 적용하지 않았습니다.": ["Content, language direction or settings changed during translation; the result was not applied.", "翻訳中に内容・言語方向・設定が変わったため、結果は適用しませんでした。", "翻译期间内容、语言方向或设置发生更改，未应用结果。", "翻譯期間內容、語言方向或設定發生變更，未套用結果。", "El contenido, la dirección de idioma o los ajustes cambiaron durante la traducción; no se aplicó el resultado."],
+  "이전 원문 기록이 없어 부분 자동번역을 할 수 없습니다. 번역 버튼으로 다시 번역해주세요.": ["No previous source is available for partial automatic translation. Use the Translate button to translate again.", "以前の原文記録がないため部分自動翻訳できません。翻訳ボタンで再翻訳してください。", "缺少以前的原文记录，无法自动翻译修改部分。请点击翻译按钮重新翻译。", "缺少以前的原文記錄，無法自動翻譯修改部分。請點擊翻譯按鈕重新翻譯。", "No hay un original anterior para la traducción automática parcial. Usa el botón Traducir para volver a traducir."],
+  "번역 결과가 비어 있어 원문을 유지했습니다.": ["The translation result was empty; the original was kept.", "翻訳結果が空のため原文を保持しました。", "翻译结果为空，已保留原文。", "翻譯結果為空，已保留原文。", "El resultado de traducción estaba vacío; se conservó el original."],
+  "원문 교체 전 안전 백업을 완료하지 못해 원문을 유지했습니다.": ["The safety backup could not finish before replacement; the original was kept.", "置換前の安全バックアップを完了できなかったため原文を保持しました。", "替换前未能完成安全备份，已保留原文。", "取代前未能完成安全備份，已保留原文。", "No se pudo completar la copia de seguridad previa al reemplazo; se conservó el original."],
   "다른 화면에서 로어북이 변경되었습니다. 저장하지 않았습니다. 변경 사항을 확인하고 다시 열어주세요.": [
     "The lorebook changed in another view. Your changes were not saved. Check the latest version and reopen it.",
     "別の画面でロアブックが変更されたため、保存しませんでした。最新の内容を確認してから開き直してください。",

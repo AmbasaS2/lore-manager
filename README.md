@@ -274,6 +274,7 @@ Extensions settings → Lorebook Manager → **Translation settings**
 - Choose a dedicated AI connection profile or Google Translate.
 - Choose which fields to translate: body, title and trigger keywords.
 - Translate when opening an entry / retranslate when the original changes: enable only what you need.
+- The standalone library also follows **Retranslate when the original changes** and **Sync edits to translation back to original** when you save an edit. Enable both for two-way updates; failed automatic translations keep your saved edit.
 
 > **Translated titles and keywords are for reading.**
 >
@@ -670,6 +671,7 @@ https://github.com/AmbasaS2/lore-manager
 - AI 전용 연결 프로필 또는 구글 번역 선택
 - 본문, 제목, 호출 키워드 중 번역할 대상 선택
 - 항목 열 때 자동 번역 / 원문 변경 시 재번역: 필요한 것만 켜기
+- 독립 서재에서도 수정 후 저장할 때 **원문 변경 시 재번역**과 **번역 수정 시 원문 자동 반영** 설정이 적용돼요. 둘 다 켜면 양방향으로 연동되고, 자동 번역에 실패해도 직접 저장한 수정 내용은 유지해요.
 
 > <b>번역 제목과 키워드는 읽기용입니다.</b>
 >

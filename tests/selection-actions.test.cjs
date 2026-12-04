@@ -76,7 +76,7 @@ function fixture(groupModule = null) {
         renderedEntries: () => rows, getUid: row => row.dataset.uid,
         worldInfoFilter: { onDataChanged: () => events.push('redraw') }, renderTokenSummary() {},
         notify: (...args) => events.push(args), updateBulkTranslationStatus() {},
-        translationKey: key, canTranslate: () => true, entryLanguageBadge: language => language,
+        libraryEditSyncs: new Set(), translationKey: key, canTranslate: () => true, entryLanguageBadge: language => language,
         planLoreEntryGroups: groupModule?.planLoreEntryGroups || (items=>items.map(item=>[item])),
         translateLoreEntryGroup: groupModule?.translateLoreEntryGroup || (()=>{throw Error('group transport not configured')}),
         requestWithProfile:async prompt=>{groupRequests.push(prompt);return groupResponse(prompt)},
