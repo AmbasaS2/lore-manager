@@ -3753,9 +3753,11 @@
     display: none !important;
 }
 #world_popup .slb-native-world-picker {
-    flex: 1 1 auto;
+    flex: 1;
     min-width: 0;
     max-width: 100%;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 /* Keep the desktop Select2 instance and existing results filter. */
 .select2-results__option.slb-unlinked-world-option {
