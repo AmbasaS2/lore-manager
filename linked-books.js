@@ -43,6 +43,7 @@ export function createNativeLinkedWorldPicker(source, { readLinked, readWorldNam
         picker.setAttribute('aria-label', source.options[0]?.textContent?.trim() || 'Lorebook');
     }
     let signature = null;
+    let openingSignature = null;
     let disposed = false;
 
     function syncSelection() {
@@ -83,13 +84,25 @@ export function createNativeLinkedWorldPicker(source, { readLinked, readWorldNam
         syncSelection();
     }
 
-    picker.addEventListener('pointerdown', () => sync(), { passive: true });
-    picker.addEventListener('keydown', () => sync());
+    const beginInteraction = () => {
+        sync();
+        openingSignature = signature;
+    };
+    picker.addEventListener('pointerdown', beginInteraction, { passive: true });
+    picker.addEventListener('keydown', beginInteraction);
     picker.addEventListener('change', () => {
         if (disposed) return;
         const chosen = picker.selectedOptions[0];
         const linked = readLinked();
         const names = readWorldNames();
+        const listChangedDuringInteraction = openingSignature !== null && openingSignature !== signature;
+        openingSignature = null;
+        if (listChangedDuringInteraction) {
+            // A rebuilt list may reuse numeric values for different books.
+            // Do not accept a selection made in an obsolete OS popover.
+            sync(linked, names);
+            return;
+        }
         if (!chosen || linked === null || source.disabled || source.classList.contains('select2-hidden-accessible')) {
             syncSelection();
             return;
