@@ -46,7 +46,7 @@ function slothToastTitle(detail = '') {
 
 const EXTENSION_NAME = 'simple-lorebook';
 const translationFallbackLookup = createTranslationFallbackLookup();
-const VERSION = '1.4.85-ambasa.126';
+const VERSION = '1.4.85-ambasa.127';
 const verifiedWorldSaver = createVerifiedWorldSaver({
     read: readServerLorebookForSave,
     list: readServerLorebookNamesForSave,
@@ -10526,8 +10526,10 @@ async function translateLibraryEntry(book, entry, { context = null, previousSour
         const disk = await readServerLorebookForSave(book);
         const live = findLibraryEntry(fresh, uid);
         const persisted = findLibraryEntry(disk, uid);
-        if (!live || !persisted || ['content', 'comment', 'key', 'keysecondary'].some(field =>
-            getEntryTranslationSources(live)[field] !== sources[field] || getEntryTranslationSources(persisted)[field] !== sources[field])) {
+        const liveSources = live && getEntryTranslationSources(live);
+        const persistedSources = persisted && getEntryTranslationSources(persisted);
+        if (!liveSources || !persistedSources || ['content', 'comment', 'key', 'keysecondary'].some(field =>
+            liveSources[field] !== sources[field] || persistedSources[field] !== sources[field])) {
             throw new Error('번역 중 원문이 변경되어 새 결과를 저장하지 않았습니다.');
         }
         assertLibraryTranslationCurrent(book, uid, context);

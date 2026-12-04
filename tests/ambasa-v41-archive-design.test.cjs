@@ -88,7 +88,7 @@ test('one Edit action follows the visible source or saved translation, without e
    assert.equal(f.actions.ai,0);
  }finally{f.dom.window.close()}
 });
-test('missing translation starts on source, yet still permits manually writing a translation with one Edit button',async()=>{
+test('missing translation starts on source and permits manual writing without an AI call',async()=>{
  const f=await fixture({translations:{}});
  try{
    f.click('[data-action="entry"][data-uid="1"]');
@@ -96,9 +96,11 @@ test('missing translation starts on source, yet still permits manually writing a
    assert.equal(d.querySelector('.slb-library-reading').dataset.readView,'source');
    assert.match(d.querySelector('.slb-library-prose').textContent,/Source 1/);
    f.click('[data-action="toggle-view"]');
-   assert.equal(d.querySelector('.slb-library-reading').dataset.readView,'translated');
-   assert.match(d.querySelector('.slb-library-prose').textContent,/번역본이 없습니다/);
-   f.click('[data-action="edit"]');
+   assert.ok(d.querySelector('.slb-library-confirm-dialog'));
+   f.click('[data-action="confirm-cancel"]');
+   await new Promise(resolve=>setImmediate(resolve));
+   assert.equal(d.querySelector('.slb-library-reading').dataset.readView,'source');
+   f.click('[data-action="edit-translation"]');
    const area=d.querySelector('.slb-library-editor-text');
    assert.equal(area.value,'');
    area.value='수동 입력 번역';

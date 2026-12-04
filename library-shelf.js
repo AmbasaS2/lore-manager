@@ -3533,7 +3533,8 @@ export function createStandaloneLibrary({
     function displayedEntryContent(entry, format, info) {
         return format === 'source'
             ? (String(entry.content || '') || uiText("원문이 비어 있습니다."))
-            : (String(info.text || '') || uiText("저장된 번역본이 없습니다. 수정 버튼으로 번역문을 작성할 수 있습니다."));
+            : (String(info.text || '') || (!String(entry.content || '').trim() && (info.title || info.key || info.keysecondary)
+                ? uiText("본문이 비어 있습니다.") : uiText("저장된 번역본이 없습니다. 수정 버튼으로 번역문을 작성할 수 있습니다.")));
     }
     function readView(entry, info) {
         const selected = entryReadViews.get(String(entry.uid));
@@ -3554,8 +3555,9 @@ export function createStandaloneLibrary({
         const language = format === 'source' ? pair.sourceLanguage : pair.translationLanguage;
         let lang = language;
         try { lang = loreLanguageName(language); } catch { /* Legacy display value. */ }
+        const hasTranslation = translated || (!String(entry.content || '').trim() && (info.title || info.key || info.keysecondary));
         const languageMark = element(doc, 'small', 'slb-library-language-mark', format === 'source'
-            ? uiText("원문 · ") + lang : translated ? uiText("번역 · ") + lang : uiText("번역 없음"));
+            ? uiText("원문 · ") + lang : hasTranslation ? uiText("번역 · ") + lang : uiText("번역 없음"));
         if (!timeline) section.append(languageMark);
         const prose = element(doc, 'div', 'slb-library-prose');
         const displayed = displayedEntryContent(entry, format, info);
@@ -3642,8 +3644,13 @@ export function createStandaloneLibrary({
         const originalKeys = field => Array.isArray(entry[field]) ? entry[field] : [];
         // Display-only metadata; never substitute translated activation keys
         // into ST's original entry. Keep each field's translated list intact.
-        const keys = ['key', 'keysecondary'].flatMap(field =>
-            view === 'translated' && record[field] ? [record[field]] : originalKeys(field));
+        const keys = ['key', 'keysecondary'].flatMap(field => {
+            const originals = originalKeys(field);
+            if (view !== 'translated' || !record[field]) return originals;
+            const translated = record[field].split(/,\s*/);
+            // A comma inside an original regex/key is not an item boundary.
+            return translated.length === originals.length ? translated : [record[field]];
+        });
         const visibleKeys = [...new Set(keys.filter(key => typeof key === 'string')
             .map(key => key.trim()).filter(Boolean))].slice(0, 6);
         if (visibleKeys.length) {
