@@ -9043,11 +9043,29 @@
     background: #f6f7f9;
 }
 #slb-library-overlay[data-library-theme="mac"] .slb-library-reader-mac[data-book-type="general"] button.slb-library-clean-list-row {
+    /* Finder cards keep their natural height when two columns wrap a long
+       title. Host button height/line constraints must not shrink either row. */
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    min-width: 0;
+    height: auto !important;
+    min-height: min-content;
+    max-height: none !important;
+    white-space: normal;
     padding: 12px;
     border: 1px solid #dcdfe5;
     border-radius: 8px;
     background: #fff;
     box-shadow: 0 1px 2px #00000008;
+}
+#slb-library-overlay[data-library-theme="mac"] .slb-library-reader-mac[data-book-type="general"] .slb-library-clean-list-row > :is(.slb-library-entry-title,.slb-library-card-excerpt) {
+    flex: 0 0 auto;
+    min-width: 0;
+    min-height: 0;
+    margin-block-end: 0;
+    white-space: normal;
 }
 #slb-library-overlay[data-library-theme="mac"] .slb-library-reader-mac[data-book-type="general"] button.slb-library-clean-list-row.is-active {
     background: #edf4ff;
