@@ -46,7 +46,7 @@ function slothToastTitle(detail = '') {
 
 const EXTENSION_NAME = 'simple-lorebook';
 const translationFallbackLookup = createTranslationFallbackLookup();
-const VERSION = '1.4.85-ambasa.124';
+const VERSION = '1.4.85-ambasa.125';
 const verifiedWorldSaver = createVerifiedWorldSaver({
     read: readServerLorebookForSave,
     list: readServerLorebookNamesForSave,
@@ -195,6 +195,8 @@ const translationFiles = createLoreTranslationStorage({
 const pendingTranslationFallbackBooks = new Set();
 const pendingEditorTranslationBooks = new Set();
 let standaloneLibrary = null;
+// Only explicit library saves hold this per-entry guard. No idle listeners or polling.
+const libraryEditSyncs = new Set();
 let libraryStylesPromise = null;
 
 function refreshTranslationFromLoadedBook(book, schedule = true) {
@@ -6936,6 +6938,7 @@ async function translateEntryCombinedFields(ui, pair, sources, metadataFields, b
 }
 
 async function translateEntrySource(ui, force = false, background = false) {
+    if (libraryEditSyncs.has(translationKey(ui.book, ui.uid))) return;
     if (state.translationBlocked) return;
     const translationEpoch = state.translationEpoch;
     if (ui.flags.deleted || ui.flags.writingSource || state.bulkTranslation?.book === ui.book) return;
@@ -7007,6 +7010,7 @@ async function translateEntrySource(ui, force = false, background = false) {
 }
 
 async function translateEntryBodySource(ui, force = false, background = false) {
+    if (libraryEditSyncs.has(translationKey(ui.book, ui.uid))) return;
     if (state.translationBlocked) return;
     const translationEpoch = state.translationEpoch;
     if (ui.flags.deleted || state.bulkTranslation?.book === ui.book) return;
@@ -7108,6 +7112,7 @@ async function translateEntryBodySource(ui, force = false, background = false) {
 }
 
 async function reflectEntryTranslation(ui, { manual = false } = {}) {
+    if (libraryEditSyncs.has(translationKey(ui.book, ui.uid))) return;
     if (state.translationBlocked) return;
     const translationEpoch = state.translationEpoch;
     if (ui.flags.deleted || state.bulkTranslation?.book === ui.book) return;
@@ -8382,7 +8387,7 @@ function enhanceEntry(entry) {
     const hintedBook = translationFiles.hintFor(uid, hashText(source.value), languagePair.translationLanguage);
     const pendingFallback = Boolean(!hasTranslation && hintedBook && hintedBook !== book
         && !translationFiles.isBookReady(hintedBook));
-    if (!pendingFallback && state.bulkTranslation?.book !== book && canTranslate()) {
+    if (!pendingFallback && !libraryEditSyncs.has(translationKey(book, uid)) && state.bulkTranslation?.book !== book && canTranslate()) {
         if (!hasTranslation && settings.translateMissingOnOpen) {
             setTimeout(() => {
                 if (ui.root.isConnected) translateEntrySource(ui, true, true);
@@ -10287,86 +10292,200 @@ async function readServerLorebookForSave(book) {
     return data;
 }
 
-async function saveLibraryOriginal(book, uid, original, nextContent) {
-    return withSlothLorebookWriteLane(book, async () => {
-    const baseline = await verifiedWorldSaver.prepare(book);
-    const fresh = structuredClone(baseline);
-    const entry = fresh?.entries?.[uid] || Object.values(fresh?.entries || {})
+function findLibraryEntry(data, uid) {
+    return data?.entries?.[uid] || Object.values(data?.entries || {})
         .find(item => item && String(item.uid) === String(uid));
-    if (!entry) throw new Error('항목이 삭제되었거나 UID가 변경되어 저장하지 않았습니다.');
-    if (String(entry.content ?? '') !== original) {
-        throw new Error('다른 화면에서 원문이 변경되었습니다. 최신 내용을 확인한 뒤 다시 수정하세요.');
+}
+
+async function withLibraryEditSync(book, uid, task) {
+    const key = translationKey(book, uid);
+    if (libraryEditSyncs.has(key)) throw new Error('이 항목을 이미 저장하거나 번역 중입니다.');
+    libraryEditSyncs.add(key);
+    try {
+        return await task();
+    } finally {
+        libraryEditSyncs.delete(key);
     }
-    if (entry.content === nextContent) return fresh;
-    entry.content = nextContent;
-    // Imported worldbooks may carry originalData separately. Keep that
-    // canonical entry synchronized through ST's own compatibility helper.
-    setWIOriginalDataValue(fresh, entry.uid, 'content', nextContent);
-    // Use ST's own world-file save path. Do not change order, triggers,
-    // position, recursion, or other fields in the original object.
-    return await verifiedWorldSaver.commit(book, fresh, baseline);
+}
+
+async function prepareLibraryTranslation(book, uid) {
+    if (state.translationBlocked) throw new Error('번역 저장소 초기화 또는 종료 중입니다.');
+    const epoch = state.translationEpoch;
+    await translationFiles.ensureBook(book);
+    if (state.translationBlocked || state.translationEpoch !== epoch) throw new Error('번역 저장소가 초기화되거나 종료되었습니다.');
+    translationFiles.assertBookReady(book);
+    return {
+        epoch,
+        pair: getEntryLanguagePair(book, uid),
+        record: getSettings().translations[translationKey(book, uid)],
+    };
+}
+
+function assertLibraryTranslationCurrent(book, uid, context, setting = null) {
+    const pair = getEntryLanguagePair(book, uid);
+    if (state.translationBlocked || state.translationEpoch !== context.epoch
+        || getSettings().translations[translationKey(book, uid)] !== context.record
+        || pair.sourceLanguage !== context.pair.sourceLanguage
+        || pair.translationLanguage !== context.pair.translationLanguage
+        || (setting && (!getSettings()[setting] || state.bulkTranslation?.book === book))) {
+        throw new Error('번역 중 내용, 언어 방향 또는 설정이 변경되어 이전 결과를 적용하지 않았습니다.');
+    }
+}
+
+function warnLibrarySync(error) {
+    // The user's explicitly edited side has already been saved. A provider or
+    // conflict failure must not turn that successful save into a retry/overwrite.
+    notify(uiText("저장 완료 · 자동 번역/원문 반영은 완료하지 못했습니다: {0}", uiText(String(error?.message || error))), 'warning', true);
+}
+
+async function writeLibraryOriginal(book, uid, original, nextContent, beforeCommit = null) {
+    return withSlothLorebookWriteLane(book, async () => {
+        const baseline = await verifiedWorldSaver.prepare(book);
+        const fresh = structuredClone(baseline);
+        const entry = findLibraryEntry(fresh, uid);
+        if (!entry) throw new Error('항목이 삭제되었거나 UID가 변경되어 저장하지 않았습니다.');
+        if (String(entry.content ?? '') !== original) {
+            throw new Error('다른 화면에서 원문이 변경되었습니다. 최신 내용을 확인한 뒤 다시 수정하세요.');
+        }
+        if (beforeCommit) await beforeCommit(baseline);
+        if (entry.content === nextContent) return fresh;
+        entry.content = nextContent;
+        // Imported worldbooks may carry originalData separately. Keep that
+        // canonical entry synchronized through ST's own compatibility helper.
+        setWIOriginalDataValue(fresh, entry.uid, 'content', nextContent);
+        // Use ST's verified save path; never change activation settings.
+        return await verifiedWorldSaver.commit(book, fresh, baseline);
+    });
+}
+
+async function saveLibraryOriginal(book, uid, original, nextContent) {
+    return withLibraryEditSync(book, uid, async () => {
+        const auto = original !== nextContent && nextContent.trim()
+            && getSettings().autoTranslateSource && getSettings().translateContent;
+        let context, preparationError;
+        if (auto) {
+            try {
+                context = await prepareLibraryTranslation(book, uid);
+            } catch (error) {
+                preparationError = error;
+            }
+        }
+        const fresh = await writeLibraryOriginal(book, uid, original, nextContent);
+        if (auto && getSettings().autoTranslateSource && getSettings().translateContent) {
+            try {
+                if (preparationError) throw preparationError;
+                await translateLibraryEntry(book, findLibraryEntry(fresh, uid), { context, previousSource: original });
+            } catch (error) {
+                warnLibrarySync(error);
+            }
+        }
+        return fresh;
     });
 }
 
 async function saveLibraryTranslation(book, entry, nextText, originalText) {
-    if (state.translationBlocked) throw new Error('번역 저장소 초기화 또는 종료 중입니다.');
-    const translationEpoch = state.translationEpoch;
-    await translationFiles.ensureBook(book);
-    if (state.translationBlocked || state.translationEpoch !== translationEpoch) throw new Error('번역 저장소가 초기화되거나 종료되었습니다. 다시 편집해주세요.');
-    translationFiles.assertBookReady(book);
     const uid = String(entry.uid);
-    const pair = getEntryLanguagePair(book, uid);
-    const current = getSettings().translations[translationKey(book, uid)];
-    if (String(current?.text || '') !== originalText) {
-        throw new Error('다른 화면에서 번역문이 변경되어 덮어쓰지 않았습니다.');
-    }
-    // A concurrent source edit must never give a saved translation the wrong
-    // hash. This reads the original book but never re-saves it.
-    const fresh = await loadWorldInfo(book);
-    const live = fresh?.entries?.[uid] || Object.values(fresh?.entries || {})
-        .find(item => item && String(item.uid) === uid);
-    if (!live || String(live.content || '') !== String(entry.content || '')) {
-        throw new Error('원문이 변경되었습니다. 번역 편집을 다시 여세요.');
-    }
-    const livePair = getEntryLanguagePair(book, uid);
-    if (state.translationBlocked || state.translationEpoch !== translationEpoch
-        || getSettings().translations[translationKey(book, uid)] !== current
-        || livePair.sourceLanguage !== pair.sourceLanguage || livePair.translationLanguage !== pair.translationLanguage) {
-        throw new Error('다른 화면에서 번역문 또는 언어 방향이 변경되어 덮어쓰지 않았습니다.');
-    }
-    const baseline = getTranslationReflectionBaseline(current, entry.content, pair.translationLanguage);
-    saveTranslationRecord(book, uid, entry.content, nextText, {
-        baseline,
-        sourceLanguage: pair.sourceLanguage,
-        translationLanguage: pair.translationLanguage,
+    return withLibraryEditSync(book, uid, async () => {
+        const context = await prepareLibraryTranslation(book, uid);
+        const { pair, record: current } = context;
+        if (String(current?.text || '') !== originalText) {
+            throw new Error('다른 화면에서 번역문이 변경되어 덮어쓰지 않았습니다.');
+        }
+        const source = String(entry.content || '');
+        // Check both the host cache (including pending native edits) and disk.
+        const fresh = await loadWorldInfo(book);
+        const disk = await readServerLorebookForSave(book);
+        const live = findLibraryEntry(fresh, uid);
+        const persisted = findLibraryEntry(disk, uid);
+        if (!live || !persisted || String(live.content || '') !== source || String(persisted.content || '') !== source) {
+            throw new Error('원문이 변경되었습니다. 번역 편집을 다시 여세요.');
+        }
+        assertLibraryTranslationCurrent(book, uid, context);
+        const baseline = getTranslationReflectionBaseline(current, source, pair.translationLanguage);
+        saveTranslationRecord(book, uid, source, nextText, {
+            baseline,
+            sourceLanguage: pair.sourceLanguage,
+            translationLanguage: pair.translationLanguage,
+        });
+        context.record = getSettings().translations[translationKey(book, uid)];
+        await translationFiles.flushBook(book);
+        if (nextText === originalText || !nextText.trim() || !getSettings().autoSyncToSource) return;
+        try {
+            assertLibraryTranslationCurrent(book, uid, context, 'autoSyncToSource');
+            if (!canTranslate()) throw new Error('확장 설정에서 AI 연결 프로필 또는 구글 번역을 먼저 설정하세요.');
+            const baselineValid = Boolean(baseline.text) && baseline.sourceHash === hashText(source);
+            const full = !source.trim() || !baselineValid
+                || splitReflectionDocument(source).segments.length !== splitReflectionDocument(baseline.text).segments.length;
+            let revisedSource;
+            if (full) {
+                revisedSource = await translateText(nextText, pair.sourceLanguage);
+                if (!revisedSource?.trim()) throw new Error('번역 결과가 비어 있어 원문을 유지했습니다.');
+                assertProtectedStructurePreserved(nextText, revisedSource);
+                if (source.trim()) assertProtectedStructurePreserved(source, revisedSource);
+            } else {
+                const result = await reflectTranslationChangesInSource(source, baseline.text, nextText,
+                    pair.sourceLanguage, pair.translationLanguage);
+                revisedSource = result.source;
+            }
+            if (!revisedSource?.trim() && source.trim()) throw new Error('번역 결과가 비어 있어 원문을 유지했습니다.');
+            // Do not hold the shared write lane during an AI request. Recheck
+            // the source and translation after the request and any safety backup.
+            const updated = await writeLibraryOriginal(book, uid, source, revisedSource, async data => {
+                assertLibraryTranslationCurrent(book, uid, context, 'autoSyncToSource');
+                if (full && source.trim() && revisedSource !== source) {
+                    const backup = await createLorebookBackup(book, { reason: 'before-source-replace', data });
+                    if (backup?.status !== 'created' && backup?.status !== 'unchanged') {
+                        throw new Error('원문 교체 전 안전 백업을 완료하지 못해 원문을 유지했습니다.');
+                    }
+                    assertLibraryTranslationCurrent(book, uid, context, 'autoSyncToSource');
+                }
+            });
+            assertLibraryTranslationCurrent(book, uid, context);
+            saveTranslationRecord(book, uid, revisedSource, nextText, {
+                sourceLanguage: pair.sourceLanguage,
+                translationLanguage: pair.translationLanguage,
+                markSynced: true,
+            });
+            await translationFiles.flushBook(book);
+            return revisedSource !== source ? updated : undefined;
+        } catch (error) {
+            warnLibrarySync(error);
+        }
     });
-    await translationFiles.flushBook(book);
 }
 
-async function translateLibraryEntry(book, entry) {
-    if (state.translationBlocked) throw new Error('번역 저장소 초기화 또는 종료 중입니다.');
-    const translationEpoch = state.translationEpoch;
-    if (!canTranslate()) throw new Error('확장 설정에서 AI 연결 프로필 또는 구글 번역을 먼저 설정하세요.');
-    await translationFiles.ensureBook(book);
-    if (state.translationBlocked || state.translationEpoch !== translationEpoch) throw new Error('번역 저장소가 초기화되거나 종료되었습니다.');
-    translationFiles.assertBookReady(book);
+async function translateLibraryEntry(book, entry, { context = null, previousSource = null } = {}) {
     const uid = String(entry.uid);
-    const pair = getEntryLanguagePair(book, uid);
+    const automatic = previousSource !== null;
+    const setting = automatic ? 'autoTranslateSource' : null;
+    if (!canTranslate()) throw new Error('확장 설정에서 AI 연결 프로필 또는 구글 번역을 먼저 설정하세요.');
+    context ??= await prepareLibraryTranslation(book, uid);
+    assertLibraryTranslationCurrent(book, uid, context, setting);
+    if (automatic && !getSettings().translateContent) return;
+    const { pair, record: previous } = context;
     const source = String(entry.content || '');
-    const previous = getSettings().translations[translationKey(book, uid)];
-    const translated = await translateText(source, pair.translationLanguage);
+    let translated;
+    if (automatic && previous?.language === pair.translationLanguage && previous.text?.trim()) {
+        const baseline = getTranslationReflectionBaseline(previous, previousSource, pair.translationLanguage);
+        if (!baseline.sourceText) {
+            throw new Error('이전 원문 기록이 없어 부분 자동번역을 할 수 없습니다. 번역 버튼으로 다시 번역해주세요.');
+        }
+        // Keep the hand-edited translation outside the modified source lines.
+        const result = await translateChangedSourceLines(baseline.sourceText, source, previous.text, pair.translationLanguage);
+        translated = result.text;
+    } else {
+        translated = await translateText(source, pair.translationLanguage);
+    }
     if (!translated?.trim()) throw new Error('번역 결과가 비어 있어 기존 번역을 유지했습니다.');
     const fresh = await loadWorldInfo(book);
-    const live = fresh?.entries?.[uid] || Object.values(fresh?.entries || {})
-        .find(item => item && String(item.uid) === uid);
-    if (!live || String(live.content || '') !== source) {
+    const disk = await readServerLorebookForSave(book);
+    const live = findLibraryEntry(fresh, uid);
+    const persisted = findLibraryEntry(disk, uid);
+    if (!live || !persisted || String(live.content || '') !== source || String(persisted.content || '') !== source) {
         throw new Error('번역 중 원문이 변경되어 새 결과를 저장하지 않았습니다.');
     }
-    const livePair = getEntryLanguagePair(book, uid);
-    if (state.translationBlocked || state.translationEpoch !== translationEpoch || getSettings().translations[translationKey(book, uid)] !== previous
-        || livePair.sourceLanguage !== pair.sourceLanguage || livePair.translationLanguage !== pair.translationLanguage) {
-        throw new Error('번역 중 다른 화면에서 번역이 변경되어 새 결과를 저장하지 않았습니다.');
-    }
+    assertLibraryTranslationCurrent(book, uid, context, setting);
+    if (automatic && !getSettings().translateContent) return;
     saveTranslationRecord(book, uid, source, translated, {
         sourceLanguage: pair.sourceLanguage,
         translationLanguage: pair.translationLanguage,
