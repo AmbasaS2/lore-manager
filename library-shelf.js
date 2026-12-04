@@ -3802,22 +3802,22 @@ export function createStandaloneLibrary({
         active.textarea.disabled = true;
         notifyStatus(uiText("저장 중…"));
         try {
+            const fresh = active.kind === 'source'
+                ? await saveContent(book, active.uid, active.initial, next)
+                : await saveTranslation(book, entry, next, active.initial);
+            if (!currentReaderOperation(book, version)) return;
+            invalidateTranslationSearch(book);
+            if (fresh?.entries) {
+                // Both directions can update the original. Reuse the existing
+                // coalesced update path and patch the changed entry once.
+                pendingExternalWorldUpdate ??= { book, data: fresh };
+                resetEdit();
+                notifyStatus(uiText("저장 완료 · 원본 로어북/번역 파일에 반영되었습니다."), 'success');
+                return;
+            }
             if (active.kind === 'source') {
-                const fresh = await saveContent(book, active.uid, active.initial, next);
-                if (!currentReaderOperation(book, version)) return;
-                if (fresh?.entries) {
-                    // Native saves can already have queued this same change.
-                    // The normal update path compares once and patches the edited row.
-                    pendingExternalWorldUpdate ??= { book, data: fresh };
-                    resetEdit();
-                    return;
-                }
                 entry.content = next;
                 buildSearchIndex();
-            } else {
-                await saveTranslation(book, entry, next, active.initial);
-                if (!currentReaderOperation(book, version)) return;
-                invalidateTranslationSearch(book);
             }
             resetEdit();
             renderSavedEntry(active.uid, active.kind === 'source' || Boolean(query.trim()));
