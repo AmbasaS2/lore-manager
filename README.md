@@ -309,6 +309,7 @@ Extensions settings → Lorebook Manager → Display / advanced settings → **I
 <p align="left"><img src="assets/readme/notion-guide/en/integrated-display.webp" alt="Integrated editor display options" width="440" /></p>
 
 Shared across desktop and mobile.
+- **Show only the selected character's lorebooks:** the World Info editor picker lists the primary and additional linked books on PC and mobile. Turn it off to see all books; actual links are unchanged.
 
 - **Activation icons:** shown beside the entry title.
 - **Token statistics:** total, constant, selective and vectorized tokens and entry counts.
@@ -701,6 +702,7 @@ https://github.com/AmbasaS2/lore-manager
 <p align="left"><img src="assets/readme/notion-guide/ko/integrated-display.webp" alt="integrated-display" width="440" /></p>
 
 PC와 모바일 공통입니다.
+- <b>선택 캐릭터의 로어북만 표시:</b> PC·모바일 편집용 선택창에서 기본·추가 연결 로어북만 표시합니다. 끄면 전체 목록을 볼 수 있으며 실제 연결은 바뀌지 않습니다.
 
 - <b>발동 방식 아이콘:</b> 제목 옆에 표시
 - <b>토큰 통계:</b> 전체/상시/선택/벡터화 토큰과 항목 수
