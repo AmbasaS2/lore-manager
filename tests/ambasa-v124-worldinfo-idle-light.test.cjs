@@ -41,7 +41,8 @@ test('hide disconnects visual observers, reopens only valid targets and open fil
     let resultSyncs=0;
     const state={responsiveObserver:ro(),responsiveObserverTarget:target,linkedBookResultObserver:ro(),
         linkedBookResultContainer:results,workspace:{entries:{querySelectorAll:()=>[open,closed]}}};
-    const context={state,metadataAppearanceObserver:ro(),metadataAppearanceTargets,nativeConnectionFilterLists,
+    let nativeSelect = null;
+    const context={state,document:{getElementById:id=>id==='world_editor_select'?nativeSelect:null},metadataAppearanceObserver:ro(),metadataAppearanceTargets,nativeConnectionFilterLists,
         unobserveMetadataAppearance:view=>unobserved.push(view),syncConnectedWorldOptions:()=>resultSyncs++};
     const resultObserver=state.linkedBookResultObserver;
     bind('pauseEditorVisualObservers',context)();
@@ -50,6 +51,12 @@ test('hide disconnects visual observers, reopens only valid targets and open fil
     assert.equal(resultSyncs,1);assert.deepEqual(observed,[results,target,node]);assert.deepEqual(resumed,[open]);assert.deepEqual(unobserved,[metadataAppearanceTargets.get(detached).view]);
     results.isConnected=false;bind('pauseEditorVisualObservers',context)();bind('resumeEditorVisualObservers',context)();
     assert.equal(state.linkedBookResultObserver,null);assert.equal(resultSyncs,1);
+    nativeSelect={classList:{contains:()=>true}};
+    bind('resumeEditorVisualObservers',context)();
+    assert.equal(resultSyncs,1,'closed Select2 is not refreshed');
+    nativeSelect={classList:{contains:()=>false}};
+    bind('resumeEditorVisualObservers',context)();
+    assert.equal(resultSyncs,2,'native picker refreshes once on resume');
 });
 test('reopening same book preserves completed rows; opening watchdog never unlocks a real book switch',()=>{
     const state={managerMode:'standard',currentBook:'A'};
