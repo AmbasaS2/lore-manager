@@ -3744,8 +3744,20 @@
 /* Mobile header: preserve the existing clickable state-picker listener, but
    replace the large checkbox-like badge with a small Font Awesome symbol. */
 
-/* Native and Select2 selection lists: hide only unrelated options, never
-   delete options, change selected values or reinitialize Select2. */
+/* Filtered native picker for iOS/Android and other native selects. The
+   original ST select retains every option and its authoritative value. */
+#world_editor_select.slb-native-world-source:not(.select2-hidden-accessible) {
+    display: none !important;
+}
+#world_editor_select.select2-hidden-accessible ~ .slb-native-world-picker {
+    display: none !important;
+}
+#world_popup .slb-native-world-picker {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 100%;
+}
+/* Keep the desktop Select2 instance and existing results filter. */
 .select2-results__option.slb-unlinked-world-option {
     display: none !important;
 }
