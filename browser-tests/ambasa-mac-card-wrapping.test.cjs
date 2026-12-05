@@ -34,8 +34,28 @@ test('Mac general cards expand with long titles on portrait/landscape resize', a
             const cards = page.locator('.slb-library-clean-list-row');
             await cards.first().waitFor();
             const reads = await page.evaluate(() => window.bookReads);
-            for (const viewport of [{width:390,height:844},{width:480,height:390},{width:844,height:390},{width:390,height:844}]) {
+            for (const { viewport, columns, widen } of [
+                { viewport: {width:390,height:844}, columns: 1 },
+                { viewport: {width:480,height:390}, columns: 1 },
+                { viewport: {width:844,height:390}, columns: 1 },
+                { viewport: {width:844,height:390}, columns: 2, widen: true },
+                { viewport: {width:390,height:844}, columns: 1 },
+            ]) {
+                const shell = page.locator('.slb-library-shell');
+                const previousWidth = (await shell.boundingBox()).width;
                 await page.setViewportSize(viewport);
+                // The floating reader preserves its current size on rotation.
+                // A wide viewport alone does not guarantee a wide card grid.
+                await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+                if (widen) {
+                    // Exercise the actual resize control, rather than changing
+                    // CSS or weakening the two-column assertion.
+                    const grip = page.locator('.slb-library-resize-grip');
+                    for (let i = 0; i < 10; i++) await grip.press('Shift+ArrowRight');
+                    assert.ok((await shell.boundingBox()).width >= 760, 'reader explicitly widened');
+                } else if (viewport.width === 844) {
+                    assert.ok(Math.abs((await shell.boundingBox()).width - previousWidth) < 2, 'rotation preserves reader width');
+                }
                 // Check actual rendered rectangles rather than inferred CSS size.
                 const boxes = await cards.evaluateAll(rows => rows.map(row => {
                     const r = row.getBoundingClientRect();
@@ -49,8 +69,8 @@ test('Mac general cards expand with long titles on portrait/landscape resize', a
                 for (const box of boxes) {
                     assert.ok(box.previewTop >= box.titleBottom - 1 && box.previewBottom <= box.bottom - 1 && box.previewHeight > 0, JSON.stringify({engine:engine.name(),viewport,box}));
                 }
-                if (viewport.width === 390) assert.ok(boxes[1].y >= boxes[0].bottom - 1, JSON.stringify({viewport,boxes}));
-                if (viewport.width === 844) assert.ok(Math.abs(boxes[0].y - boxes[1].y) < 2 && boxes[1].x >= boxes[0].right, JSON.stringify({viewport,boxes}));
+                if (columns === 1) assert.ok(boxes[1].y >= boxes[0].bottom - 1, JSON.stringify({viewport,boxes}));
+                if (columns === 2) assert.ok(Math.abs(boxes[0].y - boxes[1].y) < 2 && boxes[1].x >= boxes[0].right, JSON.stringify({viewport,boxes}));
                 assert.equal(await page.evaluate(() => window.bookReads), reads, 'viewport changes do not reread the lorebook');
             }
         } finally { await browser.close(); }
