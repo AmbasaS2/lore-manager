@@ -263,6 +263,7 @@ export function createStandaloneLibrary({
     searchTranslationFor = translationFor,
     renderReadMarkdown = null,
     translateOne,
+    reviseDraft = null,
     saveTranslation,
     openAdvanced,
     getType,
@@ -1153,6 +1154,10 @@ export function createStandaloneLibrary({
         openCoverMenu(opener.dataset.book);
     }
     function onCoverPointerDown(event) {
+        const revisionButton = event.target.closest?.('[data-action="revise-draft"]');
+        if (revisionButton && overlay?.contains(revisionButton) && edit?.textarea && edit.uid === revisionButton.dataset.uid) {
+            edit.revisionSelection = { start: edit.textarea.selectionStart, end: edit.textarea.selectionEnd };
+        }
         if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return;
         cancelCoverLongPress();
         const opener = event.target.closest?.('.slb-library-cover-open');
@@ -3673,6 +3678,7 @@ export function createStandaloneLibrary({
             input.setAttribute('aria-label', edit.kind === 'source' ? uiText("원문 수정") : uiText("번역 수정"));
             editor.append(input);
             const actions = element(doc, 'div', 'slb-library-edit-actions');
+            if (reviseDraft) actions.append(button(doc, '', uiText("AI 수정"), 'revise-draft', uid));
             actions.append(button(doc, 'slb-library-save', uiText("저장"), 'save-edit', uid), button(doc, '', uiText("취소"), 'cancel-edit', uid));
             editor.append(actions);
             article.append(editor);
@@ -3798,6 +3804,40 @@ export function createStandaloneLibrary({
         if (previousEditUid && previousEditUid !== String(uid)) replaceEntryDetail(previousEditUid);
         replaceEntryDetail(uid);
         edit.textarea?.focus();
+    }
+    async function runDraftRevision(uid, fromPointer = false) {
+        if (!reviseDraft || !edit || edit.uid !== String(uid) || saving || !isOpen() || minimized) return;
+        const active = edit, field = active.textarea;
+        if (!field || !field.value.trim()) return;
+        const text = field.value, book = currentBook, version = loadVersion;
+        const pendingWorld = pendingExternalWorldUpdate, pendingTranslation = pendingTranslationRefresh;
+        const selection = (fromPointer && active.revisionSelection) || { start: field.selectionStart, end: field.selectionEnd };
+        active.revisionSelection = null;
+        const stillCurrent = () => currentReaderOperation(book, version) && !minimized
+            && edit === active && active.textarea === field && field.isConnected && field.value === text
+            && pendingExternalWorldUpdate === pendingWorld && pendingTranslationRefresh === pendingTranslation;
+        saving = true;
+        field.disabled = true;
+        try {
+            const revised = await reviseDraft({
+                text, start: selection.start, end: selection.end,
+                kind: active.kind === 'source' ? 'source' : 'translation',
+                stillCurrent, onStart: () => notifyStatus(uiText("AI 수정 중…"), 'progress'),
+            });
+            if (!revised || !stillCurrent()) return;
+            // Only update the draft. The user's existing Save action remains
+            // the sole write path, including directional auto-translation.
+            field.value = revised.text;
+            field.setSelectionRange(revised.start, revised.end);
+        } catch (error) {
+            if (stillCurrent()) notifyStatus(uiText("오류 상세: {0}", uiText(String(error.message || error))), 'error');
+        } finally {
+            field.disabled = false;
+            if (currentReaderOperation(book, version)) {
+                saving = false;
+                queuePendingExternalWorldUpdate();
+            }
+        }
     }
     async function saveEdit() {
         if (!edit || saving || !isOpen()) return;
@@ -4223,7 +4263,8 @@ export function createStandaloneLibrary({
             const previousUid = edit?.uid;
             resetEdit();
             if (previousUid) replaceEntryDetail(previousUid);
-        } else if (action === 'save-edit') void saveEdit();
+        } else if (action === 'revise-draft') void runDraftRevision(uid, event.detail !== 0);
+        else if (action === 'save-edit') void saveEdit();
         else if (action === 'translate') void runTranslate(uid);
         else if (action === 'advanced') {
             const decision = discardOrStay();
