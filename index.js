@@ -7414,6 +7414,31 @@ async function confirmRevisionResult(result, automaticFollowup = '') {
     }));
 }
 
+async function reviseLibraryDraft({ text, start, end, kind, stillCurrent, onStart }) {
+    const translationEpoch = state.translationEpoch;
+    const profile = getSettings().profileId;
+    const current = () => stillCurrent() && !state.translationBlocked
+        && translationEpoch === state.translationEpoch && profile === getSettings().profileId;
+    if (!text.trim() || !current()) return null;
+    const hasSelection = Boolean(text.slice(start, end).trim());
+    const instruction = await showSlbActionDialog({
+        title: uiText("AI 수정"),
+        message: hasSelection ? uiText("선택한 부분을 어떻게 수정할까요?") : uiText("현재 항목에서 무엇을 수정할까요?"),
+        action: uiText("수정"), icon: 'fa-wand-magic-sparkles', input: 'instruction',
+    });
+    if (!instruction || !current()) return null;
+    onStart?.();
+    const revised = hasSelection
+        ? await reviseSelectedText(text, start, end, instruction, kind)
+        : await reviseTextByInstruction(text, instruction, kind);
+    if (!current()) return null;
+    if (!hasSelection || revised.contextEchoSuspected) {
+        const accepted = await confirmRevisionResult(revised, uiText("저장하기 전까지 실제 로어북에는 반영되지 않습니다."));
+        if (!accepted || !current()) return null;
+    }
+    return revised;
+}
+
 async function runSourceRevision(ui, savedSelection = null) {
     if (state.translationBlocked || ui.root.classList.contains('slb-busy')) return;
     const translationEpoch = state.translationEpoch;
@@ -11038,6 +11063,7 @@ function initStandaloneLibrary({ createStandaloneLibrary, LIBRARY_BOOK_TYPES, ca
         saveContent: saveLibraryOriginal,
         saveTranslation: saveLibraryTranslation,
         translateOne: translateLibraryEntry,
+        reviseDraft: reviseLibraryDraft,
         openAdvanced: openLibraryAdvanced,
         getType: book => libraryTypeFor(book, LIBRARY_BOOK_TYPES),
         getTypeMap: () => getSettings().libraryBookTypes,
