@@ -76,7 +76,7 @@ test('collapsed rows skip expensive edit visibility probes while kill-state upda
         renderedEntries:()=>nodes,
         getUid:el=>el.uid,
         isEntryEditorRendered:()=>{layoutReads++;return true},
-        hashText:v=>v,
+        hashText:v=>v, hashEntryContent:entry=>entry.content,
         queueTokenSummaryRender:()=>{summaryQueued++},
         scheduleEntryTokenCount:()=>{tokenRequests++},
     };
