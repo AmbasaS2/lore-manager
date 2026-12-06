@@ -290,6 +290,7 @@ Extensions settings → Lorebook Manager → **Translation settings**
 - Language badges: switch the configured original and translation language direction.
 - Translation display: show the saved translation instead of the original when available.
 - AI editing and keyword suggestions need an AI profile.<br />This also applies when using Google Translate.
+- AI editing supports selected text or an instruction without selection. Unselected edits and suspected repeated context require preview approval. In the standalone library, AI editing changes the draft only; Save applies it through the existing synchronization settings.
 
 </details>
 
@@ -687,6 +688,7 @@ https://github.com/AmbasaS2/lore-manager
 - 언어 배지: 설정한 원문과 번역 언어의 방향 변경
 - 번역본 표시: 저장 번역이 있으면 원문 대신 표시
 - AI 수정과 키워드 추천은 AI 프로필이 필요합니다. <br />구글 번역을 사용할 때도 마찬가지입니다.
+- AI 수정은 드래그 선택 또는 지시문만으로 할 수 있습니다. 선택 없이 수정하거나 주변 문장 중복이 의심되면 미리보기를 확인합니다. 독립서재에서는 편집 초안만 변경하며 저장 버튼을 누르면 기존 자동 연동 설정에 따라 반영됩니다.
 </details>
 
 #### 로어북 일괄 번역

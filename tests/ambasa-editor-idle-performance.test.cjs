@@ -48,7 +48,7 @@ async function verify(source, assert) {
         const timer = clock();
         const state = {editorUiSuspended:false, currentBook:'book', currentBookData:{entries:{}}};
         let rendered = 0;
-        const api = bind(['queueTokenSummaryRender'], {state,setTimeout:timer.setTimeout,clearTimeout:timer.clearTimeout,
+        const api = bind(['queueTokenSummaryRender'], {state,setTimeout:timer.setTimeout,clearTimeout:timer.clearTimeout,currentBookName:()=> 'book',
             renderTokenSummary(book, data){assert.equal(book,'book'); assert.equal(data,state.currentBookData); rendered++;}});
         for(let i=0;i<100;i++)api.queueTokenSummaryRender('book', {}, 200);
         assert.equal(timer.jobs.size,1); assert.equal([...timer.jobs.values()][0].delay,200);
