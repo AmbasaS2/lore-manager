@@ -294,23 +294,53 @@ try{
        assert.ok(result.rp[1].markers.includes('MEMORY_OLD'));
        await assertPanel(result.rp[1].markers);
        const priorHandle=await handle();
-       phase='generate new swipe';
+       const priorDecisions=result.decisions.length;
+       const priorMarkers=[...result.rp[1].markers].sort();
+       const swipeState=()=>page.evaluate(()=>{const c=SillyTavern.getContext();return {length:c.chat.length,id:c.chat.at(-1).swipe_id??0,text:c.chat.at(-1).mes};});
+       const swipeTo=async(reply)=>{
+         const previous=await swipeState();
+         await page.locator('#chat .last_mes .swipe_right').evaluate(e=>e.click());
+         await page.waitForFunction(({id,text,reply})=>{const m=SillyTavern.getContext().chat.at(-1);return m.swipe_id>id&&m.mes!==text&&m.mes===reply;},{...previous,reply},{timeout:45000});
+         await pause(400);
+         return previous;
+       };
+       phase='new swipe with identical recall input';
+       // The exact-match 60s decision cache is intentional. The host still
+       // creates a new run and repeats activation/budget admission. The mock
+       // provider's changed answer alone cannot invalidate an unchanged key.
        skipOld=true;
-       const previous=await page.evaluate(()=>{const c=SillyTavern.getContext();return {length:c.chat.length,id:c.chat.at(-1).swipe_id??0,text:c.chat.at(-1).mes};});
-       await page.locator('#chat .last_mes .swipe_right').evaluate(e=>e.click());
-       await page.waitForFunction(({id,text})=>{const m=SillyTavern.getContext().chat.at(-1);return m.swipe_id>id&&m.mes!==text&&m.mes==='Offline fixture reply 3.';},previous,{timeout:45000});
-       await pause(400);
+       await swipeTo('Offline fixture reply 3.');
        assert.equal(result.rp.length,3);
-       assert.ok(!result.rp[2].markers.includes('MEMORY_OLD'),'new swipe reused old recall');
-       assert.ok(['HARBOR_CORE','MEMORY_SCENE_ONE','MEMORY_SCENE_TWO','MEMORY_SCENE_THREE'].every(x=>result.rp[2].markers.includes(x)));
-       const newHandle=await handle();
-       assert.ok(newHandle&&newHandle!==priorHandle);
+       assert.equal(result.decisions.length,priorDecisions,'unchanged swipe should reuse exact successful decisions');
+       assert.deepEqual([...result.rp[2].markers].sort(),priorMarkers,'identical-input swipe changed admitted lore');
+       const cachedHandle=await handle();
+       assert.ok(cachedHandle&&cachedHandle!==priorHandle,'cached decisions must not reuse the old run');
        await assertPanel(result.rp[2].markers);
+
+       phase='new swipe after editing actual recall input';
+       // Change the preceding user dialogue in this disposable fixture only.
+       // No lorebook/settings changes or production data writes are involved.
+       const editedDialogue='What should we remember before departure? The old song is no longer relevant.';
+       await page.evaluate(value=>{
+         const messages=SillyTavern.getContext().chat;
+         const user=messages.findLast(m=>m.is_user&&!m.is_system);
+         if(!user)throw Error('Missing fixture user message');
+         user.mes=value;
+       },editedDialogue);
+       const previous=await swipeTo('Offline fixture reply 4.');
+       assert.equal(result.rp.length,4);
+       assert.equal(result.decisions.length,priorDecisions+1,'changed dialogue must request fresh Jev decisions');
+       assert.ok(!result.rp[3].markers.includes('MEMORY_OLD'),'changed-input swipe reused stale recall');
+       assert.ok(['HARBOR_CORE','MEMORY_SCENE_ONE','MEMORY_SCENE_TWO','MEMORY_SCENE_THREE'].every(x=>result.rp[3].markers.includes(x)));
+       const newHandle=await handle();
+       assert.ok(newHandle&&newHandle!==cachedHandle&&newHandle!==priorHandle);
+       await assertPanel(result.rp[3].markers);
        phase='select existing swipe (no generation)';
        await page.locator('#chat .last_mes .swipe_left').evaluate(e=>e.click());
        await page.waitForFunction(({length,id,text})=>{const c=SillyTavern.getContext();return c.chat.length===length&&c.chat.at(-1).swipe_id===id&&c.chat.at(-1).mes===text;},previous,{timeout:15000});
-       assert.equal(result.rp.length,3);
-       result.swipe={previous:previous.id,newHandle,priorHandle,selectedExisting:true};
+       assert.equal(result.rp.length,4);
+       assert.equal(result.decisions.length,priorDecisions+1,'existing swipe navigation must not call Jev');
+       result.swipe={previous:previous.id,newHandle,cachedHandle,priorHandle,exactReuse:true,changedDialogueRecalled:true,selectedExisting:true};
        checkNoWrites();
      }else if(caseId==='vector'){
        phase='native World Info vector indexing and recall (no Jev)';
