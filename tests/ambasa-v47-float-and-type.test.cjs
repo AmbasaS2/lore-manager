@@ -80,14 +80,14 @@ test('first pointerdown does not move window and symmetric shrink preserves cent
  }finally{f.dom.window.close()}
 });
 
-test('drag overshoot is clamped inside visible viewport with positive margins',async()=>{
+test('drag overshoot reaches visible viewport edges without crossing them',async()=>{
  const f=await fixture({vw:380,vh:590,vl:3,vt:7});
  try{
   f.start(360,480);f.move(9999,9000);
   let r=f.rect();
-  assert.ok(r.width<=360&&r.height<=570);
-  assert.ok(r.left>=13&&r.top>=17);
-  assert.ok(r.left+r.width<=373.1&&r.top+r.height<=587.1);
+  near(r.width,380);near(r.height,590);
+  near(r.left,3);near(r.top,7);
+  near(r.left+r.width,383);near(r.top+r.height,597);
   f.move(-9999,-9999);r=f.rect();
   assert.ok(r.width>=280&&r.height>=310);
   f.stop(-9999,-9999);
@@ -182,10 +182,10 @@ test('very short visual viewport overrides previous CSS min-height and stays ful
   Object.assign(f.vv,{width:280,height:235,offsetLeft:6,offsetTop:92});
   f.vv.dispatchEvent(new f.w.Event('resize'));
   const r=f.rect();
-  assert.ok(r.width<=260&&r.height<=215);
+  near(r.width,280);near(r.height,235);
   assert.equal(f.shell.style.getPropertyPriority('min-height'),'important');
-  assert.equal(f.shell.style.minHeight,'215px');
-  assert.ok(r.left>=16&&r.top>=102);
-  assert.ok(r.left+r.width<=276.1&&r.top+r.height<=327.1);
+  assert.equal(f.shell.style.minHeight,'235px');
+  near(r.left,6);near(r.top,92);
+  near(r.left+r.width,286);near(r.top+r.height,327);
  }finally{f.dom.window.close()}
 });

@@ -12,7 +12,7 @@ function productionFunction(name) {
 }
 const makeDOM = html => new JSDOM(html, { runScripts: 'outside-only' });
 
-test('settings cards preserve controls and user data; connected filter is managed here', async () => {
+test('settings tabs preserve controls and user data; connected filter is managed here', async () => {
     const dom = makeDOM('<div id="extensions_settings2"></div>');
     const w = dom.window;
     const stubs = `
@@ -53,7 +53,7 @@ test('settings cards preserve controls and user data; connected filter is manage
         const applyMobileDisplaySettings=()=>{};
         const renderBackupList=()=>{backupReads++};
     `;
-    w.eval(stubs + '\n' + productionFunction('createAIBar') + '\n'
+    w.eval(stubs + '\n' + productionFunction('initializeSettingsTabs') + '\n' + productionFunction('createAIBar') + '\n'
         + 'window.makePanel=createAIBar; window.getCounters=()=>({settings,saves,filterSync,backupReads,bulkResets});');
     try {
         w.makePanel();
@@ -62,6 +62,11 @@ test('settings cards preserve controls and user data; connected filter is manage
         assert.ok(root);
         assert.equal(w.document.querySelectorAll('#slb-ai-tools').length,1);
         assert.equal(root.querySelectorAll('.slb-settings-card').length,4);
+        const tabs=[...root.querySelectorAll('[role="tab"]')];
+        const panels=[...root.querySelectorAll('[role="tabpanel"]')];
+        assert.equal(tabs.length,4);
+        assert.equal(panels.length,4);
+        assert.deepEqual(panels.map(panel=>panel.hidden),[false,true,true,true]);
         assert.equal(root.querySelector('.slb-translation-settings').open,true);
         assert.equal(root.querySelector('.slb-advanced-settings').open,false);
         assert.equal(root.querySelector('.slb-backup-settings').open,false);
@@ -83,6 +88,11 @@ test('settings cards preserve controls and user data; connected filter is manage
         assert.equal(w.document.querySelector('#world_popup #slb-quick-options'),null);
         assert.equal(root.querySelectorAll('#slb-quick-options-host > #slb-quick-options').length,1,
             'book-wide translation always mounts in extension settings');
+        const prompt=root.querySelector('#slb-translate-prompt');
+        prompt.value='Unsaved draft text';
+        tabs[1].click();
+        assert.deepEqual(panels.map(panel=>panel.hidden),[true,false,true,true]);
+        assert.equal(tabs[1].getAttribute('aria-selected'),'true');
         const checkbox=root.querySelector('#slb-filter-linked-lorebooks');
         assert.equal(checkbox.checked,true);
         checkbox.checked=false;
@@ -105,9 +115,20 @@ test('settings cards preserve controls and user data; connected filter is manage
             'turning the button off must first disarm any active bulk selection');
         assert.equal(w.getCounters().saves,3,'each display change is immediately saved');
         const backup=root.querySelector('.slb-backup-settings');
-        backup.open=true;
-        backup.dispatchEvent(new w.Event('toggle'));
-        assert.ok(w.getCounters().backupReads>=1);
+        tabs[2].click();
+        assert.equal(backup.open,true);
+        assert.equal(w.getCounters().backupReads,1);
+        tabs[2].click();
+        assert.equal(w.getCounters().backupReads,1,'same tab does not reread');
+        tabs[3].click();
+        assert.equal(backup.open,false);
+        assert.equal(backup.hidden,true);
+        tabs[0].click();
+        assert.equal(root.querySelector('#slb-translate-prompt'),prompt);
+        assert.equal(prompt.value,'Unsaved draft text');
+        assert.equal(w.getCounters().settings.translationPrompt,'Existing custom translation instructions');
+        tabs[2].click();
+        assert.equal(w.getCounters().backupReads,2,'reentering backup reads once');
     } finally {w.close();}
 });
 

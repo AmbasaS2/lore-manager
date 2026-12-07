@@ -86,10 +86,10 @@ test('header dragging clamps on all four viewport edges, even with large move',a
    header.dispatchEvent(f.point('pointerdown',rect.left+40,rect.top+20));
    f.w.dispatchEvent(f.point('pointermove',-12000,-12000));
    let moved=f.shell.getBoundingClientRect();
-   assert.ok(moved.left>=15&&moved.top>=15);
+   assert.equal(moved.left,0);assert.equal(moved.top,0);
    f.w.dispatchEvent(f.point('pointermove',12000,12000));
    moved=f.shell.getBoundingClientRect();
-   assert.ok(moved.right<=f.w.innerWidth-15&&moved.bottom<=f.w.innerHeight-15);
+   assert.equal(moved.right,f.w.innerWidth);assert.equal(moved.bottom,f.w.innerHeight);
    f.w.dispatchEvent(f.point('pointerup',12000,12000));
  }finally{f.dom.window.close()}
 });
