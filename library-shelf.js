@@ -1482,17 +1482,17 @@ export function createStandaloneLibrary({
     }
     function placeFloatingShell(shell, requestedWidth, requestedHeight, centerX, centerY) {
         const vp = visibleLibraryViewport();
-        const margin = vp.width <= 760 ? 10 : 16;
-        const widthMax = Math.max(1, Math.min(libraryTheme() === 'blackberry' ? 350 : Infinity, vp.width - margin * 2));
-        const heightMax = Math.max(1, vp.height - margin * 2);
+        // Allow the reader to meet the visual viewport edges; no forced outer gap.
+        const widthMax = Math.max(1, Math.min(libraryTheme() === 'blackberry' ? 350 : Infinity, vp.width));
+        const heightMax = vp.height;
         const minWidth = Math.min(280, widthMax);
         const minHeight = Math.min(310, heightMax);
         const width = Math.min(widthMax, Math.max(minWidth, requestedWidth));
         const height = Math.min(heightMax, Math.max(minHeight, requestedHeight));
-        const left = Math.min(vp.left + vp.width - margin - width,
-            Math.max(vp.left + margin, centerX - width / 2));
-        const top = Math.min(vp.top + vp.height - margin - height,
-            Math.max(vp.top + margin, centerY - height / 2));
+        const left = Math.min(vp.left + vp.width - width,
+            Math.max(vp.left, centerX - width / 2));
+        const top = Math.min(vp.top + vp.height - height,
+            Math.max(vp.top, centerY - height / 2));
         // Local inline important declarations override the user's ST/theme
         // modal positioning while this independent reader is open.
         const set = (name, value) => shell.style.setProperty(name, value, 'important');
@@ -1566,11 +1566,10 @@ export function createStandaloneLibrary({
             shifted = true;
             launcherAnchor = null;
             const bounds = visibleLibraryViewport();
-            const margin = bounds.width <= 760 ? 10 : 16;
-            const x = Math.max(bounds.left + margin,
-                Math.min(e.clientX - deltaX, bounds.left + bounds.width - margin - rect.width));
-            const y = Math.max(bounds.top + margin,
-                Math.min(e.clientY - deltaY, bounds.top + bounds.height - margin - rect.height));
+            const x = Math.max(bounds.left,
+                Math.min(e.clientX - deltaX, bounds.left + bounds.width - rect.width));
+            const y = Math.max(bounds.top,
+                Math.min(e.clientY - deltaY, bounds.top + bounds.height - rect.height));
             shell.style.setProperty('left', x + 'px', 'important');
             shell.style.setProperty('top', y + 'px', 'important');
             movedByUser = true;
