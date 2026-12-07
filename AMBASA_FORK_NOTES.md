@@ -1,5 +1,9 @@
 # 로어북 매니저 · AmbasaS2 베타 변경 기록
 
+## v1.4.85-ambasa.130 / 2026-12-07 / 독립서재 창 가장자리 여백 제거
+- 모바일 10px, PC 16px 강제 여백을 창 이동 및 크기 제한에서 제거. 화면 네 방향 끝까지 이동할 수 있으며 실제 가시 영역 밖으로는 넘어가지 않음.
+- 기본 창 크기, 블랙베리 최대 너비, 최소화 버튼 여백, 위치 및 크기 저장 방식 유지. 신규 옵저버, 타이머, 이벤트 없음.
+
 ## v1.4.85-ambasa.129 / 2026-12-07 / 원본 1.4.86–1.4.92 선별 반영
 - 출처: [원본 경량화 PR #6](https://github.com/foreverharibo-boop/lore-manager/pull/6), [1.4.90](https://github.com/foreverharibo-boop/lore-manager/commit/0de9bb95b1805eaf991941db2711ffb8b01c64ed), [1.4.92](https://github.com/foreverharibo-boop/lore-manager/commit/c70da98d95479c2e1ca2b7ddbaff5f0450fd8e35).
 - 자체 헤더 조립 감지 제외, 기존 본문 해시 재사용, 스타일 읽기와 쓰기 분리, 전환 회차에 따른 지연 작업 격리. 기존 12초 호환성 검사와 닫힌 화면 중단 구조 유지.
