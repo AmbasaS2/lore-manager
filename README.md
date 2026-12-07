@@ -49,7 +49,9 @@ The illustrations use example data and the extension's UI rendered at mobile wid
 
 #### Display / advanced settings
 
-Extensions settings → Lorebook Manager → Display / advanced settings
+The settings panel has four tabs: Translation, Display, Backup and Data. Translation includes language and connection settings. Display includes editor modes and the standalone library. Backup lists are loaded only when the Backup tab is selected.
+
+Extensions settings → Lorebook Manager → Display
 
 - **Native SillyTavern editor:** keep the original editor and use the standalone library separately.
 - **Integrated Lorebook Manager:** editing, translation and bulk editing on one screen.
@@ -267,7 +269,7 @@ Foldy uses its own page navigation.
 
 #### Want to read lore in a different language?
 
-Extensions settings → Lorebook Manager → **Translation settings**
+Extensions settings → Lorebook Manager → **Translation**
 
 <p align="left"><img src="assets/readme/notion-guide/en/translation-settings.webp" alt="Translation settings" width="440" /></p>
 
@@ -305,7 +307,7 @@ Cost depends on the AI provider and content.
 
 #### Integrated editor display options
 
-Extensions settings → Lorebook Manager → Display / advanced settings → **Integrated editor display options**
+Extensions settings → Lorebook Manager → Display → **Integrated editor display options**
 
 <p align="left"><img src="assets/readme/notion-guide/en/integrated-display.webp" alt="Integrated editor display options" width="440" /></p>
 
@@ -471,7 +473,9 @@ https://github.com/AmbasaS2/lore-manager
 
 #### 화면/고급 설정
 
-확장 관리 → 로어북 매니저 → 화면/고급 설정
+설정창은 번역, 화면, 백업, 데이터 탭으로 나뉩니다. 번역에는 언어와 연결 설정이, 화면에는 편집기 모드와 독립서재 설정이 있습니다. 백업 목록은 백업 탭을 선택했을 때만 불러옵니다.
+
+확장 관리 → 로어북 매니저 → 화면
 
 - <b>실리태번 기본 화면:</b> 원래 편집창 그대로, 독립 서재만 따로 사용
 - <b>로어북 매니저 통합 화면:</b> 편집, 번역, 일괄 편집을 한 화면에서
@@ -666,7 +670,7 @@ https://github.com/AmbasaS2/lore-manager
 
 #### 영어로 저장된 로어를 한글로 읽고 싶다면?
 
-확장 관리 → 로어북 매니저 → <b>번역 설정</b>
+확장 관리 → 로어북 매니저 → <b>번역</b>
 
 <p align="left"><img src="assets/readme/notion-guide/ko/translation-settings.webp" alt="translation-settings" width="440" /></p>
 
@@ -699,7 +703,7 @@ https://github.com/AmbasaS2/lore-manager
 
 #### 통합 화면 표시 옵션
 
-확장 관리 → 로어북 매니저 → 화면/고급 설정 → <b>통합 화면 표시 옵션</b>
+확장 관리 → 로어북 매니저 → 화면 → <b>통합 화면 표시 옵션</b>
 
 <p align="left"><img src="assets/readme/notion-guide/ko/integrated-display.webp" alt="integrated-display" width="440" /></p>
 
