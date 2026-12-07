@@ -171,8 +171,8 @@ test('minimized book launcher drags without restoring; a subsequent click restor
         launcher.dispatchEvent(event('click', 165, 155));
         const shell=f.q('.slb-library-shell');
         assert.equal(shell.hidden, false);
-        assert.equal(Number.parseFloat(shell.style.left),Math.min(desired.left,900-16-Number.parseFloat(shell.style.width)));
-        assert.equal(Number.parseFloat(shell.style.top),Math.min(desired.top,820-16-Number.parseFloat(shell.style.height)));
+        assert.equal(Number.parseFloat(shell.style.left),Math.min(desired.left,900-Number.parseFloat(shell.style.width)));
+        assert.equal(Number.parseFloat(shell.style.top),Math.min(desired.top,820-Number.parseFloat(shell.style.height)));
         f.click('[data-action="minimize"]');
         assert.equal(Number.parseFloat(launcher.style.left),desired.left);
         assert.equal(Number.parseFloat(launcher.style.top),desired.top);

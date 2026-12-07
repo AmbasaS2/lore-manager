@@ -1,5 +1,8 @@
 // Extension-authored UI only. Korean source strings map to en, ja, zh-CN, zh-TW and es. Missing variants fall back to English.
 export const SETTINGS_UI = Object.freeze({
+  "데이터": ["Data","データ","数据","資料","Datos"],
+  "백업": ["Backup","バックアップ","备份","備份","Copia"],
+  "화면": ["Display","画面","显示","顯示","Pantalla"],
   "최소화 버튼 크기": [
     "Minimized button size",
     "最小化ボタンのサイズ",

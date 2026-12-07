@@ -1137,7 +1137,10 @@
 }
 
 #WorldInfo.slb-active .slb-entry-editor-head {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    width: 100%;
+    min-width: 0;
     box-sizing: border-box;
     min-height: 27px;
     margin: 0 0 3px;
@@ -1155,8 +1158,13 @@
 #WorldInfo.slb-active .slb-entry-actions {
     display: inline-flex;
     align-items: center;
-    gap: 2px;
-    flex: 0 0 auto;
+    justify-content: flex-end;
+    margin-inline-start: auto;
+    flex-wrap: wrap;
+    max-width: 100%;
+    min-width: 0;
+    gap: 3px;
+    flex: 0 1 auto;
     white-space: nowrap;
 }
 
@@ -1199,7 +1207,8 @@
     white-space: nowrap !important;
     word-break: keep-all !important;
     writing-mode: horizontal-tb !important;
-    padding-inline: 10px !important;
+    padding-inline: 6px !important;
+    margin-inline-start: auto !important;
 }
 
 #WorldInfo.slb-active .slb-sync-status {
@@ -1270,11 +1279,13 @@
 }
 
 #WorldInfo.slb-active .slb-content-entry-meta > span {
-    display: inline-flex !important;
+    display: flex !important;
+    flex: 1 1 100%;
+    width: 100%;
     max-width: 100%;
     min-width: 0;
     align-items: center;
-    justify-content: flex-end;
+    justify-content: flex-start;
     gap: 6px;
     flex-wrap: wrap;
 }
@@ -1286,6 +1297,7 @@
     min-width: 0 !important;
     min-height: 30px;
     margin: 0 !important;
+    margin-inline-start: auto !important;
     padding: 4px 8px !important;
     align-items: center;
     justify-content: center;
@@ -4585,3 +4597,94 @@ textarea.slb-action-dialog-field { min-height: 92px; resize: vertical; }
     writing-mode: horizontal-tb;
 }
 .popup.slb-action-danger .slb-action-dialog-heading i { color: #c46a62; }
+
+
+/* Sloth settings: one existing panel visible at a time, no DOM rebuilding. */
+#slb-ai-tools .slb-settings-tabs {
+    display: flex;
+    flex-flow: row nowrap;
+    gap: 2px;
+    width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    border-bottom: 1px solid var(--SmartThemeBorderColor, currentColor);
+}
+#slb-ai-tools .slb-settings-tab {
+    appearance: none;
+    flex: 1 0 auto;
+    min-width: 0;
+    min-height: 34px;
+    margin: 0;
+    padding: 6px 8px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    opacity: .72;
+}
+#slb-ai-tools .slb-settings-tab[aria-selected="true"] {
+    border-bottom-color: var(--SmartThemeQuoteColor, currentColor);
+    font-weight: 650;
+    opacity: 1;
+}
+#slb-ai-tools .slb-settings-tab:hover { opacity: 1; }
+#slb-ai-tools .slb-settings-tab:focus-visible {
+    outline: 2px solid var(--SmartThemeQuoteColor, currentColor);
+    outline-offset: -2px;
+}
+#slb-ai-tools .slb-settings-tabbed .slb-settings-card {
+    border: 0;
+    border-radius: 0;
+    overflow: visible;
+}
+#slb-ai-tools .slb-settings-tabbed .slb-settings-card[hidden],
+#slb-ai-tools .slb-settings-tabbed .slb-settings-card > summary {
+    display: none !important;
+}
+#slb-ai-tools .slb-settings-tabbed #slb-backup-count { opacity: .72; }
+
+/* Selective upstream toolbar styling. Preserve native button handlers,
+   translation direction controls and the already compact bulk toolbar. */
+#WorldInfo.slb-active .slb-entry-actions :is(.slb-action, .editor_maximize) {
+    display: inline-flex;
+    box-sizing: border-box;
+    align-items: center;
+    justify-content: center;
+    min-height: 28px;
+    height: auto;
+    margin: 0;
+    padding: 3px 6px;
+    font-size: .9em;
+    line-height: 1.3;
+    gap: 3px;
+    color: var(--SmartThemeBodyColor, inherit);
+    background: transparent;
+    border: 1px solid var(--SmartThemeBorderColor, var(--slb-border));
+    border-radius: 5px;
+    box-shadow: none;
+}
+#WorldInfo.slb-active .slb-entry-actions :is(.slb-action, .editor_maximize):is(:hover, :focus-visible) {
+    background: color-mix(in srgb, var(--SmartThemeQuoteColor, currentColor) 12%, transparent);
+}
+#WorldInfo.slb-active .slb-entry-actions .editor_maximize {
+    flex: 0 0 28px;
+    width: 28px;
+    padding: 0;
+    cursor: pointer;
+}
+#WorldInfo.slb-active .slb-entry-actions :is(.slb-action, .editor_maximize) > :is(i, span) {
+    font-size: 1em;
+    line-height: inherit;
+}
+#WorldInfo.slb-active .slb-keyword-head > .slb-keyword-recommend-button {
+    padding: 3px 6px;
+    gap: 3px;
+    max-width: 100%;
+    font-size: .9em;
+}

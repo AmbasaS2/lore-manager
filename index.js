@@ -46,7 +46,7 @@ function slothToastTitle(detail = '') {
 
 const EXTENSION_NAME = 'simple-lorebook';
 const translationFallbackLookup = createTranslationFallbackLookup();
-const VERSION = '1.4.85-ambasa.130';
+const VERSION = '1.4.85-ambasa.131';
 const verifiedWorldSaver = createVerifiedWorldSaver({
     read: readServerLorebookForSave,
     list: readServerLorebookNamesForSave,
@@ -3783,6 +3783,73 @@ async function renderBackupList() {
     }
 }
 
+function initializeSettingsTabs(bar) {
+    const content = bar.querySelector('.inline-drawer-content');
+    if (!content) return false;
+    if (content.classList.contains('slb-settings-tabbed')) return true;
+    const categories = [
+        ['translation', '번역', '.slb-translation-settings'],
+        ['display', '화면', '.slb-advanced-settings'],
+        ['backup', '백업', '.slb-backup-settings'],
+        ['data', '데이터', '.slb-data-settings'],
+    ];
+    const panels = categories.map(([, , selector]) => content.querySelector(selector));
+    if (panels.some(panel => !panel)) return false;
+    const tablist = createElement('div', 'slb-settings-tabs');
+    tablist.setAttribute('role', 'tablist');
+    tablist.setAttribute('aria-label', uiText("로어북 매니저"));
+    const tabs = categories.map(([name, label], index) => {
+        const tab = createElement('button', 'slb-settings-tab', uiText(label));
+        tab.type = 'button';
+        tab.id = 'slb-settings-tab-' + name;
+        tab.setAttribute('role', 'tab');
+        tab.setAttribute('aria-controls', 'slb-settings-panel-' + name);
+        const panel = panels[index];
+        panel.id = 'slb-settings-panel-' + name;
+        panel.setAttribute('role', 'tabpanel');
+        panel.setAttribute('aria-labelledby', tab.id);
+        tablist.append(tab);
+        return tab;
+    });
+    let activeIndex = -1;
+    function activate(index) {
+        if (index === activeIndex) return;
+        if (activeIndex === 2) state.backupRenderRunId++;
+        activeIndex = index;
+        tabs.forEach((tab, position) => {
+            const active = position === index;
+            tab.setAttribute('aria-selected', String(active));
+            tab.tabIndex = active ? 0 : -1;
+            panels[position].hidden = !active;
+            panels[position].open = active;
+        });
+        if (index === 2) void renderBackupList();
+    }
+    tablist.addEventListener('click', event => {
+        const index = tabs.indexOf(event.target.closest('.slb-settings-tab'));
+        if (index !== -1) activate(index);
+    });
+    tablist.addEventListener('keydown', event => {
+        const index = tabs.indexOf(event.target);
+        if (index === -1) return;
+        let next;
+        if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+        else if (event.key === 'ArrowLeft') next = (index + tabs.length - 1) % tabs.length;
+        else if (event.key === 'Home') next = 0;
+        else if (event.key === 'End') next = tabs.length - 1;
+        else return;
+        event.preventDefault();
+        activate(next);
+        tabs[next].focus();
+    });
+    const backupCount = panels[2].querySelector('#slb-backup-count');
+    if (backupCount) panels[2].querySelector('.slb-backup-body')?.prepend(backupCount);
+    content.prepend(tablist);
+    content.classList.add('slb-settings-tabbed');
+    activate(0);
+    return true;
+}
+
 function createAIBar() {
     if (document.getElementById('slb-ai-tools')) return;
     const container = document.getElementById('extensions_settings2') || document.getElementById('extensions_settings');
@@ -4118,10 +4185,14 @@ function createAIBar() {
             backupImport.disabled = false;
         }
     });
-    document.querySelector('.slb-backup-settings')?.addEventListener('toggle', event => {
-        if (event.currentTarget.open) void renderBackupList();
-        else state.backupRenderRunId++;
-    });
+    // Keep the existing details nodes and closed-backup guards.
+    // Fall back to the accordion if the settings panel is incomplete.
+    if (!initializeSettingsTabs(bar)) {
+        document.querySelector('.slb-backup-settings')?.addEventListener('toggle', event => {
+            if (event.currentTarget.open) void renderBackupList();
+            else state.backupRenderRunId++;
+        });
+    }
     document.getElementById('slb-clear-translations')?.addEventListener('click', async event => {
         const button = event.currentTarget;
         button.disabled = true;
@@ -8095,9 +8166,8 @@ function enhanceEntry(entry) {
     const recursionMeta = nativeRow ? Array.from(nativeRow.children).find(child => child.querySelector?.('input[name="excludeRecursion"]')) : null;
 
     const sourceAI = createMenuButton('fa-solid fa-wand-magic-sparkles', uiText("AI로 수정"), uiText("선택한 원문만 AI로 수정"));
-    const sourceActions = [];
+    const sourceActions = [sourceAI];
     if (maximize) sourceActions.push(maximize);
-    sourceActions.push(sourceAI);
     const sourceHeader = buildEditorHeader(
         uiText("원문"),
         entryLanguageBadge(languagePair.sourceLanguage),

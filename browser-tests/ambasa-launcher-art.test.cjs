@@ -215,11 +215,12 @@ test('Chromium: shared anchor survives drag, reload, and explicit close without 
     assert.ok(Math.abs(anchor.left-dragged.x)<2&&Math.abs(anchor.top-dragged.y)<2);
     await launcher.click();
     const expanded=await shell.boundingBox();
-    const margin=width<=760?10:16;
-    assert.ok(expanded.x>=margin-1&&expanded.y>=margin-1);
-    assert.ok(expanded.x+expanded.width<=width-margin+1&&expanded.y+expanded.height<=740-margin+1);
-    assert.ok(Math.abs(expanded.x-Math.min(anchor.left,width-margin-expanded.width))<2);
-    assert.ok(Math.abs(expanded.y-Math.min(anchor.top,740-margin-expanded.height))<2);
+    // The full reader may reach the viewport edge; the minimized launcher
+    // retains its existing anchor and separate edge spacing.
+    assert.ok(expanded.x>=-1&&expanded.y>=-1);
+    assert.ok(expanded.x+expanded.width<=width+1&&expanded.y+expanded.height<=741);
+    assert.ok(Math.abs(expanded.x-Math.min(anchor.left,width-expanded.width))<2);
+    assert.ok(Math.abs(expanded.y-Math.min(anchor.top,740-expanded.height))<2);
     await page.locator('[data-action="minimize"]').click();
     let again=await launcher.boundingBox();
     assert.ok(Math.abs(again.x-dragged.x)<2&&Math.abs(again.y-dragged.y)<2);
