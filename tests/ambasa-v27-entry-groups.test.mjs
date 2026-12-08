@@ -18,7 +18,7 @@ const sampleAnswer = prompt => {
         entries[id]={sourceTag:item.sourceTag};
         for(const [field,text] of Object.entries(item.fields)){
             entries[id][field]=text.replace('Remus and Catherine visited room','리무스와 캐서린은 방에 갔다')
-                .replace('The Corridor','복도').replace('Remus, Catherine','리무스, 캐서린');
+                .replace('The Corridor','복도').replace('Remus','리무스').replace('Catherine','캐서린');
         }
     }
     return {entries};
