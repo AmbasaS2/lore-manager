@@ -15,9 +15,9 @@ function fixture() {
         closest() { return this; }, focus() { this.focused = true; },
         querySelector() { return null; },
     });
-    const panels = Array.from({ length: 4 }, node);
+    const panels = Array.from({ length: 3 }, node);
     const content = node();
-    const keys = ['.slb-translation-settings', '.slb-advanced-settings', '.slb-backup-settings', '.slb-data-settings'];
+    const keys = ['.slb-translation-settings', '.slb-advanced-settings', '.slb-backup-settings'];
     content.querySelector = key => panels[keys.indexOf(key)];
     const bar = { querySelector: () => content };
     const state = { backupRenderRunId: 0 };
@@ -31,10 +31,10 @@ function fixture() {
     };
 }
 
-test('four settings tabs reuse panels and preserve input values', () => {
+test('three settings tabs reuse panels and preserve input values', () => {
     const f = fixture(), input = { value: 'draft' };
     f.panels[0].input = input;
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 3; i++) {
         f.click(i);
         assert.deepEqual(f.panels.map(p => p.open), f.panels.map((_, j) => j === i));
         assert.deepEqual(f.panels.map(p => p.hidden), f.panels.map((_, j) => j !== i));
@@ -53,7 +53,7 @@ test('backup work runs only on tab entry and stale reads are invalidated on depa
     f.click(2);
     f.click(2);
     assert.equal(f.reads(), 1);
-    f.click(3);
+    f.click(1);
     assert.equal(f.state.backupRenderRunId, 1);
     f.click(2);
     assert.equal(f.reads(), 2);
@@ -62,9 +62,9 @@ test('backup work runs only on tab entry and stale reads are invalidated on depa
 test('keyboard tab navigation wraps and moves focus', () => {
     const f = fixture();
     f.key(0, 'ArrowLeft');
-    assert.equal(f.panels[3].open, true);
-    assert.equal(f.tabs[3].focused, true);
-    f.key(3, 'Home');
+    assert.equal(f.panels[2].open, true);
+    assert.equal(f.tabs[2].focused, true);
+    f.key(2, 'Home');
     assert.equal(f.panels[0].open, true);
-    assert.deepEqual(f.tabs.map(t => t.tabIndex), [0, -1, -1, -1]);
+    assert.deepEqual(f.tabs.map(t => t.tabIndex), [0, -1, -1]);
 });

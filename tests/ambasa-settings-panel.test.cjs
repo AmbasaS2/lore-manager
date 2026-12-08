@@ -61,7 +61,7 @@ test('settings tabs preserve controls and user data; connected filter is managed
         const root = w.document.getElementById('slb-ai-tools');
         assert.ok(root);
         assert.equal(w.document.querySelectorAll('#slb-ai-tools').length,1);
-        assert.equal(root.querySelectorAll('.slb-settings-card').length,4);
+        assert.equal(root.querySelectorAll('.slb-settings-card').length,3);
         const group=id=>root.querySelector('[data-settings-group="'+id+'"]');
         for (const id of ['translation-basic','translation-options','editor-display','standalone-library','backup','export','data']) {
             assert.ok(group(id),'missing callout '+id);
@@ -87,9 +87,18 @@ test('settings tabs preserve controls and user data; connected filter is managed
         assert.match(group('translation-options').querySelector('.slb-settings-info').textContent,/읽기용/);
         const tabs=[...root.querySelectorAll('[role="tab"]')];
         const panels=[...root.querySelectorAll('[role="tabpanel"]')];
-        assert.equal(tabs.length,4);
-        assert.equal(panels.length,4);
-        assert.deepEqual(panels.map(panel=>panel.hidden),[false,true,true,true]);
+        assert.equal(tabs.length,3);
+        assert.equal(panels.length,3);
+        assert.deepEqual(tabs.map(tab=>tab.textContent),['번역','화면','데이터']);
+        assert.deepEqual(panels.map(panel=>panel.hidden),[false,true,true]);
+        const dataPanel=panels[2];
+        assert.equal(dataPanel,root.querySelector('.slb-backup-settings'));
+        assert.deepEqual([...dataPanel.querySelectorAll('[data-settings-group]')].map(el=>el.dataset.settingsGroup),['backup','export','data']);
+        assert.equal(group('data').querySelector('.slb-settings-group-heading strong').textContent,'데이터 초기화');
+        for(const id of ['slb-backup-now','slb-backup-import','slb-backup-export-all','slb-backup-clear','slb-export-selected-lorebooks','slb-export-all-lorebooks','slb-clear-translations','slb-clear-backups','slb-reset-extension']) {
+            assert.equal(root.querySelectorAll('#'+id).length,1,'no duplicate control '+id);
+            assert.ok(dataPanel.querySelector('#'+id),'control remains in data tab '+id);
+        }
         assert.equal(root.querySelector('.slb-translation-settings').open,true);
         assert.equal(root.querySelector('.slb-advanced-settings').open,false);
         assert.equal(root.querySelector('.slb-backup-settings').open,false);
@@ -114,7 +123,7 @@ test('settings tabs preserve controls and user data; connected filter is managed
         const prompt=root.querySelector('#slb-translate-prompt');
         prompt.value='Unsaved draft text';
         tabs[1].click();
-        assert.deepEqual(panels.map(panel=>panel.hidden),[true,false,true,true]);
+        assert.deepEqual(panels.map(panel=>panel.hidden),[true,false,true]);
         assert.equal(tabs[1].getAttribute('aria-selected'),'true');
         const checkbox=root.querySelector('#slb-filter-linked-lorebooks');
         assert.equal(checkbox.checked,true);
@@ -143,7 +152,7 @@ test('settings tabs preserve controls and user data; connected filter is managed
         assert.equal(w.getCounters().backupReads,1);
         tabs[2].click();
         assert.equal(w.getCounters().backupReads,1,'same tab does not reread');
-        tabs[3].click();
+        tabs[1].click();
         assert.equal(backup.open,false);
         assert.equal(backup.hidden,true);
         tabs[0].click();
@@ -151,7 +160,7 @@ test('settings tabs preserve controls and user data; connected filter is managed
         assert.equal(prompt.value,'Unsaved draft text');
         assert.equal(w.getCounters().settings.translationPrompt,'Existing custom translation instructions');
         tabs[2].click();
-        assert.equal(w.getCounters().backupReads,2,'reentering backup reads once');
+        assert.equal(w.getCounters().backupReads,2,'reentering data tab reads backups once');
     } finally {w.close();}
 });
 
