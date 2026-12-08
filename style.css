@@ -4706,8 +4706,8 @@ textarea.slb-action-dialog-field { min-height: 92px; resize: vertical; }
     padding: 0;
     border: 1px solid var(--SmartThemeBorderColor, rgba(127, 127, 127, .3));
     border-radius: 9px;
-    background: rgba(127, 127, 127, .05);
-    background: color-mix(in srgb, var(--SmartThemeBodyColor, currentColor) 5%, transparent);
+    background: rgba(127, 127, 127, .03);
+    background: color-mix(in srgb, var(--SmartThemeBodyColor, currentColor) 3%, transparent);
 }
 #slb-ai-tools .slb-settings-group-heading {
     display: flex;
