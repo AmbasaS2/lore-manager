@@ -447,7 +447,7 @@ Licensed under **AGPL-3.0-only**. See [LICENSE](LICENSE) and [NOTICE](NOTICE). T
 
 ---
 
-> If you encounter an error, please copy the debug log and send it to me.
+> 🐞 If you encounter an error, open **Debug logs** at the bottom of Data management, copy the log and send it to me.
 
 <a id="korean"></a>
 <a id="-로어북-매니저"></a>
@@ -845,4 +845,4 @@ Copyright © 2026 AmbasaS2<br />Licensed under the GNU Affero General Public Lic
 
 **AGPL-3.0-only** 라이선스를 따릅니다. [LICENSE](LICENSE)와 [NOTICE](NOTICE)를 확인해 주세요. [원작 README](docs/UPSTREAM_README.md)는 원문 그대로 보존했으며, 포크의 수정 이력은 [AMBASA_FORK_NOTES.md](AMBASA_FORK_NOTES.md)에 기록되어 있습니다. 공개 포크 유지에 관한 원작자의 요청은 자발적인 요청이며 AGPL의 의무는 그대로 적용됩니다.
 
-> 오류가 생기면 디버그 로그를 복사해서 제보해 주세요.
+> 🐞 오류가 생기면 데이터 관리 맨 아래의 **디버그 로그** 버튼에서 로그를 복사해 제보해 주세요.
