@@ -1,3 +1,4 @@
+import { slothDebug, mountSlothDebugPanel, copySlothDebugText } from './slothDebug.mjs';
 import { getCurrentLocale } from '../../../i18n.js';
 import { getCurrentUserHandle } from '../../../user.js';
 import { configureUiLocale, uiText, uiHtml } from './ui-language.js';
@@ -46,7 +47,7 @@ function slothToastTitle(detail = '') {
 
 const EXTENSION_NAME = 'simple-lorebook';
 const translationFallbackLookup = createTranslationFallbackLookup();
-const VERSION = '1.4.85-ambasa.139';
+const VERSION = '1.4.85-ambasa.140';
 const verifiedWorldSaver = createVerifiedWorldSaver({
     read: readServerLorebookForSave,
     list: readServerLorebookNamesForSave,
@@ -74,6 +75,7 @@ const entryBulkEditor = createLorebookBulkEditor({
     onLayout: scheduleResponsiveEntryLayouts,
     onDelete: deleteSelectedEntries,
     onError(error) {
+        typeof slothDebug !== "undefined" && slothDebug.record('entry.select.failed', null, 'error');
         console.error('🦥 Lorebook Manager', '[로어북 매니저] 선택 항목 변경 실패', error);
         notify(error.message ? uiText("오류 상세: {0}", uiText(error.message)) : uiText("선택 항목 변경에 실패했습니다. 설정을 확인하고 다시 시도해주세요."), 'error');
     },
@@ -188,6 +190,7 @@ const translationFiles = createLoreTranslationStorage({
         standaloneLibrary?.refreshTranslations(book);
     },
     onError(error) {
+        typeof slothDebug !== "undefined" && slothDebug.record('translation.storage.failed', null, 'warning');
         console.warn('🦥 Lorebook Manager', '[로어북 매니저] 번역 서버 파일 저장/이전 실패', error);
         notify(error?.message ? uiText("오류 상세: {0}", uiText(error?.message)) : uiText("번역 저장소에 접근할 수 없습니다. 번역 기록은 메모리에 유지됩니다."), 'error');
     },
@@ -1530,6 +1533,7 @@ async function requestWithProfile(prompt, maxTokens = null, signal = null) {
         );
     } catch (error) {
         throwIfTranslationCancelled(signal);
+        typeof slothDebug !== "undefined" && slothDebug.record('translation.api.failed', null, 'error');
         console.error('🦥 Lorebook Manager', '[로어북 매니저] AI 전용 연결 프로필 요청 실패:', error);
         throw new Error(getAIRequestErrorMessage(error), { cause: error });
     }
@@ -2000,6 +2004,7 @@ function googleTranslateToLanguage(text, lang, onProgress = null, signal = null)
 }
 
 async function translateText(source, targetLanguage, onProgress = null, options = {}) {
+    typeof slothDebug !== "undefined" && slothDebug.record('translation.request', { field: options.field || 'content', sourceLength: String(source ?? '').length });
     throwIfTranslationCancelled(options.signal);
     const settings = getSettings();
     const language = normalizeEntryLanguage(targetLanguage) || ENTRY_LANGUAGE_KOREAN;
@@ -2059,6 +2064,7 @@ async function translateLoreFieldsForEntry(sources, fields, targetLanguage, opti
             } catch (error) {
                 throwIfTranslationCancelled(signal);
                 firstError ??= error;
+                typeof slothDebug !== "undefined" && slothDebug.record('translation.field.failed', null, 'warning');
                 console.warn('🦥 Lorebook Manager', '[로어북 매니저] 번역 필드 실패', field, error);
             }
         }
@@ -2076,6 +2082,7 @@ async function translateLoreFieldsForEntry(sources, fields, targetLanguage, opti
         fallback,
         onWarning: warning => {
             if (signal?.aborted) return;
+            typeof slothDebug !== "undefined" && slothDebug.record('translation.batch.recovered', null, 'warning');
             console.warn('🦥 Lorebook Manager', '[로어북 매니저] 묶음 번역 형식 복구', warning.field || '', warning.reason || warning.message || '');
         },
     });
@@ -3997,6 +4004,7 @@ function createAIBar() {
         </div>`;
 
     container.append(bar);
+    typeof mountSlothDebugPanel !== "undefined" && mountSlothDebugPanel(bar.querySelector('.slb-data-settings > .slb-backup-body'), slothDebug);
     // Reuse the editor's single on-demand tooltip for all settings help.
     bar.addEventListener('click', event => {
         const icon = event.target.closest?.('.slb-settings-info');
@@ -4945,6 +4953,7 @@ async function translateCurrentLorebook(mode = 'all', selection = null, selected
         job.reviewIssues ??= {};
         for (const issue of new Set(issues || [])) job.reviewIssues[issue] = (job.reviewIssues[issue] || 0) + 1;
         console.debug('🦥 Lorebook Manager', 'Bulk translation review', book, field, issues);
+        typeof slothDebug !== "undefined" && slothDebug.record('bulk.translation.review', { field, issues, independent });
     };
     updateBulkTranslationStatus(uiText("로어북 항목을 불러오는 중…"));
     let succeeded = 0;
@@ -5096,6 +5105,7 @@ async function translateCurrentLorebook(mode = 'all', selection = null, selected
             } catch (error) {
                 if (job.cancelled || state.bulkTranslation !== job) return;
                 failed += 1;
+                typeof slothDebug !== "undefined" && slothDebug.record('bulk.translation.entry.failed', null, 'warning');
                 console.warn('🦥 Lorebook Manager', '[로어북 매니저] 전체 번역 항목 실패', uid, error);
             } finally {
                 showProgress();
@@ -5185,6 +5195,7 @@ async function translateCurrentLorebook(mode = 'all', selection = null, selected
         if (job.cancelled || state.bulkTranslation !== job) return;
         const review = (job.reviewWarnings || 0) - reviewBefore;
         if (!sharedJob && review) console.info('🦥 Lorebook Manager', 'Bulk translation review totals', {...job.reviewIssues});
+        typeof slothDebug !== "undefined" && slothDebug.record('bulk.translation.completed', { succeeded, partial, failed, skipped, review, independent }, failed ? 'error' : (partial || review ? 'warning' : 'info'));
         const summary = uiText("{0} {1} 완료 · 성공 {2}개, 부분 성공 {3}개, 실패 {4}개, 건너뜀 {5}개", book, jobLabel, succeeded, partial, failed, skipped)
             + (review ? '\n' + uiText("형식 또는 숫자 검토 필요: {0}개 구간", review) : '');
         updateBulkTranslationStatus(summary);
@@ -6821,6 +6832,7 @@ async function commitNavigatorOrder() {
     scheduleEnhance();
     notify(uiText("항목 순서를 저장했습니다."), 'success');
     }).catch(error => {
+        typeof slothDebug !== "undefined" && slothDebug.record('entry.order.save.failed', null, 'warning');
         console.warn('🦥 Lorebook Manager', '[로어북 매니저] Failed to save entry order', error);
         notify(error.message ? uiText("오류 상세: {0}", uiText(error.message)) : uiText("항목 순서 저장에 실패했습니다."), 'error');
     });
@@ -10849,6 +10861,7 @@ async function autoTranslateLibraryOpen(book, entry, { stillCurrent = () => true
 }
 
 async function translateLibraryEntry(book, entry, { context = null, previousSource = null, missingOnly = false, onOpen = false, stillCurrent = () => true, allowSave = () => true } = {}) {
+    typeof slothDebug !== "undefined" && slothDebug.record('library.translation.request',{onOpen,missingOnly});
     const uid = String(entry.uid);
     const automatic = previousSource !== null;
     const setting = onOpen ? 'translateMissingOnOpen' : automatic ? 'autoTranslateSource' : null;
@@ -11008,6 +11021,7 @@ function openLibraryAdvanced(book, uid) {
             requestedPage = true;
             if (page !== Number(plugin.model.pageNumber)) pager.pagination('go', page);
         } catch (error) {
+            typeof slothDebug !== "undefined" && slothDebug.record('library.navigation.failed', null, 'warning');
             console.warn('🦥 Lorebook Manager', '[로어북 매니저] 원본 항목 페이지 이동 실패', error);
         }
     };
@@ -11187,6 +11201,7 @@ function initStandaloneLibrary({ createStandaloneLibrary, LIBRARY_BOOK_TYPES, ca
             } catch (error) {
                 // Failed translated-file reads must not prevent the user from
                 // reading the original lorebook in the independent modal.
+                typeof slothDebug !== "undefined" && slothDebug.record('library.translation.load.failed', null, 'warning');
                 console.warn('🦥 Lorebook Manager', '[로어북 매니저] 독립 서재 번역 기록 불러오기 실패', error);
                 return false;
             }
