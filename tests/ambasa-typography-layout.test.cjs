@@ -33,7 +33,15 @@ test('bulk translation action is separate from automatic on-open/retranslate/ori
   const automatic=root.querySelector('.slb-auto-options');
   assert.equal(action.querySelectorAll('button#slb-translate-book').length,1);
   assert.equal(action.querySelectorAll('input[type=checkbox]').length,0);
-  assert.equal(automatic.querySelector('.slb-auto-options-title').textContent,'자동 번역 · 원문 반영 설정');
+  const bulkGroup=root.querySelector('[data-settings-group="bulk-translation"]');
+  const autoGroup=root.querySelector('[data-settings-group="automatic-translation"]');
+  assert.ok(bulkGroup.contains(action));
+  assert.ok(autoGroup.contains(automatic));
+  assert.equal(autoGroup.querySelector('.slb-settings-group-heading strong').textContent,'자동 번역 · 원문 반영 설정');
+  assert.equal(bulkGroup.querySelector('#slb-bulk-status'),root.querySelector('#slb-bulk-status'));
+  assert.equal(autoGroup.querySelector('#slb-bulk-status'),null);
+  assert.equal(bulkGroup.querySelector('.slb-settings-info').open,false);
+  assert.match(bulkGroup.querySelector('.slb-settings-info-text').textContent,/미번역 항목만 번역/);
   assert.equal(automatic.querySelectorAll('.slb-auto-option-grid > label > input').length,3);
   assert.equal(root.querySelector('#slb-translate-missing').checked,true);
   assert.equal(root.querySelector('#slb-auto-translate').checked,false);
