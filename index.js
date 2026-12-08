@@ -47,7 +47,7 @@ function slothToastTitle(detail = '') {
 
 const EXTENSION_NAME = 'simple-lorebook';
 const translationFallbackLookup = createTranslationFallbackLookup();
-const VERSION = '1.4.85-ambasa.140';
+const VERSION = '1.4.85-ambasa.141';
 const verifiedWorldSaver = createVerifiedWorldSaver({
     read: readServerLorebookForSave,
     list: readServerLorebookNamesForSave,
@@ -4004,7 +4004,7 @@ function createAIBar() {
         </div>`;
 
     container.append(bar);
-    typeof mountSlothDebugPanel !== "undefined" && mountSlothDebugPanel(bar.querySelector('.slb-data-settings > .slb-backup-body'), slothDebug);
+    typeof mountSlothDebugPanel !== "undefined" && mountSlothDebugPanel(bar.querySelector('.slb-data-settings > .slb-backup-body'), slothDebug, {getPopup:()=>({Popup,POPUP_TYPE}),getLocale:()=>getCurrentLocale()});
     // Reuse the editor's single on-demand tooltip for all settings help.
     bar.addEventListener('click', event => {
         const icon = event.target.closest?.('.slb-settings-info');
