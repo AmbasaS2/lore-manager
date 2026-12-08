@@ -34,8 +34,7 @@ The original extension provides the foundation for lorebook editing, translation
 
 ## ⚡ Quick start
 
-Extensions menu to the left of the chat input → Lorebook Manager<br />
-Open a lorebook, choose a reading format, and select the entry you want to read!
+Extensions menu to the left of the chat input → **Lorebook Manager** → choose a book → tap a lore title!<br />You can read and search in the standalone library without changing the World Info editor.
 
 Looking for a particular lore entry?<br />
 Enter a term in the shelf search field and press Enter.<br />
@@ -43,13 +42,11 @@ Inside a book, choose **Search**.
 
 ## 📖 How to use
 
-The illustrations use example data and the extension's UI rendered at mobile width. Your theme and settings may differ.
-
 ### ① Choose whether to use only the library or change the World Info panel too
 
 #### Display settings
 
-The extension settings have three tabs:
+If you only use the standalone library, keep the default editor and skip to ②.<br />For editing and translation, use the three settings tabs:
 
 - **Translation:** language, connection profile, translation options and bulk translation.
 - **Display:** editor mode, display options and standalone library.
@@ -68,88 +65,11 @@ The original extension's editing, translation, token counting and backup tools a
 
 ---
 
-### ② Decorate your lore library!
-
-Shelf gear → **Theme**<br />
-The same book feels different in each theme!<br />
-Choose the theme in the gear settings, just below the minimized button size slider.
-
-The window title bar (minimize, settings, close) stays fixed.<br />
-The book title, search, contents, body and page controls scroll together below it.<br />
-BlackBerry stays within a maximum width of 350px, while the other shelves adapt to the available width.
-
-#### 🍎 MacBook
-
-**Bookshelf**
-
-<p align="left"><img src="assets/readme/notion-guide/en/theme-mac-shelf.webp" alt="MacBook bookshelf" width="440" /></p>
-
-**When a book is open**
-
-<p align="left"><img src="assets/readme/notion-guide/en/theme-mac-reader.webp" alt="MacBook reader" width="440" /></p>
-
-#### 🌙 BlackBerry
-
-**Bookshelf**
-
-<p align="left"><img src="assets/readme/notion-guide/en/shelf-blackberry.webp" alt="BlackBerry bookshelf" width="440" /></p>
-
-**When a book is open**
-
-<p align="left"><img src="assets/readme/notion-guide/en/theme-blackberry.webp" alt="BlackBerry reader" width="440" /></p>
-
-#### 📖 E-book Library
-
-**Bookshelf**
-
-<p align="left"><img src="assets/readme/notion-guide/en/shelf-ebook.webp" alt="E-book Library bookshelf" width="440" /></p>
-
-**When a book is open**
-
-<p align="left"><img src="assets/readme/notion-guide/en/theme-ebook.webp" alt="E-book Library reader" width="440" /></p>
-
-#### 🕰️ Classic Archive
-
-**Bookshelf**
-
-<p align="left"><img src="assets/readme/notion-guide/en/shelf-antique.webp" alt="Classic Archive bookshelf" width="440" /></p>
-
-**When a book is open**
-
-<p align="left"><img src="assets/readme/notion-guide/en/theme-antique.webp" alt="Classic Archive reader" width="440" /></p>
-
-Themes and reading formats are independent.<br />
-All four reading formats are available in every theme.
-
-#### Make it fit your screen
-
-- Bookshelf rows: 1 / 2 / 3.
-- Drag the header to move the window; drag the bottom-right corner to resize it.
-- Minimize (-): collapse the library to a theme-specific button.<br />Drag the button to move it, and tap it to reopen the library at that position within the screen.<br />Minimize again to return to the original button position!
-- Minimized button size: adjust the seven-step slider in the library's own gear settings.
-- Reloading the same tab restores an open library as a small button.<br />Close (X) exits completely!
-- E-book Library covers: right-click or long-press to select an image.
-
-**Minimized icons**
-
-<p align="left"><img src="assets/readme/notion-guide/en/minimized-launchers.svg" alt="Minimized buttons for the four themes" width="440" /></p>
-
-<details>
-<summary>💡 Desktop and mobile window positions are remembered separately</summary>
-
-The library distinguishes narrow and wide layouts at 760px.<br />
-It remembers the last manually dragged position and size for each layout and restores them within the screen.<br />
-Automatic adjustments caused by screen size or the mobile keyboard are not saved.
-
-</details>
-
----
-
-### ③ Open the library and choose a book
+### ② Open the library and choose a book
 
 Extensions menu to the left of the chat input → **Lorebook Manager**
 
-<p align="left"><img src="assets/readme/notion-guide/en/shelf-mac.webp" alt="Open the library" width="440" /></p>
+<p align="left"><img src="assets/readme/notion-guide/en/shelf-mac.webp" alt="Open the library" width="480" /></p>
 
 #### Search the library
 
@@ -172,7 +92,7 @@ Saved translations are searchable too!
 
 Tap the gear at the upper right of the shelf.
 
-<p align="left"><img src="assets/readme/notion-guide/en/library-settings.webp" alt="Lorebook library settings" width="440" /></p>
+<p align="left"><img src="assets/readme/notion-guide/en/library-settings.webp" alt="Lorebook library settings" width="480" /></p>
 
 - **Tags / categories:** show only the books you want.
 - **Favorites:** mark a book in its tag panel to show it first.
@@ -181,32 +101,32 @@ Tap the gear at the upper right of the shelf.
 
 ---
 
-### ④ Choose a reading format that suits each book (whatever you like!)
+### ③ Choose a reading format that suits each book (whatever you like!)
 
-Open a book and choose a **reading format**!
+Open a book and choose a **reading format**!<br />Try Card file or People for Nexus, Memory for event records, and Encyclopedia for world lore. Change them to suit your taste.
 
 #### 🗂️ Card file
 
-<p align="left"><img src="assets/readme/notion-guide/en/reading-general.webp" alt="Card file" width="440" /></p>
+<p align="left"><img src="assets/readme/notion-guide/en/reading-general.webp" alt="Card file" width="480" /></p>
 
 Recommended for character settings, relationships, rules and individual records.
 
 #### 📕 Memory
 
-<p align="left"><img src="assets/readme/notion-guide/en/memory-format.webp" alt="Memory" width="440" /></p>
+<p align="left"><img src="assets/readme/notion-guide/en/memory-format.webp" alt="Memory" width="480" /></p>
 
 A format for reading memories as the story unfolds.<br />
 (Memory also supports three separate reading modes!)
 
 #### 🌍 Encyclopedia
 
-<p align="left"><img src="assets/readme/notion-guide/en/reading-world.webp" alt="Encyclopedia" width="440" /></p>
+<p align="left"><img src="assets/readme/notion-guide/en/reading-world.webp" alt="Encyclopedia" width="480" /></p>
 
 A wiki-like way to read information about the world, such as places, organizations and history.
 
 #### 👥 People
 
-<p align="left"><img src="assets/readme/notion-guide/en/reading-people.webp" alt="People" width="440" /></p>
+<p align="left"><img src="assets/readme/notion-guide/en/reading-people.webp" alt="People" width="480" /></p>
 
 A contact-list-like format for character settings and NPC relationships.
 
@@ -228,7 +148,7 @@ Shelf gear → Memory reading view: choose Timeline, Continuous or Page by page.
 
 **Timeline (default)**
 
-<p align="left"><img src="assets/readme/notion-guide/en/memory-timeline-detail.webp" alt="Timeline records and full-entry reading" width="440" /></p>
+<p align="left"><img src="assets/readme/notion-guide/en/memory-timeline-detail.webp" alt="Timeline records and full-entry reading" width="480" /></p>
 
 Quickly scan dates, titles and body previews.<br />
 Dates are shown when recognized in the body or title.<br />
@@ -236,13 +156,13 @@ The reader does not automatically sort by date.
 
 **Continuous**
 
-<p align="left"><img src="assets/readme/notion-guide/en/memory-continuous.webp" alt="Continuous memory" width="440" /></p>
+<p align="left"><img src="assets/readme/notion-guide/en/memory-continuous.webp" alt="Continuous memory" width="480" /></p>
 
 Read the full text of consecutive events.
 
 **Page by page**
 
-<p align="left"><img src="assets/readme/notion-guide/en/memory-page.webp" alt="Page-by-page reading" width="440" /></p>
+<p align="left"><img src="assets/readme/notion-guide/en/memory-page.webp" alt="Page-by-page reading" width="480" /></p>
 
 Turn pages as if reading a diary.
 
@@ -258,9 +178,9 @@ Your preferred default view is remembered.
 
 #### Read and edit originals and translations
 
-<p align="left"><img src="assets/readme/notion-guide/en/library-reader.webp" alt="Read the original and saved translation" width="440" /></p>
+<p align="left"><img src="assets/readme/notion-guide/en/library-reader.webp" alt="Read the original and saved translation" width="480" /></p>
 
-<p align="left"><img src="assets/readme/notion-guide/en/library-reader-menu.webp" alt="Entry actions" width="440" /></p>
+<p align="left"><img src="assets/readme/notion-guide/en/library-reader-menu.webp" alt="Entry actions" width="480" /></p>
 
 1. Select an entry in a book to read its original or saved translation. If none exists, **View translation** asks for confirmation inside the reader. **AI translation** translates the body, title and primary/secondary keywords into the shared translation store; activation keys remain unchanged.
 2. The **... menu** lets you edit, translate, open the corresponding World Info entry or add a reference image.<br />For many entries at once, use bulk translation in the extension settings!
@@ -271,19 +191,99 @@ Foldy uses its own page navigation.
 
 ---
 
+### ④ Decorate your lore library!
+
+Shelf gear → **Theme**<br />
+The same book feels different in each theme!<br />
+Choose the theme in the gear settings, just below the minimized button size slider.
+
+The window title bar (minimize, settings, close) stays fixed.<br />
+The book title, search, contents, body and page controls scroll together below it.<br />
+BlackBerry stays within a maximum width of 350px, while the other shelves adapt to the available width.
+
+#### 🍎 MacBook
+
+**Bookshelf**
+
+<p align="left"><img src="assets/readme/notion-guide/en/theme-mac-shelf.webp" alt="MacBook bookshelf" width="480" /></p>
+
+**When a book is open**
+
+<p align="left"><img src="assets/readme/notion-guide/en/theme-mac-reader.webp" alt="MacBook reader" width="480" /></p>
+
+#### 🌙 BlackBerry
+
+**Bookshelf**
+
+<p align="left"><img src="assets/readme/notion-guide/en/shelf-blackberry.webp" alt="BlackBerry bookshelf" width="480" /></p>
+
+**When a book is open**
+
+<p align="left"><img src="assets/readme/notion-guide/en/theme-blackberry.webp" alt="BlackBerry reader" width="480" /></p>
+
+#### 📖 E-book Library
+
+**Bookshelf**
+
+<p align="left"><img src="assets/readme/notion-guide/en/shelf-ebook.webp" alt="E-book Library bookshelf" width="480" /></p>
+
+**When a book is open**
+
+<p align="left"><img src="assets/readme/notion-guide/en/theme-ebook.webp" alt="E-book Library reader" width="480" /></p>
+
+#### 🕰️ Classic Archive
+
+**Bookshelf**
+
+<p align="left"><img src="assets/readme/notion-guide/en/shelf-antique.webp" alt="Classic Archive bookshelf" width="480" /></p>
+
+**When a book is open**
+
+<p align="left"><img src="assets/readme/notion-guide/en/theme-antique.webp" alt="Classic Archive reader" width="480" /></p>
+
+Themes and reading formats are independent.<br />
+All four reading formats are available in every theme.
+
+#### Make it fit your screen
+
+- Bookshelf rows: 1 / 2 / 3.
+- Drag the header to move the window; drag the bottom-right corner to resize it.
+- Minimize (-): collapse the library to a theme-specific button.<br />Drag the button to move it, and tap it to reopen the library at that position within the screen.<br />Minimize again to return to the original button position!
+- Minimized button size: adjust the seven-step slider in the library's own gear settings.
+- Reloading the same tab restores an open library as a small button.<br />Close (X) exits completely!
+- E-book Library covers: right-click or long-press to select an image.
+
+**Minimized icons**
+
+<p align="left"><img src="assets/readme/notion-guide/en/minimized-launchers.svg" alt="Minimized buttons for the four themes" width="480" /></p>
+
+<details>
+<summary>💡 Desktop and mobile window positions are remembered separately</summary>
+
+The library distinguishes narrow and wide layouts at 760px.<br />
+It remembers the last manually dragged position and size for each layout and restores them within the screen.<br />
+Automatic adjustments caused by screen size or the mobile keyboard are not saved.
+
+</details>
+
+---
+
 ### ⑤ Translation, bulk editing and token statistics (tokens are for control freaks)
 
 #### Want to read lore in a different language?
 
 Extensions settings → Lorebook Manager → **Translation**
 
-<p align="left"><img src="assets/readme/notion-guide/en/translation-settings.webp" alt="Translation settings" width="440" /></p>
+<p align="left"><img src="assets/readme/notion-guide/en/translation-settings.webp" alt="Translation settings" width="480" /></p>
 
 - Choose the source and translation languages.
 - Choose a dedicated AI connection profile or Google Translate.
 - Choose which fields to translate: body, title and trigger keywords.
-- Translate when opening an entry / retranslate when the original changes: enable only what you need.
-- The standalone library also follows **Retranslate when the original changes** and **Sync edits to translation back to original** when you save an edit. Enable both for two-way updates; failed automatic translations keep your saved edit.
+- **Translate when opening an entry:** enable this if you want to translate lore as you read.
+- **Retranslate when the original changes:** enable this to update translations when editing and saving originals in Lorebook Manager. This can trigger translation requests.
+- **Sync edits to translation back to original:** enable only if edits to translations should change the original lore.
+
+The standalone library applies both synchronization options when you save an edit. Enable both for two-way updates; failed automatic translations keep your saved edit.
 
 > **Translated titles and keywords are for reading.**
 >
@@ -317,7 +317,7 @@ Cost depends on the AI provider and content.
 
 Extensions settings → Lorebook Manager → Display → **Integrated editor display options**
 
-<p align="left"><img src="assets/readme/notion-guide/en/integrated-display.webp" alt="Integrated editor display options" width="440" /></p>
+<p align="left"><img src="assets/readme/notion-guide/en/integrated-display.webp" alt="Integrated editor display options" width="480" /></p>
 
 Shared across desktop and mobile.
 - **Show only the selected character's lorebooks:** the World Info editor picker lists the primary and additional linked books on PC and mobile. Turn it off to see all books; actual links are unchanged.
@@ -344,9 +344,9 @@ Shared across desktop and mobile.
 
 Extensions settings → Lorebook Manager → **Data**
 
-<p align="left"><img src="assets/readme/notion-guide/en/data-settings.webp" alt="Data settings: backups, original file exports and reset" width="440" /></p>
+<p align="left"><img src="assets/readme/notion-guide/en/data-settings.webp" alt="Data settings: backups, original file exports and reset" width="480" /></p>
 
-Backups, original file exports and data reset have separate groups in this tab.<br />The saved backup list loads when you open the Data tab.
+Choose the action you need in Data.<br />Export originals if you only need lorebook JSONs. Use backup to preserve translations as well. Reset is not an update function.<br />The saved backup list loads when you open the Data tab.
 
 #### Back up
 
@@ -477,7 +477,8 @@ https://github.com/AmbasaS2/lore-manager
 
 ## ⚡ 간단 사용 설명
 
-입력창 왼쪽 확장 메뉴 → 로어북 매니저<br />읽고 싶은 로어북을 열고 보기 방식을 선택한 뒤, 궁금한 로어 제목을 누르세요!
+입력창 왼쪽 확장 메뉴 → <b>로어북 매니저</b> → 읽고 싶은 책 선택 → 원하는 로어 제목 누르기!<br />
+독립 서재로 읽고 검색하기만 할 거라면 월드 인포 화면은 바꾸지 않아도 됩니다.
 
 찾고 싶은 로어가 있다면?<br />서재 검색칸에 단어를 입력하고 Enter를 누르세요.<br />책 안에서는 <b>검색</b>을 누릅니다.
 
@@ -487,7 +488,8 @@ https://github.com/AmbasaS2/lore-manager
 
 #### 화면 설정
 
-확장 설정은 세 개의 탭으로 나뉩니다.
+독립 서재만 사용한다면 기본 화면 설정을 유지하고 ②로 넘어가셔도 됩니다!<br />
+편집이나 번역까지 사용하고 싶다면 확장 설정의 세 탭을 이용하세요.
 
 - <b>번역:</b> 언어, 연결 프로필, 번역 옵션, 일괄 번역
 - <b>화면:</b> 편집 화면 모드, 표시 옵션, 독립 서재
@@ -505,79 +507,11 @@ https://github.com/AmbasaS2/lore-manager
 
 ---
 
-### ② 로어북 서재 꾸미기 로꾸!
-
-서가의 톱니바퀴 → <b>테마</b> 선택<br />같은 책도 분위기가 달라집니다!<br />테마는 톱니바퀴 설정의 최소화 버튼 크기 바로 아래에서 선택합니다.
-
-창 제목줄(최소화, 설정, 닫기)은 고정됩니다.<br />그 아래 책 제목, 검색, 목차, 본문, 페이지 이동은 함께 스크롤됩니다.<br />블랙베리 기기는 최대 350px를 유지하며 다른 서재는 사용할 수 있는 화면 너비에 맞춰 배치됩니다.
-
-#### 🍎 맥북
-
-<b>서가 화면</b>
-
-<p align="left"><img src="assets/readme/notion-guide/ko/theme-mac-shelf.webp" alt="theme-mac-shelf" width="440" /></p>
-
-<b>책을 열었을 때</b>
-
-<p align="left"><img src="assets/readme/notion-guide/ko/theme-mac-reader.webp" alt="theme-mac-reader" width="440" /></p>
-
-#### 🌙 블랙베리
-
-<b>서가 화면</b>
-
-<p align="left"><img src="assets/readme/notion-guide/ko/shelf-blackberry.webp" alt="shelf-blackberry" width="440" /></p>
-
-<b>책을 열었을 때</b>
-
-<p align="left"><img src="assets/readme/notion-guide/ko/theme-blackberry.webp" alt="theme-blackberry" width="440" /></p>
-
-#### 📖 E북 서재
-
-<b>서가 화면</b>
-
-<p align="left"><img src="assets/readme/notion-guide/ko/shelf-ebook.webp" alt="shelf-ebook" width="440" /></p>
-
-<b>책을 열었을 때</b>
-
-<p align="left"><img src="assets/readme/notion-guide/ko/theme-ebook.webp" alt="theme-ebook" width="440" /></p>
-
-#### 🕰️ 클래식 아카이브
-
-<b>서가 화면</b>
-
-<p align="left"><img src="assets/readme/notion-guide/ko/shelf-antique.webp" alt="shelf-antique" width="440" /></p>
-
-<b>책을 열었을 때</b>
-
-<p align="left"><img src="assets/readme/notion-guide/ko/theme-antique.webp" alt="theme-antique" width="440" /></p>
-
-테마와 보기 방식은 별개입니다. <br />모든 테마에서 네 가지 읽기 방식을 골라 쓸 수 있습니다.
-
-#### 내 화면에 맞게
-
-- 서가 표시 줄 수: 1 / 2 / 3줄
-- 상단을 끌어 위치 이동, 우측 하단 모서리를 끌어 크기 조절
-- 최소화(-): 테마마다 다른 작은 버튼으로 접기.<br />버튼을 끌어 위치를 옮기고 누르면 해당 위치를 기준으로 서재가 화면 안에 펼쳐집니다.<br />다시 접으면 원래 버튼 위치로 복귀!
-- 최소화 버튼 크기: 서재 자체 톱니바퀴 설정에서 7단계 슬라이더로 조절
-- 같은 탭을 새로고침하면 열려 있던 서재는 작은 버튼으로 복원됩니다.<br />닫기(X)는 완전히 종료!
-- E북 서재 표지: 우클릭 또는 꾹 눌러 이미지 지정
-
-<b>최소화 아이콘 이미지</b>
-
-<p align="left"><img src="assets/readme/notion-guide/ko/minimized-launchers.svg" alt="minimized-launchers" width="440" /></p>
-<details>
-<summary>💡 PC와 모바일의 창 위치를 따로 기억합니다</summary>
-
-760px 기준으로 좁은 화면과 넓은 화면을 구분합니다.<br />마지막으로 직접 드래그한 위치와 크기를 각각 기억하고 화면 안에서 복원해요.<br />화면 크기나 모바일 키보드 때문에 자동으로 조정된 위치는 저장하지 않습니다.
-</details>
-
----
-
-### ③ 서재 열고 책 고르기
+### ② 서재 열고 책 고르기
 
 입력창 왼쪽 확장 메뉴 → <b>로어북 매니저</b>
 
-<p align="left"><img src="assets/readme/notion-guide/ko/shelf-mac.webp" alt="shelf-mac" width="440" /></p>
+<p align="left"><img src="assets/readme/notion-guide/ko/shelf-mac.webp" alt="shelf-mac" width="480" /></p>
 
 #### 서가에서 검색하기
 
@@ -597,7 +531,7 @@ https://github.com/AmbasaS2/lore-manager
 
 서가 오른쪽 위 톱니바퀴를 눌러 보세요.
 
-<p align="left"><img src="assets/readme/notion-guide/ko/library-settings.webp" alt="로어북 서재 설정 확대" width="440" /></p>
+<p align="left"><img src="assets/readme/notion-guide/ko/library-settings.webp" alt="로어북 서재 설정 확대" width="480" /></p>
 
 - <b>태그/분류:</b> 원하는 책만 모아 보기
 - <b>즐겨찾기:</b> 책의 태그 패널에서 지정하면 위쪽에 표시
@@ -606,31 +540,32 @@ https://github.com/AmbasaS2/lore-manager
 
 ---
 
-### ④ 책마다 어울리는 읽기 방식 선택하기 (취향대로!)
+### ③ 책마다 어울리는 읽기 방식 선택하기 (취향대로!)
 
-책을 열고 <b>보기 방식</b> 메뉴에서 골라 주세요!
+책을 열고 <b>보기 방식</b> 메뉴에서 골라 주세요!<br />
+Nexus는 카드파일이나 인물록, Memory는 메모리, 세계관은 백과사전으로 시작해 보세요. 취향에 맞게 바꿔도 됩니다.
 
 #### 🗂️ 카드파일
 
-<p align="left"><img src="assets/readme/notion-guide/ko/reading-general.webp" alt="reading-general" width="440" /></p>
+<p align="left"><img src="assets/readme/notion-guide/ko/reading-general.webp" alt="reading-general" width="480" /></p>
 
 캐릭터 설정, 관계, 규칙, 개별 기록을 읽기에 추천하는 방식입니다.
 
 #### 📕 메모리
 
-<p align="left"><img src="assets/readme/notion-guide/ko/memory-format.webp" alt="memory-format" width="440" /></p>
+<p align="left"><img src="assets/readme/notion-guide/ko/memory-format.webp" alt="memory-format" width="480" /></p>
 
 기억을 시간의 흐름에 따라 읽기 좋은 방식입니다.<br />(메모리는 별도로 3가지 보기 방식을 지원합니다!)
 
 #### 🌍 백과사전
 
-<p align="left"><img src="assets/readme/notion-guide/ko/reading-world.webp" alt="reading-world" width="440" /></p>
+<p align="left"><img src="assets/readme/notion-guide/ko/reading-world.webp" alt="reading-world" width="480" /></p>
 
 장소, 조직, 역사 등 세계관 정보를 위키처럼 읽기 좋은 방식입니다.
 
 #### 👥 인물록
 
-<p align="left"><img src="assets/readme/notion-guide/ko/reading-people.webp" alt="reading-people" width="440" /></p>
+<p align="left"><img src="assets/readme/notion-guide/ko/reading-people.webp" alt="reading-people" width="480" /></p>
 
 인물 설정과 주변 NPC의 관계를 연락처처럼 정리해서 읽기 좋은 방식입니다.
 
@@ -650,19 +585,19 @@ https://github.com/AmbasaS2/lore-manager
 
 <b>타임라인 (기본)</b>
 
-<p align="left"><img src="assets/readme/notion-guide/ko/memory-timeline-detail.webp" alt="타임라인 기록과 전문 읽기 확대" width="440" /></p>
+<p align="left"><img src="assets/readme/notion-guide/ko/memory-timeline-detail.webp" alt="타임라인 기록과 전문 읽기 확대" width="480" /></p>
 
 날짜와 제목, 본문 미리보기만 빠르게 훑어봅니다.<br />날짜는 본문이나 제목에서 인식할 수 있을 때 표시됩니다.<br />날짜순으로 자동 정렬하지는 않습니다.
 
 <b>연속 기록장</b>
 
-<p align="left"><img src="assets/readme/notion-guide/ko/memory-continuous.webp" alt="memory-continuous" width="440" /></p>
+<p align="left"><img src="assets/readme/notion-guide/ko/memory-continuous.webp" alt="memory-continuous" width="480" /></p>
 
 사건의 본문 전문을 이어 읽습니다.
 
 <b>페이지 넘김</b>
 
-<p align="left"><img src="assets/readme/notion-guide/ko/memory-page.webp" alt="memory-page" width="440" /></p>
+<p align="left"><img src="assets/readme/notion-guide/ko/memory-page.webp" alt="memory-page" width="480" /></p>
 
 일기장을 펼치듯 한 페이지씩 넘기며 읽습니다.
 
@@ -674,9 +609,9 @@ https://github.com/AmbasaS2/lore-manager
 
 #### 원문과 번역문 읽기/수정하기
 
-<p align="left"><img src="assets/readme/notion-guide/ko/library-reader.webp" alt="원문 보기 버튼과 항목 본문 확대" width="440" /></p>
+<p align="left"><img src="assets/readme/notion-guide/ko/library-reader.webp" alt="원문 보기 버튼과 항목 본문 확대" width="480" /></p>
 
-<p align="left"><img src="assets/readme/notion-guide/ko/library-reader-menu.webp" alt="항목의 ... 메뉴 열기" width="440" /></p>
+<p align="left"><img src="assets/readme/notion-guide/ko/library-reader-menu.webp" alt="항목의 ... 메뉴 열기" width="480" /></p>
 
 1. 책 안에서 항목을 누르면 원문 또는 저장 번역을 읽을 수 있습니다. 번역문이 없으면 **번역 보기**에서 서재 내부 확인창을 띄웁니다. **AI 번역**은 본문·제목·주/보조 키워드를 공용 번역 저장소에 저장하며, 실제 호출 키워드는 변경하지 않습니다.
 2. <b>... 메뉴</b>에서 수정, 번역, 월드 인포의 해당 항목 열기, 참고 이미지 추가 등을 할 수 있습니다.<br />여러 로어를 한꺼번에 번역하려면 확장 관리의 일괄 번역 기능을 사용해 주세요!
@@ -686,23 +621,94 @@ https://github.com/AmbasaS2/lore-manager
 
 ---
 
+### ④ 로어북 서재 꾸미기 로꾸!
+
+서가의 톱니바퀴 → <b>테마</b> 선택<br />같은 책도 분위기가 달라집니다!<br />테마는 톱니바퀴 설정의 최소화 버튼 크기 바로 아래에서 선택합니다.
+
+창 제목줄(최소화, 설정, 닫기)은 고정됩니다.<br />그 아래 책 제목, 검색, 목차, 본문, 페이지 이동은 함께 스크롤됩니다.<br />블랙베리 기기는 최대 350px를 유지하며 다른 서재는 사용할 수 있는 화면 너비에 맞춰 배치됩니다.
+
+#### 🍎 맥북
+
+<b>서가 화면</b>
+
+<p align="left"><img src="assets/readme/notion-guide/ko/theme-mac-shelf.webp" alt="theme-mac-shelf" width="480" /></p>
+
+<b>책을 열었을 때</b>
+
+<p align="left"><img src="assets/readme/notion-guide/ko/theme-mac-reader.webp" alt="theme-mac-reader" width="480" /></p>
+
+#### 🌙 블랙베리
+
+<b>서가 화면</b>
+
+<p align="left"><img src="assets/readme/notion-guide/ko/shelf-blackberry.webp" alt="shelf-blackberry" width="480" /></p>
+
+<b>책을 열었을 때</b>
+
+<p align="left"><img src="assets/readme/notion-guide/ko/theme-blackberry.webp" alt="theme-blackberry" width="480" /></p>
+
+#### 📖 E북 서재
+
+<b>서가 화면</b>
+
+<p align="left"><img src="assets/readme/notion-guide/ko/shelf-ebook.webp" alt="shelf-ebook" width="480" /></p>
+
+<b>책을 열었을 때</b>
+
+<p align="left"><img src="assets/readme/notion-guide/ko/theme-ebook.webp" alt="theme-ebook" width="480" /></p>
+
+#### 🕰️ 클래식 아카이브
+
+<b>서가 화면</b>
+
+<p align="left"><img src="assets/readme/notion-guide/ko/shelf-antique.webp" alt="shelf-antique" width="480" /></p>
+
+<b>책을 열었을 때</b>
+
+<p align="left"><img src="assets/readme/notion-guide/ko/theme-antique.webp" alt="theme-antique" width="480" /></p>
+
+테마와 보기 방식은 별개입니다. <br />모든 테마에서 네 가지 읽기 방식을 골라 쓸 수 있습니다.
+
+#### 내 화면에 맞게
+
+- 서가 표시 줄 수: 1 / 2 / 3줄
+- 상단을 끌어 위치 이동, 우측 하단 모서리를 끌어 크기 조절
+- 최소화(-): 테마마다 다른 작은 버튼으로 접기.<br />버튼을 끌어 위치를 옮기고 누르면 해당 위치를 기준으로 서재가 화면 안에 펼쳐집니다.<br />다시 접으면 원래 버튼 위치로 복귀!
+- 최소화 버튼 크기: 서재 자체 톱니바퀴 설정에서 7단계 슬라이더로 조절
+- 같은 탭을 새로고침하면 열려 있던 서재는 작은 버튼으로 복원됩니다.<br />닫기(X)는 완전히 종료!
+- E북 서재 표지: 우클릭 또는 꾹 눌러 이미지 지정
+
+<b>최소화 아이콘 이미지</b>
+
+<p align="left"><img src="assets/readme/notion-guide/ko/minimized-launchers.svg" alt="minimized-launchers" width="480" /></p>
+<details>
+<summary>💡 PC와 모바일의 창 위치를 따로 기억합니다</summary>
+
+760px 기준으로 좁은 화면과 넓은 화면을 구분합니다.<br />마지막으로 직접 드래그한 위치와 크기를 각각 기억하고 화면 안에서 복원해요.<br />화면 크기나 모바일 키보드 때문에 자동으로 조정된 위치는 저장하지 않습니다.
+</details>
+
+---
+
 ### ⑤ 번역, 일괄 편집, 토큰 통계 (토큰은 통제광 전용 기능)
 
 #### 영어로 저장된 로어를 한글로 읽고 싶다면?
 
 확장 관리 → 로어북 매니저 → <b>번역</b>
 
-<p align="left"><img src="assets/readme/notion-guide/ko/translation-settings.webp" alt="translation-settings" width="440" /></p>
+<p align="left"><img src="assets/readme/notion-guide/ko/translation-settings.webp" alt="translation-settings" width="480" /></p>
 
 - 원문 언어와 번역 언어 선택
 - AI 전용 연결 프로필 또는 구글 번역 선택
 - 본문, 제목, 호출 키워드 중 번역할 대상 선택
-- 항목 열 때 자동 번역 / 원문 변경 시 재번역: 필요한 것만 켜기
-- 독립 서재에서도 수정 후 저장할 때 **원문 변경 시 재번역**과 **번역 수정 시 원문 자동 반영** 설정이 적용돼요. 둘 다 켜면 양방향으로 연동되고, 자동 번역에 실패해도 직접 저장한 수정 내용은 유지해요.
+- <b>항목 열 때 자동 번역:</b> 로어를 읽으면서 번역하고 싶을 때 켜세요.
+- <b>원문 변경 시 재번역:</b> 로어북 매니저에서 원문을 수정하고 저장할 때 번역도 갱신하고 싶다면 켜세요. 자동 번역 요청이 생길 수 있습니다.
+- <b>번역 수정 시 원문 자동 반영:</b> 번역문을 고칠 때 실제 원문도 바꾸고 싶은 경우에만 켜세요.
+
+독립 서재에서 수정하고 저장할 때도 재번역과 원문 자동 반영 설정을 적용합니다. 두 기능을 모두 켜면 양방향으로 갱신돼요. 자동 번역에 실패해도 직접 저장한 수정 내용은 유지합니다.
 
 > <b>번역 제목과 키워드는 읽기용입니다.</b>
 >
-> 실제 호출 키워드는 바뀌지 않아요.<br />원문도 바꾸고 싶은 경우에만 번역 수정 시 원문 자동 반영을 켜세요.
+> 번역된 제목이나 키워드를 읽는 것만으로 실제 호출 키워드가 바뀌지는 않아요.<br />원문은 그대로 두고 읽기만 하고 싶다면 원문 자동 반영을 꺼 두세요.
 
 <details>
 <summary>🌐 번역 세부 설정</summary>
@@ -726,7 +732,7 @@ https://github.com/AmbasaS2/lore-manager
 
 확장 관리 → 로어북 매니저 → 화면 → <b>통합 화면 표시 옵션</b>
 
-<p align="left"><img src="assets/readme/notion-guide/ko/integrated-display.webp" alt="integrated-display" width="440" /></p>
+<p align="left"><img src="assets/readme/notion-guide/ko/integrated-display.webp" alt="integrated-display" width="480" /></p>
 
 PC와 모바일 공통입니다.
 - <b>선택 캐릭터의 로어북만 표시:</b> PC와 모바일 편집용 선택창에서 기본 및 추가 연결 로어북만 표시합니다. 끄면 전체 목록을 볼 수 있으며 실제 연결은 바뀌지 않습니다.
@@ -750,9 +756,11 @@ PC와 모바일 공통입니다.
 
 확장 관리 → 로어북 매니저 → <b>데이터</b>
 
-<p align="left"><img src="assets/readme/notion-guide/ko/data-settings.webp" alt="데이터 탭의 백업, 원본 파일 내보내기, 초기화" width="440" /></p>
+<p align="left"><img src="assets/readme/notion-guide/ko/data-settings.webp" alt="데이터 탭의 백업, 원본 파일 내보내기, 초기화" width="480" /></p>
 
-데이터 탭에서 백업, 원본 파일 내보내기, 초기화를 따로 관리할 수 있어요.<br />저장된 백업 목록은 데이터 탭을 열 때 불러옵니다.
+데이터 탭에서 원하는 작업을 골라 주세요.<br />
+원문만 필요한 경우에는 원본 파일 내보내기, 번역도 보존하려면 백업을 이용하세요. 초기화는 업데이트할 때 쓰는 기능이 아닙니다.<br />
+저장된 백업 목록은 데이터 탭을 열 때 불러옵니다.
 
 #### 백업하기
 
