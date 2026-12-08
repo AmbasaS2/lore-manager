@@ -47,9 +47,15 @@ The illustrations use example data and the extension's UI rendered at mobile wid
 
 ### ① Choose whether to use only the library or change the World Info panel too
 
-#### Display / advanced settings
+#### Display settings
 
-The settings panel has three tabs: Translation, Display and Data. Translation includes language and connection settings. Display includes editor modes and the standalone library. Data groups backups, original lorebook exports and data reset into separate sections. Backup lists are loaded only when the Data tab is selected.
+The extension settings have three tabs:
+
+- **Translation:** language, connection profile, translation options and bulk translation.
+- **Display:** editor mode, display options and standalone library.
+- **Data:** backups, original file exports and data reset.
+
+Tap the information icon beside a group title for help.
 
 Extensions settings → Lorebook Manager → Display
 
@@ -273,6 +279,7 @@ Extensions settings → Lorebook Manager → **Translation**
 
 <p align="left"><img src="assets/readme/notion-guide/en/translation-settings.webp" alt="Translation settings" width="440" /></p>
 
+- Choose the source and translation languages.
 - Choose a dedicated AI connection profile or Google Translate.
 - Choose which fields to translate: body, title and trigger keywords.
 - Translate when opening an entry / retranslate when the original changes: enable only what you need.
@@ -298,8 +305,9 @@ Extensions settings → Lorebook Manager → **Translation**
 
 #### Bulk lorebook translation
 
-Select multiple books and choose untranslated entries only or all entries.<br />
-You can cancel while it is running.
+In the Translation tab, select **Bulk translate lorebooks**.<br />
+Choose the books and translate untranslated entries only or all entries.<br />
+Progress appears below the button. Tap the button again to cancel.
 
 New AI translations, edits and keyword suggestions use AI requests.<br />
 Eligible short entries are grouped in bulk AI translation.<br />
@@ -334,7 +342,11 @@ Shared across desktop and mobile.
 > Back up precious translation records separately.<br />
 > I'm more of a "just translate it again and call it a day" person, though.
 
-Extensions settings → Lorebook Manager → **Lorebook backup**
+Extensions settings → Lorebook Manager → **Data**
+
+<p align="left"><img src="assets/readme/notion-guide/en/data-settings.webp" alt="Data settings: backups, original file exports and reset" width="440" /></p>
+
+Backups, original file exports and data reset have separate groups in this tab.<br />The saved backup list loads when you open the Data tab.
 
 #### Back up
 
@@ -471,9 +483,15 @@ https://github.com/AmbasaS2/lore-manager
 
 ### ① 독립 서재만 쓸지, 월드인포 탭 자체도 바꿀지 정하기
 
-#### 화면/고급 설정
+#### 화면 설정
 
-설정창은 번역, 화면, 데이터 탭으로 나뉩니다. 번역에는 언어와 연결 설정이, 화면에는 편집기 모드와 독립서재 설정이 있습니다. 데이터에서는 백업, 원본 파일 내보내기, 초기화를 각각의 영역에서 관리합니다. 백업 목록은 데이터 탭을 선택했을 때만 불러옵니다.
+확장 설정은 세 개의 탭으로 나뉩니다.
+
+- <b>번역:</b> 언어, 연결 프로필, 번역 옵션, 일괄 번역
+- <b>화면:</b> 편집 화면 모드, 표시 옵션, 독립 서재
+- <b>데이터:</b> 백업, 원본 파일 내보내기, 데이터 초기화
+
+각 영역의 ⓘ를 누르면 도움말을 볼 수 있어요.
 
 확장 관리 → 로어북 매니저 → 화면
 
@@ -674,6 +692,7 @@ https://github.com/AmbasaS2/lore-manager
 
 <p align="left"><img src="assets/readme/notion-guide/ko/translation-settings.webp" alt="translation-settings" width="440" /></p>
 
+- 원문 언어와 번역 언어 선택
 - AI 전용 연결 프로필 또는 구글 번역 선택
 - 본문, 제목, 호출 키워드 중 번역할 대상 선택
 - 항목 열 때 자동 번역 / 원문 변경 시 재번역: 필요한 것만 켜기
@@ -697,7 +716,7 @@ https://github.com/AmbasaS2/lore-manager
 
 #### 로어북 일괄 번역
 
-일괄 번역에서 여러 책의 미번역 항목 또는 전체 항목을 선택하세요.<br />진행 중 취소할 수 있습니다.
+번역 탭에서 <b>로어북 일괄 번역</b>을 누르세요.<br />여러 책의 미번역 항목 또는 전체 항목을 선택할 수 있습니다.<br />버튼 아래에서 진행 상황을 확인하고, 다시 누르면 취소할 수 있어요.
 
 새 AI 번역, 수정, 키워드 추천에는 AI 요청이 사용됩니다.<br />조건에 맞는 짧은 항목은 일괄 AI 번역 시 묶어서 처리합니다.<br />비용은 AI 제공자와 내용에 따라 달라집니다.
 
@@ -708,7 +727,7 @@ https://github.com/AmbasaS2/lore-manager
 <p align="left"><img src="assets/readme/notion-guide/ko/integrated-display.webp" alt="integrated-display" width="440" /></p>
 
 PC와 모바일 공통입니다.
-- <b>선택 캐릭터의 로어북만 표시:</b> PC·모바일 편집용 선택창에서 기본·추가 연결 로어북만 표시합니다. 끄면 전체 목록을 볼 수 있으며 실제 연결은 바뀌지 않습니다.
+- <b>선택 캐릭터의 로어북만 표시:</b> PC와 모바일 편집용 선택창에서 기본 및 추가 연결 로어북만 표시합니다. 끄면 전체 목록을 볼 수 있으며 실제 연결은 바뀌지 않습니다.
 
 - <b>발동 방식 아이콘:</b> 제목 옆에 표시
 - <b>토큰 통계:</b> 전체/상시/선택/벡터화 토큰과 항목 수
@@ -727,7 +746,11 @@ PC와 모바일 공통입니다.
 >
 > 원본 로어북 JSON ZIP 내보내기와 번역 포함 백업은 별개입니다.<br />소중한 번역 기록은 별도로 백업하셔야 합니다.<br />저는 재번역하면 장땡이라 생각하는 편이긴 합니다.
 
-확장 관리 → 로어북 매니저 → <b>로어북 백업</b>
+확장 관리 → 로어북 매니저 → <b>데이터</b>
+
+<p align="left"><img src="assets/readme/notion-guide/ko/data-settings.webp" alt="데이터 탭의 백업, 원본 파일 내보내기, 초기화" width="440" /></p>
+
+데이터 탭에서 백업, 원본 파일 내보내기, 초기화를 따로 관리할 수 있어요.<br />저장된 백업 목록은 데이터 탭을 열 때 불러옵니다.
 
 #### 백업하기
 
