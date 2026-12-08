@@ -46,7 +46,7 @@ function slothToastTitle(detail = '') {
 
 const EXTENSION_NAME = 'simple-lorebook';
 const translationFallbackLookup = createTranslationFallbackLookup();
-const VERSION = '1.4.85-ambasa.135';
+const VERSION = '1.4.85-ambasa.136';
 const verifiedWorldSaver = createVerifiedWorldSaver({
     read: readServerLorebookForSave,
     list: readServerLorebookNamesForSave,
@@ -740,11 +740,13 @@ function applyMobileDisplaySettings(syncEntries = true) {
     entries.forEach(entry => syncMobileEntryStateBadge(entry, false));
 }
 
-function notify(message, type = 'info', skipInlineStatus = false) {
-    const status = document.getElementById('slb-ai-status');
-    if (status && !skipInlineStatus) status.textContent = message;
+function notify(message, type = 'info', skipInlineStatus = true) {
+    // Only connection/translation-settings actions explicitly opt in to
+    // the connection status line. All other operations use the shared toast.
+    const status = skipInlineStatus ? null : document.getElementById('slb-ai-status');
+    if (status) status.textContent = message;
 
-    if (type === 'progress') toastr.info(message, slothToastTitle(), { timeOut: 2200, extendedTimeOut: 500 });
+    if (type === 'progress' || (type === 'info' && !status)) toastr.info(message, slothToastTitle(), { timeOut: 2200, extendedTimeOut: 500 });
     if (type === 'error') toastr.error(message, slothToastTitle());
     if (type === 'success') toastr.success(message, slothToastTitle(), { timeOut: 2200 });
     if (type === 'warning') toastr.warning(message, slothToastTitle(), { timeOut: 5000 });
@@ -3865,7 +3867,7 @@ function createAIBar() {
                 <details class="slb-settings-card slb-translation-settings" open>
                     <summary><span><i class="fa-solid fa-language" aria-hidden="true"></i> ${uiHtml("번역 설정")}</span><small>${uiHtml("방식 · 지시문")}</small></summary>
                     <div class="slb-settings-card-body">
-                        <section class="slb-settings-group slb-settings-group-help" data-settings-group="translation-basic"><div class="slb-settings-group-heading"><i class="fa-solid fa-language" aria-hidden="true"></i><strong>${uiHtml("번역 설정")}</strong></div><details class="slb-settings-info"><summary aria-label="${uiHtml("번역 설정")}: ${uiHtml("도움말")}"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></summary><div class="slb-settings-info-text"><small>${uiHtml("새 번역에 적용되며 기존 번역의 저장 언어는 유지됩니다.")}</small><small>${uiHtml("언어 배지로 방향을 전환하고, 언어 변경으로 설정한 언어를 적용할 수 있습니다.")}</small></div></details><div class="slb-settings-group-body">
+                        <section class="slb-settings-group slb-settings-group-help" data-settings-group="translation-basic"><div class="slb-settings-group-heading"><i class="fa-solid fa-language" aria-hidden="true"></i><strong>${uiHtml("번역 설정")}</strong></div><button type="button" class="slb-settings-info" aria-label="${uiHtml("번역 설정")}: ${uiHtml("도움말")}" data-slb-help="${uiHtml("새 번역에 적용되며 기존 번역의 저장 언어는 유지됩니다.")}&#10;${uiHtml("언어 배지로 방향을 전환하고, 언어 변경으로 설정한 언어를 적용할 수 있습니다.")}"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></button><div class="slb-settings-group-body">
                         <div class="slb-language-settings">
                             <label class="slb-field"><small>${uiHtml("원문 언어")}</small><select id="slb-source-language" class="text_pole"></select></label>
                             <label class="slb-field"><small>${uiHtml("번역 언어")}</small><select id="slb-target-language" class="text_pole"></select></label>
@@ -3889,7 +3891,7 @@ function createAIBar() {
                 </div>
                 <small id="slb-ai-status" role="status"></small>
                 </div></section>
-                <section class="slb-settings-group slb-settings-group-help" data-settings-group="translation-options"><div class="slb-settings-group-heading"><i class="fa-solid fa-sliders" aria-hidden="true"></i><strong>${uiHtml("번역 옵션")}</strong></div><details class="slb-settings-info"><summary aria-label="${uiHtml("번역 옵션")}: ${uiHtml("도움말")}"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></summary><div class="slb-settings-info-text"><small>${uiHtml("제목·키워드는 읽기용으로 번역되며 실제 발동 설정은 바뀌지 않습니다.")}</small></div></details><div class="slb-settings-group-body">
+                <section class="slb-settings-group slb-settings-group-help" data-settings-group="translation-options"><div class="slb-settings-group-heading"><i class="fa-solid fa-sliders" aria-hidden="true"></i><strong>${uiHtml("번역 옵션")}</strong></div><button type="button" class="slb-settings-info" aria-label="${uiHtml("번역 옵션")}: ${uiHtml("도움말")}" data-slb-help="${uiHtml("제목·키워드는 읽기용으로 번역되며 실제 발동 설정은 바뀌지 않습니다.")}"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></button><div class="slb-settings-group-body">
                 <fieldset class="slb-translation-targets">
                     <legend>${uiHtml("번역할 항목")}</legend>
                     <div class="slb-mobile-display-options">
@@ -3911,7 +3913,7 @@ function createAIBar() {
                 <details class="slb-settings-card slb-advanced-settings">
                     <summary><span><i class="fa-solid fa-sliders" aria-hidden="true"></i> ${uiHtml("화면 · 고급 설정")}</span><small>${uiHtml("표시 · 연동")}</small></summary>
                     <div class="slb-settings-card-body">
-                        <section class="slb-settings-group slb-settings-group-help" data-settings-group="editor-display"><div class="slb-settings-group-heading"><i class="fa-solid fa-display" aria-hidden="true"></i><strong>${uiHtml("화면 설정")}</strong></div><details class="slb-settings-info"><summary aria-label="${uiHtml("화면 설정")}: ${uiHtml("도움말")}"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></summary><div class="slb-settings-info-text"><small>${uiHtml("독립 로어북 서재는 어떤 표시 방식을 선택해도 별도로 열 수 있습니다.")}</small><small>${uiHtml("캐릭터 미선택 시 전체 목록. 로어북 연결은 변경되지 않습니다.")}</small><small>${uiHtml("PC·모바일 공통. 일괄 편집은 선택한 항목의 발동 설정을 함께 수정하며 번역·삭제 선택에도 사용됩니다.")}</small></div></details><div class="slb-settings-group-body">
+                        <section class="slb-settings-group slb-settings-group-help" data-settings-group="editor-display"><div class="slb-settings-group-heading"><i class="fa-solid fa-display" aria-hidden="true"></i><strong>${uiHtml("화면 설정")}</strong></div><button type="button" class="slb-settings-info" aria-label="${uiHtml("화면 설정")}: ${uiHtml("도움말")}" data-slb-help="${uiHtml("독립 로어북 서재는 어떤 표시 방식을 선택해도 별도로 열 수 있습니다.")}&#10;${uiHtml("캐릭터 미선택 시 전체 목록. 로어북 연결은 변경되지 않습니다.")}&#10;${uiHtml("PC·모바일 공통. 일괄 편집은 선택한 항목의 발동 설정을 함께 수정하며 번역·삭제 선택에도 사용됩니다.")}"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></button><div class="slb-settings-group-body">
                         <fieldset class="slb-manager-mode-settings">
                             <legend>${uiHtml("실리태번 로어북 화면 표시 방식")}</legend>
                             <div class="slb-manager-mode-options">
@@ -3946,7 +3948,7 @@ function createAIBar() {
                     
                 </div>
                         </div></section>
-                        <section class="slb-settings-group slb-settings-group-help" data-settings-group="standalone-library"><div class="slb-settings-group-heading"><i class="fa-solid fa-book-open" aria-hidden="true"></i><strong>${uiHtml("독립 로어북 매니저 · 서재")}</strong></div><details class="slb-settings-info"><summary aria-label="${uiHtml("독립 로어북 매니저 · 서재")}: ${uiHtml("도움말")}"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></summary><div class="slb-settings-info-text"><small>${uiHtml("로어북별로 일반·기억·세계관·인물록을 선택할 수 있습니다. 이 선택은 원본 로어북과 AI 발동에 영향을 주지 않습니다.")}</small></div></details><div class="slb-settings-group-body">
+                        <section class="slb-settings-group slb-settings-group-help" data-settings-group="standalone-library"><div class="slb-settings-group-heading"><i class="fa-solid fa-book-open" aria-hidden="true"></i><strong>${uiHtml("독립 로어북 매니저 · 서재")}</strong></div><button type="button" class="slb-settings-info" aria-label="${uiHtml("독립 로어북 매니저 · 서재")}: ${uiHtml("도움말")}" data-slb-help="${uiHtml("로어북별로 일반·기억·세계관·인물록을 선택할 수 있습니다. 이 선택은 원본 로어북과 AI 발동에 영향을 주지 않습니다.")}"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></button><div class="slb-settings-group-body">
                         <fieldset class="slb-library-settings">
                             <legend class="slb-settings-sr-only">${uiHtml("독립 로어북 매니저 · 서재")}</legend>
                             <button type="button" id="slb-open-library" class="menu_button"><i class="fa-solid fa-book-open"></i> ${uiHtml("독립 서재 열기")}</button>
@@ -3958,7 +3960,7 @@ function createAIBar() {
                 <details class="slb-settings-card slb-backup-settings slb-data-settings">
                     <summary><span><i class="fa-solid fa-box-archive" aria-hidden="true"></i> ${uiHtml("데이터 관리")}</span></summary>
                     <div class="slb-backup-body">
-                        <section class="slb-settings-group slb-settings-group-help" data-settings-group="backup"><div class="slb-settings-group-heading"><i class="fa-solid fa-box-archive" aria-hidden="true"></i><strong>${uiHtml("로어북 백업")}</strong><small id="slb-backup-count">${uiHtml("열어서 확인")}</small></div><details class="slb-settings-info"><summary aria-label="${uiHtml("로어북 백업")}: ${uiHtml("도움말")}"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></summary><div class="slb-settings-info-text"><small>${uiHtml("백업은 이 브라우저에만 저장됩니다. 자동 백업을 켜면 로어북 열기·수정 시 백업하며, 모든 로어북을 합쳐 최근 20개를 보관합니다.")}</small></div></details><div class="slb-settings-group-body">
+                        <section class="slb-settings-group slb-settings-group-help" data-settings-group="backup"><div class="slb-settings-group-heading"><i class="fa-solid fa-box-archive" aria-hidden="true"></i><strong>${uiHtml("로어북 백업")}</strong><small id="slb-backup-count">${uiHtml("열어서 확인")}</small></div><button type="button" class="slb-settings-info" aria-label="${uiHtml("로어북 백업")}: ${uiHtml("도움말")}" data-slb-help="${uiHtml("백업은 이 브라우저에만 저장됩니다. 자동 백업을 켜면 로어북 열기·수정 시 백업하며, 모든 로어북을 합쳐 최근 20개를 보관합니다.")}"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></button><div class="slb-settings-group-body">
                         <div class="slb-backup-toolbar">
                             <label><input type="checkbox" id="slb-auto-backup-enabled"> ${uiHtml("로어북 자동 백업")}</label>
                             <div class="slb-backup-toolbar-actions">
@@ -3971,7 +3973,7 @@ function createAIBar() {
                         <button type="button" id="slb-backup-clear" class="menu_button slb-backup-clear"><i class="fa-solid fa-trash-can" aria-hidden="true"></i> ${uiHtml("저장된 백업 모두 삭제")}</button>
                         <div id="slb-backup-list" class="slb-backup-list"></div>
                         </div></section>
-                        <section class="slb-settings-group slb-settings-group-help" data-settings-group="export"><div class="slb-settings-group-heading"><i class="fa-solid fa-file-zipper" aria-hidden="true"></i><strong>${uiHtml("로어북 원본 파일 내보내기")}</strong></div><details class="slb-settings-info"><summary aria-label="${uiHtml("로어북 원본 파일 내보내기")}: ${uiHtml("도움말")}"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></summary><div class="slb-settings-info-text"><small>${uiHtml("로어북 원본 JSON을 ZIP으로 저장합니다. 위의 백업 내보내기와는 별개입니다.")}</small></div></details><div class="slb-settings-group-body">
+                        <section class="slb-settings-group slb-settings-group-help" data-settings-group="export"><div class="slb-settings-group-heading"><i class="fa-solid fa-file-zipper" aria-hidden="true"></i><strong>${uiHtml("로어북 원본 파일 내보내기")}</strong></div><button type="button" class="slb-settings-info" aria-label="${uiHtml("로어북 원본 파일 내보내기")}: ${uiHtml("도움말")}" data-slb-help="${uiHtml("로어북 원본 JSON을 ZIP으로 저장합니다. 위의 백업 내보내기와는 별개입니다.")}"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></button><div class="slb-settings-group-body">
                         <div class="slb-lorebook-export-section">
                             <div class="slb-lorebook-export-tools">
                                 <button type="button" id="slb-export-selected-lorebooks" class="menu_button"><i class="fa-solid fa-list-check" aria-hidden="true"></i> ${uiHtml("여러 로어북 선택 내보내기")}</button>
@@ -3979,7 +3981,7 @@ function createAIBar() {
                             </div>
                         </div>
                         </div></section>
-                        <section class="slb-settings-group slb-settings-group-help" data-settings-group="data"><div class="slb-settings-group-heading"><i class="fa-solid fa-broom" aria-hidden="true"></i><strong>${uiHtml("데이터 초기화")}</strong></div><details class="slb-settings-info"><summary aria-label="${uiHtml("데이터 초기화")}: ${uiHtml("도움말")}"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></summary><div class="slb-settings-info-text"><small>${uiHtml("Termux에서 폴더를 직접 지울 때는 코드가 실행되지 않으므로, 먼저 ‘전체 데이터 초기화’를 눌러주세요.")}</small></div></details><div class="slb-settings-group-body">
+                        <section class="slb-settings-group slb-settings-group-help" data-settings-group="data"><div class="slb-settings-group-heading"><i class="fa-solid fa-broom" aria-hidden="true"></i><strong>${uiHtml("데이터 초기화")}</strong></div><button type="button" class="slb-settings-info" aria-label="${uiHtml("데이터 초기화")}: ${uiHtml("도움말")}" data-slb-help="${uiHtml("Termux에서 폴더를 직접 지울 때는 코드가 실행되지 않으므로, 먼저 ‘전체 데이터 초기화’를 눌러주세요.")}"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></button><div class="slb-settings-group-body">
                         <small>${uiHtml("번역본 초기화는 읽기용 번역 기록만, 백업 초기화는 이 브라우저의 보관본만 삭제합니다. 전체 데이터 초기화는 확장 설정·번역·백업·캐시를 삭제합니다. 실제 로어북은 유지합니다.")}</small>
                         <div class="slb-data-actions">
                             <button type="button" id="slb-clear-translations" class="menu_button"><i class="fa-solid fa-language"></i> ${uiHtml("번역본 초기화")}</button>
@@ -3993,6 +3995,22 @@ function createAIBar() {
         </div>`;
 
     container.append(bar);
+    // Reuse the editor's single on-demand tooltip for all settings help.
+    bar.addEventListener('click', event => {
+        const icon = event.target.closest?.('.slb-settings-info');
+        if (!icon) return;
+        if (activeLoreHelpIcon === icon) closeLoreInfoTooltip();
+        else showLoreInfoTooltip(icon);
+    });
+    bar.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && bar.contains(activeLoreHelpIcon)) {
+            event.preventDefault();
+            closeLoreInfoTooltip();
+        }
+    });
+    bar.addEventListener('focusout', event => {
+        if (event.target === activeLoreHelpIcon && bar.contains(activeLoreHelpIcon)) closeLoreInfoTooltip();
+    });
     bar.querySelector('#slb-quick-options-host')?.append(createQuickTranslationOptions());
     updateBulkTranslationStatus();
     fillProfileSelect();
@@ -4014,7 +4032,7 @@ function createAIBar() {
         locale: typeof getCurrentLocale === 'function' ? getCurrentLocale() : 'en',
         labels: { auto: uiText("실리태번 설정 언어"), custom: uiText("직접 입력"), invalid: uiText("올바른 언어 이름과 코드를 입력하세요."), same: uiText("서로 다른 두 언어를 선택하세요.") },
         onSave: () => { saveSettings(); refreshUnassignedEntryLanguages(); },
-        onError: message => notify(message, 'warning'),
+        onError: message => notify(message, 'warning', false),
     });
     const provider = document.getElementById('slb-provider');
     const hideSource = document.getElementById('slb-hide-translated-source');
@@ -4113,19 +4131,19 @@ function createAIBar() {
         syncProviderUI();
         notify(provider.value === 'google'
             ? '번역과 원문 부분 반영에 구글 번역(무료)을 사용합니다. AI 수정·키워드 추천만 전용 프로필이 필요합니다.'
-            : '번역에 AI 전용 연결 프로필을 사용합니다.');
+            : '번역에 AI 전용 연결 프로필을 사용합니다.', 'info', false);
     });
     profile.addEventListener('change', () => {
         settings.profileId = profile.value;
         saveSettingsDebounced();
-        notify(profile.value ? uiText("로어북 AI 전용 프로필이 저장되었습니다.") : uiText("전용 프로필을 선택해주세요."));
+        notify(profile.value ? uiText("로어북 AI 전용 프로필이 저장되었습니다.") : uiText("전용 프로필을 선택해주세요."), 'info', false);
     });
     outputTokens.addEventListener('change', () => {
         const value = normalizeAIOutputTokens(outputTokens.value);
         outputTokens.value = String(value);
         settings.aiOutputTokens = value;
         saveSettingsDebounced();
-        notify(uiText("AI 출력 토큰을 {0}으로 저장했습니다.", value.toLocaleString()));
+        notify(uiText("AI 출력 토큰을 {0}으로 저장했습니다.", value.toLocaleString()), 'info', false);
     });
     autoBackupEnabled.addEventListener('change', () => {
         settings.autoBackupEnabled = autoBackupEnabled.checked;
@@ -4268,16 +4286,16 @@ function createAIBar() {
             if (getSettings().translationProvider === 'google') {
                 const sample = await googleTranslate('Hello, world.', resolveConfiguredLorePair(getSettings(), getCurrentLocale()).translationLanguage);
                 if (!sample.trim()) throw new Error('구글 번역 응답이 비어 있습니다.');
-                notify(uiText("구글 번역 연결 성공 · 예시: {0}", sample.trim().slice(0, 40)), 'success');
+                notify(uiText("구글 번역 연결 성공 · 예시: {0}", sample.trim().slice(0, 40)), 'success', false);
             } else {
                 // 실제 번역과 같은 출력 토큰 설정을 사용한다. 최신 사고형 모델은
                 // 16토큰 테스트 요청 자체를 잘못된 요청으로 거부할 수 있다.
                 const answer = await requestWithProfile('Reply with exactly: OK');
                 if (!/^OK\b/i.test(answer)) throw new Error('프로필 응답 형식이 예상과 다릅니다.');
-                notify(uiText("전용 프로필 연결 성공 · 메인 연결 프로필은 변경되지 않았습니다."), 'success');
+                notify(uiText("전용 프로필 연결 성공 · 메인 연결 프로필은 변경되지 않았습니다."), 'success', false);
             }
         } catch (error) {
-            notify(error.message ? uiText("오류 상세: {0}", uiText(error.message)) : uiText("연결 테스트에 실패했습니다."), 'error');
+            notify(error.message ? uiText("오류 상세: {0}", uiText(error.message)) : uiText("연결 테스트에 실패했습니다."), 'error', false);
         } finally {
             button.disabled = false;
         }
@@ -4293,7 +4311,7 @@ function createQuickTranslationOptions() {
         options = createElement('div', 'slb-quick-options');
         options.id = 'slb-quick-options';
         options.innerHTML = `
-            <section class="slb-settings-group slb-settings-group-help" data-settings-group="bulk-translation"><div class="slb-settings-group-heading"><i class="fa-solid fa-layer-group" aria-hidden="true"></i><strong>${uiHtml("로어북 단위 번역")}</strong></div><details class="slb-settings-info"><summary aria-label="${uiHtml("로어북 단위 번역")}: ${uiHtml("도움말")}"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></summary><div class="slb-settings-info-text"><small>${uiHtml("로어북을 하나 이상 선택해 미번역 항목만 번역하거나 전체 재번역을 진행합니다.")}</small></div></details><div class="slb-settings-group-body">
+            <section class="slb-settings-group slb-settings-group-help" data-settings-group="bulk-translation"><div class="slb-settings-group-heading"><i class="fa-solid fa-layer-group" aria-hidden="true"></i><strong>${uiHtml("로어북 단위 번역")}</strong></div><button type="button" class="slb-settings-info" aria-label="${uiHtml("로어북 단위 번역")}: ${uiHtml("도움말")}" data-slb-help="${uiHtml("로어북을 하나 이상 선택해 미번역 항목만 번역하거나 전체 재번역을 진행합니다.")}"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></button><div class="slb-settings-group-body">
             <div class="slb-bulk-action">
                 <button type="button" class="menu_button slb-translate-book" id="slb-translate-book"><i class="fa-solid fa-layer-group" aria-hidden="true"></i><span>${uiHtml("로어북 일괄 번역")}</span></button>
                 <small class="slb-bulk-status" id="slb-bulk-status" role="status"></small>
@@ -7953,6 +7971,7 @@ function showLoreInfoTooltip(icon) {
     activeLoreHelpIcon = icon;
     icon.setAttribute('aria-describedby', 'slb-lore-tooltip');
     if (activeLoreHelpTooltip.textContent !== help) activeLoreHelpTooltip.textContent = help;
+    activeLoreHelpTooltip.classList.toggle('slb-settings-help-tooltip', icon.classList.contains('slb-settings-info'));
     // Measure once per user interaction, never in the render/update loop.
     const trigger = icon.getBoundingClientRect();
     const bubble = activeLoreHelpTooltip.getBoundingClientRect();

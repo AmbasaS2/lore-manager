@@ -53,7 +53,8 @@ test('settings tabs preserve controls and user data; connected filter is managed
         const applyMobileDisplaySettings=()=>{};
         const renderBackupList=()=>{backupReads++};
     `;
-    w.eval(stubs + '\n' + productionFunction('initializeSettingsTabs') + '\n' + productionFunction('createAIBar') + '\n'
+    w.eval(stubs + '\nlet activeLoreHelpIcon=null,activeLoreHelpTooltip=null;\n' +
+        ['closeLoreInfoTooltip','dismissLoreHelpOnOutside','showLoreInfoTooltip','initializeSettingsTabs','createAIBar'].map(productionFunction).join('\n') + '\n'
         + 'window.makePanel=createAIBar; window.getCounters=()=>({settings,saves,filterSync,backupReads,bulkResets});');
     try {
         w.makePanel();
@@ -78,13 +79,31 @@ test('settings tabs preserve controls and user data; connected filter is managed
         assert.ok(group('export').querySelector('#slb-export-all-lorebooks'));
         assert.ok(group('data').querySelector('#slb-reset-extension'));
         for (const info of root.querySelectorAll('.slb-settings-info')) {
-            assert.equal(info.open,false,'help is hidden by default');
-            assert.ok(info.querySelector('summary[aria-label]'));
+            assert.equal(info.tagName,'BUTTON');
+            assert.equal(info.type,'button');
+            assert.ok(info.getAttribute('aria-label'));
+            assert.ok(info.dataset.slbHelp);
+            assert.equal(info.textContent.trim(),'','help is not inline content');
         }
+        assert.equal(root.querySelector('.slb-settings-info-text'),null);
+        assert.equal(w.document.querySelector('.slb-lore-tooltip'),null);
         assert.equal(root.querySelector('#slb-ai-status').textContent,'');
+        const help=group('translation-basic').querySelector('.slb-settings-info');
+        help.click();
+        assert.ok(w.document.body.querySelector(':scope > .slb-lore-tooltip.slb-settings-help-tooltip'));
+        assert.equal(help.getAttribute('aria-describedby'),'slb-lore-tooltip');
+        assert.match(w.document.getElementById('slb-lore-tooltip').textContent,/기존 번역/);
+        help.click();
+        assert.equal(w.document.getElementById('slb-lore-tooltip'),null);
+        help.click();
+        help.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+        assert.equal(w.document.getElementById('slb-lore-tooltip'),null);
+        help.click();
+        w.document.body.dispatchEvent(new w.Event('pointerdown',{bubbles:true}));
+        assert.equal(w.document.getElementById('slb-lore-tooltip'),null);
         assert.equal(root.querySelector('.slb-language-help'),null);
         assert.equal(root.querySelector('.slb-ai-note'),null);
-        assert.match(group('translation-options').querySelector('.slb-settings-info').textContent,/읽기용/);
+        assert.match(group('translation-options').querySelector('.slb-settings-info').dataset.slbHelp,/읽기용/);
         const tabs=[...root.querySelectorAll('[role="tab"]')];
         const panels=[...root.querySelectorAll('[role="tabpanel"]')];
         assert.equal(tabs.length,3);
@@ -211,5 +230,26 @@ test('unavailable AI connection never erases saved profile', () => {
         assert.equal(w.read().settings.profileId,'persist-profile');
         assert.equal(w.document.getElementById('slb-profile').value,'persist-profile');
         assert.equal(w.read().writes,0);
+    } finally {w.close();}
+});
+
+test('shared notifications do not write unrelated actions into translation connection status', () => {
+    const dom=makeDOM('<small id="slb-ai-status"></small>');
+    const w=dom.window;
+    w.eval(`const calls=[]; const slothToastTitle=()=> 'test';
+        const toastr=Object.fromEntries(['info','success','warning','error'].map(type=>[type,(message)=>calls.push([type,message])]));
+        ${productionFunction('notify')}
+        window.send=notify; window.calls=calls;`);
+    try {
+        const status=w.document.getElementById('slb-ai-status');
+        w.send('connection ok','success',false);
+        assert.equal(status.textContent,'connection ok');
+        w.send('display mode changed','success');
+        w.send('backup disabled');
+        w.send('backup failed','error');
+        assert.equal(status.textContent,'connection ok');
+        assert.deepEqual(JSON.parse(JSON.stringify(w.calls)),[['success','connection ok'],['success','display mode changed'],['info','backup disabled'],['error','backup failed']]);
+        w.send('connection failed','error',false);
+        assert.equal(status.textContent,'connection failed');
     } finally {w.close();}
 });

@@ -120,8 +120,10 @@ test('bulk translation has one persistent progress area, explicit cancel label a
   assert.equal(w.api.getToasts()[0][2],'🦥 게으름뱅이 로어북 매니저');
   assert.equal(label.textContent,'로어북 일괄 번역');
   assert.equal(button.disabled,false);
-  w.api.notify('연결 테스트 성공','success');
-  assert.equal(profile.textContent,'연결 테스트 성공','other status notifications keep original behavior');
+  w.api.notify('로어북 매니저 통합 화면으로 전환되었습니다.','success');
+  assert.equal(profile.textContent,'AI 프로필 연결됨','unrelated success notifications must not overwrite the connection status');
+  w.api.notify('연결 테스트 성공','success',false);
+  assert.equal(profile.textContent,'연결 테스트 성공','connection-specific notifications explicitly update connection status');
  }finally{w.close();}
 });
 
