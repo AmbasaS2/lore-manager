@@ -49,7 +49,7 @@ The illustrations use example data and the extension's UI rendered at mobile wid
 
 #### Display / advanced settings
 
-The settings panel has four tabs: Translation, Display, Backup and Data. Translation includes language and connection settings. Display includes editor modes and the standalone library. Backup lists are loaded only when the Backup tab is selected.
+The settings panel has three tabs: Translation, Display and Data. Translation includes language and connection settings. Display includes editor modes and the standalone library. Data groups backups, original lorebook exports and data reset into separate sections. Backup lists are loaded only when the Data tab is selected.
 
 Extensions settings → Lorebook Manager → Display
 
@@ -473,7 +473,7 @@ https://github.com/AmbasaS2/lore-manager
 
 #### 화면/고급 설정
 
-설정창은 번역, 화면, 백업, 데이터 탭으로 나뉩니다. 번역에는 언어와 연결 설정이, 화면에는 편집기 모드와 독립서재 설정이 있습니다. 백업 목록은 백업 탭을 선택했을 때만 불러옵니다.
+설정창은 번역, 화면, 데이터 탭으로 나뉩니다. 번역에는 언어와 연결 설정이, 화면에는 편집기 모드와 독립서재 설정이 있습니다. 데이터에서는 백업, 원본 파일 내보내기, 초기화를 각각의 영역에서 관리합니다. 백업 목록은 데이터 탭을 선택했을 때만 불러옵니다.
 
 확장 관리 → 로어북 매니저 → 화면
 

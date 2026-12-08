@@ -46,7 +46,7 @@ function slothToastTitle(detail = '') {
 
 const EXTENSION_NAME = 'simple-lorebook';
 const translationFallbackLookup = createTranslationFallbackLookup();
-const VERSION = '1.4.85-ambasa.134';
+const VERSION = '1.4.85-ambasa.135';
 const verifiedWorldSaver = createVerifiedWorldSaver({
     read: readServerLorebookForSave,
     list: readServerLorebookNamesForSave,
@@ -3790,8 +3790,7 @@ function initializeSettingsTabs(bar) {
     const categories = [
         ['translation', '번역', '.slb-translation-settings'],
         ['display', '화면', '.slb-advanced-settings'],
-        ['backup', '백업', '.slb-backup-settings'],
-        ['data', '데이터', '.slb-data-settings'],
+        ['data', '데이터', '.slb-backup-settings'],
     ];
     const panels = categories.map(([, , selector]) => content.querySelector(selector));
     if (panels.some(panel => !panel)) return false;
@@ -3811,10 +3810,11 @@ function initializeSettingsTabs(bar) {
         tablist.append(tab);
         return tab;
     });
+    const dataIndex = categories.findIndex(([name]) => name === 'data');
     let activeIndex = -1;
     function activate(index) {
         if (index === activeIndex) return;
-        if (activeIndex === 2) state.backupRenderRunId++;
+        if (activeIndex === dataIndex) state.backupRenderRunId++;
         activeIndex = index;
         tabs.forEach((tab, position) => {
             const active = position === index;
@@ -3823,7 +3823,7 @@ function initializeSettingsTabs(bar) {
             panels[position].hidden = !active;
             panels[position].open = active;
         });
-        if (index === 2) void renderBackupList();
+        if (index === dataIndex) void renderBackupList();
     }
     tablist.addEventListener('click', event => {
         const index = tabs.indexOf(event.target.closest('.slb-settings-tab'));
@@ -3955,8 +3955,8 @@ function createAIBar() {
                         </div></section>
                     </div>
                 </details>
-                <details class="slb-settings-card slb-backup-settings">
-                    <summary><span><i class="fa-solid fa-box-archive" aria-hidden="true"></i> ${uiHtml("로어북 백업")}</span></summary>
+                <details class="slb-settings-card slb-backup-settings slb-data-settings">
+                    <summary><span><i class="fa-solid fa-box-archive" aria-hidden="true"></i> ${uiHtml("데이터 관리")}</span></summary>
                     <div class="slb-backup-body">
                         <section class="slb-settings-group slb-settings-group-help" data-settings-group="backup"><div class="slb-settings-group-heading"><i class="fa-solid fa-box-archive" aria-hidden="true"></i><strong>${uiHtml("로어북 백업")}</strong><small id="slb-backup-count">${uiHtml("열어서 확인")}</small></div><details class="slb-settings-info"><summary aria-label="${uiHtml("로어북 백업")}: ${uiHtml("도움말")}"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></summary><div class="slb-settings-info-text"><small>${uiHtml("백업은 이 브라우저에만 저장됩니다. 자동 백업을 켜면 로어북 열기·수정 시 백업하며, 모든 로어북을 합쳐 최근 20개를 보관합니다.")}</small></div></details><div class="slb-settings-group-body">
                         <div class="slb-backup-toolbar">
@@ -3979,12 +3979,7 @@ function createAIBar() {
                             </div>
                         </div>
                         </div></section>
-                    </div>
-                </details>
-                <details class="slb-settings-card slb-data-settings">
-                    <summary><span><i class="fa-solid fa-broom" aria-hidden="true"></i> ${uiHtml("데이터 관리")}</span></summary>
-                    <div class="slb-data-body">
-                        <section class="slb-settings-group slb-settings-group-help" data-settings-group="data"><div class="slb-settings-group-heading"><i class="fa-solid fa-broom" aria-hidden="true"></i><strong>${uiHtml("데이터 관리")}</strong></div><details class="slb-settings-info"><summary aria-label="${uiHtml("데이터 관리")}: ${uiHtml("도움말")}"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></summary><div class="slb-settings-info-text"><small>${uiHtml("Termux에서 폴더를 직접 지울 때는 코드가 실행되지 않으므로, 먼저 ‘전체 데이터 초기화’를 눌러주세요.")}</small></div></details><div class="slb-settings-group-body">
+                        <section class="slb-settings-group slb-settings-group-help" data-settings-group="data"><div class="slb-settings-group-heading"><i class="fa-solid fa-broom" aria-hidden="true"></i><strong>${uiHtml("데이터 초기화")}</strong></div><details class="slb-settings-info"><summary aria-label="${uiHtml("데이터 초기화")}: ${uiHtml("도움말")}"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></summary><div class="slb-settings-info-text"><small>${uiHtml("Termux에서 폴더를 직접 지울 때는 코드가 실행되지 않으므로, 먼저 ‘전체 데이터 초기화’를 눌러주세요.")}</small></div></details><div class="slb-settings-group-body">
                         <small>${uiHtml("번역본 초기화는 읽기용 번역 기록만, 백업 초기화는 이 브라우저의 보관본만 삭제합니다. 전체 데이터 초기화는 확장 설정·번역·백업·캐시를 삭제합니다. 실제 로어북은 유지합니다.")}</small>
                         <div class="slb-data-actions">
                             <button type="button" id="slb-clear-translations" class="menu_button"><i class="fa-solid fa-language"></i> ${uiHtml("번역본 초기화")}</button>

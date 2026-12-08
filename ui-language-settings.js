@@ -1,5 +1,6 @@
 // Extension-authored UI only. Korean source strings map to en, ja, zh-CN, zh-TW and es. Missing variants fall back to English.
 export const SETTINGS_UI = Object.freeze({
+  "데이터 초기화": ["Reset data","データの初期化","重置数据","重設資料","Restablecer datos"],
   "화면 설정": ["Display settings","表示設定","显示设置","顯示設定","Ajustes de pantalla"],
   "번역 옵션": ["Translation options","翻訳オプション","翻译选项","翻譯選項","Opciones de traducción"],
   "도움말": ["Help","ヘルプ","帮助","說明","Ayuda"],
