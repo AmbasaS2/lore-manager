@@ -2112,8 +2112,8 @@
     padding: 5px;
     border: 1px solid var(--SmartThemeBorderColor, var(--slb-border));
     border-radius: 7px;
-    background: var(--SmartThemeBackgroundColor, var(--slb-surface));
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+    background: var(--SmartThemeBlurTintColor, var(--SmartThemeChatTintColor));
+    box-shadow: 0 4px 12px var(--SmartThemeShadowColor, transparent);
     color: var(--SmartThemeBodyColor, inherit);
 }
 #WorldInfo.slb-active .slb-filter-option {
@@ -4122,7 +4122,7 @@
     z-index: 9999;
     border: 1px solid var(--SmartThemeBorderColor, currentColor);
     border-radius: 7px;
-    background: var(--SmartThemeBlurTintColor, var(--SmartThemeBackgroundColor, #fff));
+    background: var(--SmartThemeBlurTintColor, var(--SmartThemeChatTintColor));
     color: var(--SmartThemeBodyColor, inherit);
 }
 #slb-strategy-picker.slb-picker-up {
@@ -4452,16 +4452,16 @@
     box-sizing: border-box;
     max-width: min(320px, calc(100vw - 16px));
     padding: 8px 10px;
-    border: 1px solid var(--SmartThemeBorderColor, #888);
+    border: 1px solid var(--SmartThemeBorderColor, currentColor);
     border-radius: 7px;
-    background: var(--SmartThemeBackgroundColor, #fff);
-    color: var(--SmartThemeBodyColor, #222);
+    background: var(--SmartThemeBlurTintColor, var(--SmartThemeChatTintColor));
+    color: var(--SmartThemeBodyColor, inherit);
     font-size: clamp(12px, 0.92rem, 14px);
     line-height: 1.45;
     white-space: normal;
     overflow-wrap: anywhere;
     pointer-events: none;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.13);
+    box-shadow: 0 2px 8px var(--SmartThemeShadowColor, transparent);
 }
 
 /* The native card already has .wi-card-entry styling. Avoid layering
