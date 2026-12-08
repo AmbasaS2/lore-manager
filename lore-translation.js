@@ -51,29 +51,239 @@ export function buildLoreTranslationPrompt({
     return rules.join('\n');
 }
 
-function immutableTokens(value) {
-    return [...String(value).matchAll(
-        /\{\{[^{}\r\n]*\}\}|<\/?[A-Za-z][^>\r\n]*>|https?:\/\/[^\s<>"'\x60]+|\x60{3,}|\x60[^\x60\r\n]+\x60/gu
-    )].map(match=>match[0]);
+// Protect source-authored data before the model sees it. These are transient
+// per-request anchors, not cached state or a second translation pipeline.
+const LORE_LITERAL_PATTERN = /\{\{[^{}\r\n]*\}\}|<!--[\s\S]*?-->|<(?:code|pre|script|style|textarea)\b[^>]*>[\s\S]*?<\/(?:code|pre|script|style|textarea)\s*>|<\/?[A-Za-z][^>\r\n]*>|https?:\/\/[^\s<>"'\x60]+|\x60+[^\x60\r\n]+\x60+/giu;
+const LORE_NUMBER_PATTERN = /[+\-−]?\d+(?:[.,:\/-]\d+)*/gu;
+const LORE_LINE_PREFIX = /^[ \t]*(#{1,6}[ \t]+|[-*+][ \t]+|\d+[.)][ \t]+|>[ \t]+)/u;
+const LORE_OUTPUT_WRAPPER = /^(?:Translation|Translated text|번역(?:문)?|Here is (?:the )?translation)\s*[:：][ \t]*/iu;
+
+function literalSpans(value) {
+    const text = String(value ?? '');
+    const spans = [];
+    let fence = null;
+    for (const match of text.matchAll(/^[ \t]*(\x60{3,}|~{3,})([^\r\n]*)(?:\r\n|\n|\r|$)/gm)) {
+        if (!fence) fence = { start: match.index, marker: match[1] };
+        else if (match[1][0] === fence.marker[0] && match[1].length >= fence.marker.length && !match[2].trim()) {
+            spans.push({start:fence.start,end:match.index + match[0].length,type:'literal'});
+            fence = null;
+        }
+    }
+    if (fence) spans.push({start:fence.start,end:text.length,type:'literal'});
+    for (const match of text.matchAll(LORE_LITERAL_PATTERN)) {
+        spans.push({start:match.index,end:match.index + match[0].length,type:'literal'});
+    }
+    spans.sort((a,b)=>a.start-b.start||b.end-a.end);
+    const result=[];
+    for(const span of spans){
+        const last=result.at(-1);
+        if(last && span.start<last.end) last.end=Math.max(last.end,span.end);
+        else result.push({...span});
+    }
+    return result;
 }
-const numbers = text => [...String(text).matchAll(/\d+(?:[.,:\/-]\d+)*/gu)].map(match=>match[0]);
+function outsideLiterals(value) {
+    const text=String(value??'');
+    let result='',at=0;
+    for(const span of literalSpans(text)){
+        result+=text.slice(at,span.start)+text.slice(span.start,span.end).replace(/[^\r\n]/g,' ');
+        at=span.end;
+    }
+    return result+text.slice(at);
+}
+function immutableTokens(value) {
+    const text=String(value??'');
+    // Fence bodies are data too, not just the three backticks.
+    return literalSpans(text).map(({start,end})=>text.slice(start,end).replace(/\r\n/g,'\n').replace(/\r/g,'\n'));
+}
+function numericLines(value) {
+    return outsideLiterals(String(value??'').replace(/[０-９＋－，．：／]/g,ch=>ch.normalize('NFKC')))
+        .split(/\r\n|\n|\r/).map(line=>[...line.matchAll(LORE_NUMBER_PATTERN)].map(m=>m[0].replaceAll('−','-')).sort());
+}
+function sameLoreNumbers(source,output) {
+    const a=numericLines(source),b=numericLines(output);
+    // Word order can change across languages. Preserve exact numeric values
+    // and multiplicity within a line; never move them between aligned lines.
+    // When line structure differs, report that independently and still check
+    // global numeric inventory rather than inventing line correspondence.
+    const same=(x,y)=>JSON.stringify(x)===JSON.stringify(y);
+    if(a.length===b.length)return same(a,b);
+    return same(a.flat().sort(),b.flat().sort());
+}
 const punctuation = text => ({
-    bold:(String(text).match(/\*\*/gu)||[]).length,
-    ellipsis:(String(text).match(/…/gu)||[]).length,
-    tripleDots:(String(text).match(/\.{3}/gu)||[]).length,
+    bold:(outsideLiterals(text).match(/\*\*/gu)||[]).length,
+    ellipsis:(outsideLiterals(text).match(/…|\.{3}/gu)||[]).length,
 });
 const lineMarkers=text=>String(text).split(/\r\n|\n|\r/).map(line=>{
-    const match=line.match(/^[ \t]*(#{1,6}\s+|[-*+]\s+|\d+[.)]\s+|>\s+)/u);
+    const match=line.match(LORE_LINE_PREFIX);
     return match?.[1]?.replace(/\d+/gu,'#')||'';
 });
+
+export const LORE_ANCHOR_RULE = 'Copy each ⟦SLB_…⟧ anchor exactly once, unchanged, in its own field. Anchors encode original machine values or formatting; keep them beside their corresponding translated text. Numeric anchors show the original value after a colon. Newline anchors preserve original line breaks. Never translate, explain or invent anchors.';
+
+export function prepareLoreTranslation(value,field='content') {
+    const source=String(value??'');
+    const core=source.trim();
+    if(!core)return {source,promptSource:source,anchors:[]};
+    let hash=2166136261;
+    const identity=field+'\0'+core;
+    for(let i=0;i<identity.length;i++) hash=Math.imul(hash^identity.charCodeAt(i),16777619)>>>0;
+    let family='SLB_'+hash.toString(36)+'_';
+    while(source.includes(family))family+='x';
+    const literals=literalSpans(core);
+    const candidates=[...literals];
+    const add=(start,end,type)=>candidates.push({start,end,type});
+    for(const match of core.matchAll(/(?:\r\n|\n|\r)(?:[ \t]*(?:\r\n|\n|\r))*/g))add(match.index,match.index+match[0].length,'line');
+    for(const match of core.matchAll(/^[ \t]*(?:#{1,6}[ \t]+|[-*+][ \t]+|\d+[.)][ \t]+|>[ \t]+)/gm))add(match.index,match.index+match[0].length,'format');
+    for(const match of core.matchAll(/(\*{1,3}|_{1,2}|~~)(?=\S)([^\r\n]*?\S)\1/g)){
+        const width=match[1].length;
+        add(match.index,match.index+width,'format');
+        add(match.index+match[0].length-width,match.index+match[0].length,'format');
+    }
+    for(const match of core.matchAll(/…|\.{3}/gu))add(match.index,match.index+match[0].length,'format');
+    for(const match of core.matchAll(LORE_NUMBER_PATTERN))add(match.index,match.index+match[0].length,'number');
+    if(field==='comment'||field==='key'||field==='keysecondary'){
+        const separators=field==='comment'?/\|/g:/[,;]/g;
+        for(const match of core.matchAll(separators))add(match.index,match.index+match[0].length,'format');
+    }
+    // Literal spans win over any embedded marker or number. Remaining spans
+    // are non-overlapping; reserve a bounded budget rather than tokenize
+    // every word or create a request for every line.
+    const priority={literal:0,line:1,format:2,number:3};
+    candidates.sort((a,b)=>priority[a.type]-priority[b.type]||a.start-b.start||b.end-a.end);
+    const chosen=[];
+    let expansion=0;
+    const maxExpansion=Math.min(1200,Math.max(200,Math.ceil(core.length*0.18)));
+    for(const span of candidates){
+        if(chosen.length>=96)break;
+        if(chosen.some(x=>span.start<x.end&&span.end>x.start))continue;
+        const raw=core.slice(span.start,span.end);
+        // Numeric values and short macros remain visible for grammar and
+        // referents; long machine spans are held entirely outside the model.
+        const visible=span.type==='number'||(span.type==='literal'&&/^\{\{[^{}]{1,32}\}\}$/.test(raw))?':'+raw:'';
+        const token='⟦'+family+chosen.length.toString(36)+visible+'⟧';
+        const cost=Math.max(0,token.length-raw.length);
+        if(expansion+cost>maxExpansion)continue;
+        expansion+=cost;
+        chosen.push({...span,raw,token});
+    }
+    chosen.sort((a,b)=>a.start-b.start);
+    let promptSource='',cursor=0,allLineBoundariesProtected=true;
+    for(const span of chosen){
+        const gap=core.slice(cursor,span.start);
+        if(/[\r\n]/.test(gap))allLineBoundariesProtected=false;
+        promptSource+=gap+span.token+(span.type==='line'?'\n':'');
+        cursor=span.end;
+    }
+    const tail=core.slice(cursor);
+    if(/[\r\n]/.test(tail))allLineBoundariesProtected=false;
+    promptSource+=tail;
+    return {source,promptSource:restoreLoreBoundaryWhitespace(source,promptSource),anchors:chosen,allLineBoundariesProtected};
+}
+
+function restoreLoreAnchors(response,plan){
+    let text=String(response??'');
+    const anchors=plan?.anchors||[];
+    if(!anchors.length)return {text,duplicate:false};
+    const occurrences=anchors.map(anchor=>text.split(anchor.token).length-1);
+    const duplicate=occurrences.some(n=>n>1);
+    // Only normalize incidental wraps if the model kept the complete set of
+    // anchors and source-line boundaries in order. Otherwise leave line
+    // correspondence to the conservative validator and bounded repair.
+    const lines=anchors.filter(a=>a.type==='line');
+    if(plan.allLineBoundariesProtected&&lines.length&&occurrences.every(n=>n===1)){
+        const offsets=lines.map(a=>text.indexOf(a.token));
+        if(offsets.every((n,i)=>i===0||n>offsets[i-1])){
+            let cursor=0,normalized='';
+            for(let i=0;i<lines.length;i++){
+                normalized+=text.slice(cursor,offsets[i]).replace(/[ \t]*(?:\r\n|\n|\r)[ \t]*/g,' ').trimEnd()+lines[i].token;
+                cursor=offsets[i]+lines[i].token.length;
+                while(/[\r\n \t]/.test(text[cursor]||'')&&cursor<text.length)cursor++;
+            }
+            text=normalized+text.slice(cursor).replace(/[ \t]*(?:\r\n|\n|\r)[ \t]*/g,' ');
+        }
+    }
+    const map=new Map(anchors.map(a=>[a.token,a.raw]));
+    // One pass: a restored literal must never be processed as another anchor.
+    text=text.replace(/⟦SLB_[^⟦⟧\r\n]+⟧/gu,token=>map.get(token)??token);
+    return {text,duplicate};
+}
+
+function sameLinePrefixKind(left,right){
+    if(!left||!right)return !left&&!right;
+    const key=s=>s.trim().replace(/^\d+[.)]$/,'number');
+    return key(left)===key(right);
+}
+
+function restoreLoreLineLayout(source,response){
+    // A complete fenced block is immutable; do not line-normalize its body.
+    if(literalSpans(source).some(s=>/[\r\n]/.test(source.slice(s.start,s.end)))
+        ||literalSpans(response).some(s=>/[\r\n]/.test(response.slice(s.start,s.end))))return response;
+    const parts=source.split(/(\r\n|\n|\r)/);
+    const original=parts.filter((line,i)=>i%2===0&&line.trim());
+    const translated=response.split(/\r\n|\n|\r/).filter(line=>line.trim());
+    if(original.length!==translated.length)return response;
+    const restored=[];
+    for(let i=0;i<original.length;i++){
+        const src=original[i],dst=translated[i];
+        const a=src.match(LORE_LINE_PREFIX),b=dst.match(LORE_LINE_PREFIX);
+        if(b&&!sameLinePrefixKind(a?.[1],b[1]))return response;
+        const lead=src.match(/^[ \t]*/)[0],tail=src.match(/[ \t]*$/)[0];
+        const srcBody=(a?src.slice(a[0].length):src).trim();
+        let body=(b?dst.slice(b[0].length):dst).trim();
+        // A wrapper enclosing the entire line has an unambiguous placement.
+        // Do not guess where missing inline emphasis should go.
+        const wrapper=srcBody.match(/^(\*\*|__|\*|_|~~)(\S[\s\S]*?\S|\S)\1$/);
+        if(wrapper&&!/[*_~]/.test(body))body=wrapper[1]+body+wrapper[1];
+        restored.push((a?a[0]:lead)+body+tail);
+    }
+    let index=0;
+    return parts.map((part,i)=>i%2||!part.trim()?part:restored[index++]).join('');
+}
+
+function restoreLoreEllipses(source,response){
+    const get=text=>{
+        const visible=outsideLiterals(text);
+        return [...visible.matchAll(/…|\.{3}/gu)];
+    };
+    const a=get(source),b=get(response);
+    if(a.length!==b.length)return response;
+    let result='',cursor=0;
+    for(let i=0;i<b.length;i++){
+        result+=response.slice(cursor,b[i].index)+a[i][0];
+        cursor=b[i].index+b[i][0].length;
+    }
+    return result+response.slice(cursor);
+}
+
+export function finalizeLoreTranslation(source,response,field='content',plan=prepareLoreTranslation(source,field)){
+    const original=String(source??'');
+    const restored=restoreLoreAnchors(response,plan);
+    let text=restored.text;
+    if(!LORE_OUTPUT_WRAPPER.test(original.trim())&&LORE_OUTPUT_WRAPPER.test(text.trim())){
+        const stripped=text.trim().replace(LORE_OUTPUT_WRAPPER,'').trim();
+        if(stripped)text=stripped;
+    }
+    text=restoreLoreBoundaryWhitespace(original,text);
+    text=restoreLoreLineLayout(original,text);
+    text=restoreLoreEllipses(original,text);
+    const verification=checkLoreTranslation(original,text,field);
+    // Never save leaked internal tokens or a duplicated anchor mapping.
+    if(restored.duplicate||[...text.matchAll(/S[ \t]*L[ \t]*B[ \t]*_[ \t]*[a-z0-9_]+/gi)].some(m=>!original.includes(m[0]))){
+        verification.issues.push('protected-anchors');
+        verification.ok=false;
+    }
+    return {text,verification};
+}
+
 export function checkLoreTranslation(source,output,field='content'){
     const original=String(source??''),text=String(output??''),issues=[];
     if(!text.trim())return {ok:false,issues:['empty']};
-    const wrapper=/^(?:Translation|Translated text|번역(?:문)?|Here is (?:the )?translation)\s*[:：]/iu;
-    if(wrapper.test(text.trim()) && !wrapper.test(original.trim()))issues.push('output-wrapper');
+    if(LORE_OUTPUT_WRAPPER.test(text.trim()) && !LORE_OUTPUT_WRAPPER.test(original.trim()))issues.push('output-wrapper');
     const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
     if(!same(immutableTokens(original),immutableTokens(text)))issues.push('protected-tokens');
-    if(!same(numbers(original),numbers(text)))issues.push('numbers');
+    if(!sameLoreNumbers(original,text))issues.push('numbers');
+    if(/[\p{L}]/u.test(outsideLiterals(original))&&!/[\p{L}]/u.test(outsideLiterals(text)))issues.push('missing-text');
     if(!same(punctuation(original),punctuation(text)))issues.push('punctuation');
     if(!same(lineMarkers(original),lineMarkers(text)))issues.push('line-structure');
     const kind=normalizedLoreField(field);
@@ -177,7 +387,7 @@ export function buildLoreRepairPrompt({source,candidate,targetLanguage='ko',issu
         'Repair the following verified problems: '+issues.join(', ')+'.',
         'Retain every macro/tag, number/date, punctuation marker, line break and list item from SOURCE.',
         'Treat the first translation as a suggestion only; SOURCE controls every fact and exact marker.',
-        'Return ONLY the corrected translation once, without a label or explanation.',
+        'Return ONLY the corrected translation once, without a label or explanation. Do not output internal SLB anchors; use the original literal values from SOURCE.',
         '', '=== ORIGINAL SOURCE ===',String(source??''),
         '', '=== FIRST TRANSLATION ===',String(candidate??''),
     ].join('\n');
@@ -197,7 +407,7 @@ function rememberInterruptedTranslation(key, output) {
 export async function translateLoreWithValidation({
     source,targetLanguage='ko',field='content',reference='',
     additionalInstructions='',protectedRules='',maxChars=10000,
-    request,onProgress=null,onWarning=null,resumeScope=null,
+    request,onProgress=null,onWarning=null,resumeScope=null,requireVerified=false,
 }={}){
     if(typeof request!=='function')throw new TypeError('Translation request callback missing');
     const original=String(source??'');
@@ -205,7 +415,7 @@ export async function translateLoreWithValidation({
     const kind=normalizedLoreField(field);
     const chunks=kind==='content'?splitLongLoreSource(original,maxChars):[original];
     const resumeKey = resumeScope && chunks.length > 1
-        ? JSON.stringify([resumeScope,original,targetLanguage,kind,reference,additionalInstructions,protectedRules,maxChars])
+        ? JSON.stringify([resumeScope,original,targetLanguage,kind,reference,additionalInstructions,protectedRules,maxChars,requireVerified])
         : null;
     const output = resumeKey ? (interruptedTranslations.get(resumeKey) ?? []).slice() : [];
     if (resumeKey) interruptedTranslations.delete(resumeKey);
@@ -214,22 +424,22 @@ export async function translateLoreWithValidation({
     for(let i=output.length;i<chunks.length;i++){
         const chunk=chunks[i];
         if(!chunk.trim()){output.push(chunk);onProgress?.(i+1,chunks.length);continue;}
-        let candidate=restoreLoreBoundaryWhitespace(chunk,await request(buildLoreTranslationPrompt({
-            source:chunk,targetLanguage,field:kind,reference,additionalInstructions,protectedRules,
-        })));
+        const plan=prepareLoreTranslation(chunk,kind);
+        let {text:candidate,verification}=finalizeLoreTranslation(chunk,await request(buildLoreTranslationPrompt({
+            source:plan.promptSource,targetLanguage,field:kind,reference,additionalInstructions,
+            protectedRules:[protectedRules,plan.anchors.length?LORE_ANCHOR_RULE:''].filter(Boolean).join('\n'),
+        })),kind,plan);
         if(!candidate.trim())throw new Error('AI 번역 응답이 비어 있습니다.');
-        let verification=checkLoreTranslation(chunk,candidate,kind);
         if(!verification.ok){
             try{
-                const repaired=restoreLoreBoundaryWhitespace(chunk,await request(
+                const {text:repaired,verification:revised}=finalizeLoreTranslation(chunk,await request(
                     buildLoreRepairPrompt({source:chunk,candidate,targetLanguage,issues:verification.issues}),
-                ));
-                if(repaired.trim()){
-                    const revised=checkLoreTranslation(chunk,repaired,kind);
-                    if(revised.ok || revised.issues.length<verification.issues.length){
-                        candidate=repaired;
-                        verification=revised;
-                    }
+                ),kind,plan);
+                const priorLeaks=verification.issues.includes('protected-anchors');
+                const repairLeaks=revised.issues.includes('protected-anchors');
+                if(repaired.trim()&&!repairLeaks&&(revised.ok||priorLeaks||revised.issues.length<verification.issues.length)){
+                    candidate=repaired;
+                    verification=revised;
                 }
             }catch(error){
                 // Preserve the first nonempty response. Existing translations and
@@ -237,9 +447,12 @@ export async function translateLoreWithValidation({
                 void error;
             }
         }
-        if(!verification.ok)onWarning?.({
-            field:kind,issues:verification.issues,index:i,source:chunk,candidate,
-        });
+        if(!verification.ok){
+            if(requireVerified||verification.issues.includes('protected-anchors')){
+                throw new Error('번역 형식 또는 숫자를 확인할 수 없어 적용하지 않았습니다. ('+verification.issues.join(', ')+')');
+            }
+            onWarning?.({field:kind,issues:verification.issues,index:i,source:chunk,candidate});
+        }
         output.push(candidate);
         onProgress?.(i+1,chunks.length);
     }

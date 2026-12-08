@@ -46,7 +46,7 @@ function slothToastTitle(detail = '') {
 
 const EXTENSION_NAME = 'simple-lorebook';
 const translationFallbackLookup = createTranslationFallbackLookup();
-const VERSION = '1.4.85-ambasa.137';
+const VERSION = '1.4.85-ambasa.138';
 const verifiedWorldSaver = createVerifiedWorldSaver({
     read: readServerLorebookForSave,
     list: readServerLorebookNamesForSave,
@@ -2021,11 +2021,13 @@ async function translateText(source, targetLanguage, onProgress = null, options 
         maxChars: Math.max(256, Math.min(12500, Math.floor((settings.aiOutputTokens || 8192) * (language === 'ko' ? 0.9 : 1.2)))),
         request: prompt => requestWithProfile(prompt, null, options.signal),
         resumeScope: settings.profileId,
+        requireVerified: options.requireVerified === true,
         onProgress,
         onWarning: ({ field, issues }) => {
             if (options.signal?.aborted) return;
             console.warn('🦥 Lorebook Manager', '[로어북 매니저] AI 번역 구조 점검 필요', field, issues);
-            notify(uiText("AI 번역 결과는 표시하지만 일부 원문 형식·숫자를 확인해야 합니다. 원문에 반영하기 전 비교해주세요."), 'warning');
+            if (typeof options.onReview === 'function') options.onReview({field,issues});
+            else notify(uiText("AI 번역 결과는 표시하지만 일부 원문 형식·숫자를 확인해야 합니다. 원문에 반영하기 전 비교해주세요."), 'warning');
         },
     });
 }
@@ -2041,7 +2043,7 @@ async function translateLoreFieldsForEntry(sources, fields, targetLanguage, opti
         throwIfTranslationCancelled(signal);
         return translateText(
             original, targetLanguage, null,
-            { field, reference: field === 'content' ? '' : sources.content, signal },
+            { field, reference: field === 'content' ? '' : sources.content, signal, onReview: options.onReview },
         );
     };
     if (getSettings().translationProvider !== 'profile' || active.length <= 1) {
@@ -4369,7 +4371,9 @@ function cancelBulkTranslation({ silent = false } = {}) {
     state.bulkTranslation = null;
     job.abortController?.abort();
     const status = document.getElementById('slb-bulk-status');
-    if (status) status.textContent = '';
+    if (status) status.textContent = !silent && job.reviewWarnings
+        ? uiText("번역이 취소되었습니다.") + '\n' + uiText("형식 또는 숫자 검토 필요: {0}개 구간", job.reviewWarnings)
+        : '';
     updateBulkTranslationStatus();
     if (!silent) toastr.info(uiText("번역이 취소되었습니다."), slothToastTitle(), { timeOut: 2500 });
     return true;
@@ -4552,9 +4556,11 @@ async function translateMultipleLorebooks(books, mode = 'missing') {
             }
         }
         if (job.cancelled || state.bulkTranslation !== job) return;
-        const summary = uiText("{0}개 로어북 번역 완료 · 성공 {1}개, 부분 성공 {2}개, 실패 {3}개, 건너뜀 {4}개", selectedBooks.length, sum.succeeded, sum.partial, sum.failed, sum.skipped);
+        const review = job.reviewWarnings || 0;
+        const summary = uiText("{0}개 로어북 번역 완료 · 성공 {1}개, 부분 성공 {2}개, 실패 {3}개, 건너뜀 {4}개", selectedBooks.length, sum.succeeded, sum.partial, sum.failed, sum.skipped)
+            + (review ? '\n' + uiText("형식 또는 숫자 검토 필요: {0}개 구간", review) : '');
         updateBulkTranslationStatus(summary);
-        notify(summary, sum.failed || sum.partial ? 'warning' : 'success', true);
+        notify(summary, sum.failed || sum.partial || review ? 'warning' : 'success', true);
         return sum;
     } finally {
         if (state.bulkTranslation === job) {
@@ -4931,6 +4937,10 @@ async function translateCurrentLorebook(mode = 'all', selection = null, selected
         abortController: new AbortController(),
     };
     if (!sharedJob) state.bulkTranslation = job;
+    const reviewBefore = job.reviewWarnings || 0;
+    const onReview = () => {
+        if (!job.cancelled && state.bulkTranslation === job) job.reviewWarnings = (job.reviewWarnings || 0) + 1;
+    };
     updateBulkTranslationStatus(uiText("로어북 항목을 불러오는 중…"));
     let succeeded = 0;
     let partial = 0;
@@ -4957,7 +4967,8 @@ async function translateCurrentLorebook(mode = 'all', selection = null, selected
         const showProgress = () => {
             if (job.cancelled || state.bulkTranslation !== job) return;
             updateBulkTranslationStatus(
-                uiText("{0}{1} · {2} {3}/{4} (완료 {5}, 부분 성공 {6}, 실패 {7}, 건너뜀 {8})", sharedJob ? '[' + job.multiIndex + '/' + job.multiTotal + '] ' : '', book, jobLabel, succeeded + partial + failed + skipped, entries.length, succeeded, partial, failed, skipped),
+                uiText("{0}{1} · {2} {3}/{4} (완료 {5}, 부분 성공 {6}, 실패 {7}, 건너뜀 {8})", sharedJob ? '[' + job.multiIndex + '/' + job.multiTotal + '] ' : '', book, jobLabel, succeeded + partial + failed + skipped, entries.length, succeeded, partial, failed, skipped)
+                    + (job.reviewWarnings ? '\n' + uiText("형식 또는 숫자 검토 필요: {0}개 구간", job.reviewWarnings) : ''),
             );
         };
         let checkpoint = Promise.resolve();
@@ -5012,7 +5023,7 @@ async function translateCurrentLorebook(mode = 'all', selection = null, selected
                     ? preparedGroupResult.results
                     : await awaitCancelableTranslation(
                         () => translateLoreFieldsForEntry(sources, fields, pair.translationLanguage,
-                            { signal: job.abortController.signal }),
+                            { signal: job.abortController.signal, onReview }),
                         job.abortController.signal,
                     );
                 const completedFields = fields.filter(field => typeof returnedResults?.[field] === 'string'
@@ -5132,12 +5143,12 @@ async function translateCurrentLorebook(mode = 'all', selection = null, selected
                     grouped = await awaitCancelableTranslation(
                         () => translateLoreEntryGroup({
                             items: group, targetLanguage: group[0].targetLanguage,
-                            instructions: settings.translationPrompt || '',
+                            instructions: settings.translationPrompt || '', maxCombinedChars,
                             signal: job.abortController.signal,
                             request: prompt => requestWithProfile(prompt, null, job.abortController.signal),
                             fallback: (item, invalidFields) => translateLoreFieldsForEntry(
                                 item.sources, invalidFields, item.targetLanguage,
-                                { signal: job.abortController.signal }),
+                                { signal: job.abortController.signal, onReview }),
                             onWarning: warning => {
                                 if (!job.abortController.signal.aborted) {
                                     console.warn('🦥 Lorebook Manager', '[로어북 매니저] 여러 항목 묶음 번역 복구', warning);
@@ -5167,9 +5178,11 @@ async function translateCurrentLorebook(mode = 'all', selection = null, selected
         if (job.cancelled || state.bulkTranslation !== job) return;
         await translationFiles.flushBook(book);
         if (job.cancelled || state.bulkTranslation !== job) return;
-        const summary = uiText("{0} {1} 완료 · 성공 {2}개, 부분 성공 {3}개, 실패 {4}개, 건너뜀 {5}개", book, jobLabel, succeeded, partial, failed, skipped);
+        const review = (job.reviewWarnings || 0) - reviewBefore;
+        const summary = uiText("{0} {1} 완료 · 성공 {2}개, 부분 성공 {3}개, 실패 {4}개, 건너뜀 {5}개", book, jobLabel, succeeded, partial, failed, skipped)
+            + (review ? '\n' + uiText("형식 또는 숫자 검토 필요: {0}개 구간", review) : '');
         updateBulkTranslationStatus(summary);
-        if (!sharedJob) notify(summary, failed || partial ? 'warning' : 'success', true);
+        if (!sharedJob) notify(summary, failed || partial || review ? 'warning' : 'success', true);
         return {succeeded, partial, failed, skipped};
     } catch (error) {
         if (!job.cancelled && state.bulkTranslation === job) {
@@ -7391,7 +7404,7 @@ async function reflectEntryTranslation(ui, { manual = false } = {}) {
         if (needsFullTranslation) {
             const revisedSource = await translateText(translation, sourceLanguage, (current, total) => {
                 if (total > 1) ui.status.textContent = uiText("긴 {0} 번역 분할 처리 중… {1}/{2}", translationBadge, current, total);
-            });
+            }, { requireVerified: true });
             if (
                 state.translationBlocked || state.translationEpoch !== translationEpoch || ui.flags.deleted || ui.translation.value !== translation
                 || ui.source.value !== source
@@ -10771,7 +10784,7 @@ async function saveLibraryTranslation(book, entry, nextText, originalText) {
                 || splitReflectionDocument(source).segments.length !== splitReflectionDocument(baseline.text).segments.length;
             let revisedSource;
             if (full) {
-                revisedSource = await translateText(nextText, pair.sourceLanguage);
+                revisedSource = await translateText(nextText, pair.sourceLanguage, null, { requireVerified: true });
                 if (!revisedSource?.trim()) throw new Error('번역 결과가 비어 있어 원문을 유지했습니다.');
                 assertProtectedStructurePreserved(nextText, revisedSource);
                 if (source.trim()) assertProtectedStructurePreserved(source, revisedSource);
