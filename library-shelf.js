@@ -263,6 +263,7 @@ export function createStandaloneLibrary({
     searchTranslationFor = translationFor,
     renderReadMarkdown = null,
     translateOne,
+    autoTranslateOne = null,
     reviseDraft = null,
     saveTranslation,
     openAdvanced,
@@ -327,6 +328,10 @@ export function createStandaloneLibrary({
     let externalOpenSerial = 0;
     let edit = null;
     let saving = false;
+    // At most one automatic request and one latest explicitly opened item.
+    // Rendering, preview lists, search and scroll do not start translations.
+    let autoOpenPending = null;
+    let autoOpenRunning = null;
     let searchIndex = new Map();
     let searchIndexDirty = true;
     let entryNumbers = new Map();
@@ -1016,6 +1021,7 @@ export function createStandaloneLibrary({
         captureReadingPosition();
         pauseReadingPosition();
         readingNodes = [];
+        autoOpenPending = null;
         pendingBookRender = null;
         recentTitleRequest = null;
         shelfResumeControl = null;
@@ -2652,8 +2658,11 @@ export function createStandaloneLibrary({
             entries = orderedLoreEntries(data);
             buildSearchIndex();
             const show = () => {
-                if (readTarget && !revealEntry(readTarget)) return false;
-                if (!readTarget) renderBook();
+                if (readTarget && !revealEntry(readTarget, {autoTranslate:true})) return false;
+                if (!readTarget) {
+                    renderBook();
+                    requestCurrentReadingTranslation();
+                }
                 notifyStatus(entries.length + uiText("개 항목"));
                 return true;
             };
@@ -3110,6 +3119,7 @@ export function createStandaloneLibrary({
         catalogPage = Math.floor(next / libraryPageSize());
         renderBook();
         resetReaderScroll();
+        requestOpenTranslation(selectedUid);
     }
     function diaryStep() {
         // A narrow floating window renders ONE actual journal page, not a
@@ -3183,7 +3193,7 @@ export function createStandaloneLibrary({
         }
         return record;
     }
-    function toggleTimelineRecord(target, confirmed = false) {
+    function toggleTimelineRecord(target, confirmed = false, autoTranslate = true) {
         if (memoryView !== 'timeline' || getType(currentBook) !== 'memory') return false;
         const record = target?.closest('.slb-library-memory-record');
         if (!record || !overlay?.contains(record)) return false;
@@ -3223,6 +3233,7 @@ export function createStandaloneLibrary({
         target.setAttribute('aria-expanded', 'true');
         diaryIndex = Number(target.dataset.index);
         rememberEntry(uid);
+        if (autoTranslate) requestOpenTranslation(uid);
         return true;
     }
     function renderMemoryStream(body, found) {
@@ -3688,6 +3699,57 @@ export function createStandaloneLibrary({
     function currentReaderOperation(book, version) {
         return isOpen() && loadVersion === version && currentBook === book;
     }
+    function requestOpenTranslation(uid) {
+        if (!autoTranslateOne || uid == null || !isOpen() || minimized || edit || saving || !currentData) return;
+        const key = String(uid);
+        if (bookReadView === 'source' || entryReadViews.get(key) === 'source') return;
+        const entry = entries.find(item => String(item.uid) === key);
+        if (!entry) return;
+        const book = currentBook, version = loadVersion;
+        if (autoOpenRunning?.book === book && autoOpenRunning.uid === key && autoOpenRunning.version === version) return;
+        autoOpenPending = {book, uid:key, version, entry};
+        if (!autoOpenRunning) void drainOpenTranslation();
+    }
+    function requestCurrentReadingTranslation() {
+        if (getType(currentBook) === 'memory') {
+            if (memoryView === 'timeline') return;
+            requestOpenTranslation(filtered()[diaryIndex]?.uid);
+        } else if (selectedUid != null) requestOpenTranslation(selectedUid);
+    }
+    async function drainOpenTranslation() {
+        if (autoOpenRunning || !autoOpenPending) return;
+        const task = autoOpenPending;
+        autoOpenPending = null;
+        const {book, uid, version, entry} = task;
+        const stillCurrent = () => currentReaderOperation(book, version) && !minimized && !edit && !saving
+            && bookReadView !== 'source' && entryReadViews.get(uid) !== 'source'
+            && (getType(book) === 'memory' ? String(filtered()[diaryIndex]?.uid) === uid : selectedUid === uid);
+        if (!stillCurrent()) return;
+        autoOpenRunning = task;
+        let finish;
+        task.done = new Promise(resolve => { finish = resolve; });
+        try {
+            const allowSave = () => !(currentReaderOperation(book, version) && edit?.uid === uid);
+            const changed = await autoTranslateOne(book, entry, {stillCurrent, allowSave});
+            if (!changed || !currentReaderOperation(book, version)) return;
+            invalidateTranslationSearch(book);
+            // The user may have moved or started editing while the AI answered.
+            // Keep the saved result, but do not replace a draft or another page.
+            if (minimized || edit || saving) { pendingTranslationRefresh = book; return; }
+            if (!stillCurrent()) return;
+            if (getType(book) === 'memory' && memoryView === 'timeline') {
+                replaceEntryDetail(uid);
+                const record = [...overlay.querySelectorAll('.slb-library-memory-record')].find(node=>node.dataset.uid===uid);
+                if (record) refreshTimelineSummary(record, entry);
+            } else renderBook({remember:false});
+        } catch (error) {
+            if (stillCurrent()) notifyStatus(uiText("AI 번역 실패: ") + uiText(String(error.message || error)), 'error');
+        } finally {
+            autoOpenRunning = null;
+            finish();
+            if (autoOpenPending) void drainOpenTranslation();
+        }
+    }
     function renderSavedEntry(uid, renderPage = false) {
         if (minimized) pendingTranslationRefresh = currentBook;
         else if (renderPage) renderBook();
@@ -3778,6 +3840,7 @@ export function createStandaloneLibrary({
             if (position >= 0) peoplePage = Math.floor(position / libraryPageSize());
         }
         renderBook();
+        requestOpenTranslation(uid);
         const selected = overlay?.querySelector('.slb-library-detail[data-uid="' + String(uid).replace(/[^a-zA-Z0-9_-]/g, '') + '"]');
         if (selected) selected.scrollIntoView?.({ block: 'nearest', behavior: 'auto' });
     }
@@ -3855,6 +3918,12 @@ export function createStandaloneLibrary({
         active.textarea.disabled = true;
         notifyStatus(uiText("저장 중…"));
         try {
+            // An explicit edit wins over any already-issued auto translation.
+            // Wait for its existing per-entry guard to release, without
+            // adding another request, timer, or losing the user's draft.
+            const pending = autoOpenRunning;
+            if (pending?.book === book && pending.uid === active.uid) await pending.done;
+            if (!currentReaderOperation(book, version) || edit !== active) return;
             const fresh = active.kind === 'source'
                 ? await saveContent(book, active.uid, active.initial, next)
                 : await saveTranslation(book, entry, next, active.initial);
@@ -3888,6 +3957,7 @@ export function createStandaloneLibrary({
     }
     async function runTranslate(uid, { missingOnly = false, confirmed = false } = {}) {
         if (saving) return;
+        if (autoOpenRunning?.book === currentBook && autoOpenRunning.uid === String(uid)) return;
         const decision = confirmed || discardOrStay({ allowTags: true });
         if (decision !== true && !await decision) return;
         const entry = entries.find(item => String(item.uid) === String(uid));
@@ -4193,6 +4263,7 @@ export function createStandaloneLibrary({
             resetEdit();
             renderBook();
             if (memoryView !== 'page') scrollMemoryAnchor();
+            if (memoryView !== 'timeline') requestCurrentReadingTranslation();
         } else if (action === 'catalog-prev') shiftCatalog(-1);
         else if (action === 'catalog-next') shiftCatalog(1);
         else if (action === 'catalog-first' || action === 'catalog-last') {
@@ -4206,6 +4277,7 @@ export function createStandaloneLibrary({
             catalogPage = Math.floor(targetIndex / libraryPageSize());
             renderBook();
             resetReaderScroll();
+            requestOpenTranslation(selectedUid);
         } else if (/^diary-(first|prev|next|last)$/.test(action)) {
             const decision = discardOrStay({ allowTags: true });
             if (decision !== true && !await decision) return;
@@ -4220,6 +4292,7 @@ export function createStandaloneLibrary({
             resetEdit();
             renderBook();
             resetReaderScroll();
+            requestCurrentReadingTranslation();
         } else if (/^world-(first|prev|next|last)$/.test(action)) {
             const decision = discardOrStay({ allowTags: true });
             if (decision !== true && !await decision) return;
@@ -4445,9 +4518,9 @@ export function createStandaloneLibrary({
         readerSearchOpen = false;
         overlay.querySelector('.slb-library-navigation')?.classList.remove('is-search-open');
         overlay.querySelector('[data-action="reader-search-toggle"]')?.setAttribute('aria-expanded', 'false');
-        return revealEntry(target);
+        return revealEntry(target, {autoTranslate:true});
     }
-    function revealEntry(target) {
+    function revealEntry(target, {autoTranslate = false} = {}) {
         const entryUid = target.uid;
         const index = filtered().findIndex(entry => String(entry.uid) === entryUid);
         if (index < 0) return false;
@@ -4460,8 +4533,8 @@ export function createStandaloneLibrary({
         renderBook();
         if (getType(currentBook) === 'memory' && memoryView === 'timeline') {
             const toggle = overlay.querySelector('[data-action="memory-toggle-full"][data-uid="' + entryUid + '"]');
-            if (!toggleTimelineRecord(toggle)) return false;
-        }
+            if (!toggleTimelineRecord(toggle, false, autoTranslate)) return false;
+        } else if (autoTranslate) requestOpenTranslation(entryUid);
         const node = readingNodes.find(item => item.dataset.uid === entryUid);
         if (node && readingScroller) {
             const bounds = node.getBoundingClientRect();

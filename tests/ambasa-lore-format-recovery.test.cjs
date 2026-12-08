@@ -74,3 +74,24 @@ test('multi-entry batch keeps exact IDs and restores each entry independently',a
  assert.equal(result['2'].results.content,'{{user}}는 30.');
  assert.equal(calls,1);assert.equal(fallbacks,0);
 });
+
+test('alternate bracket styles, spacing and case restore only known exact anchors',async()=>{
+ const {prepareLoreTranslation,finalizeLoreTranslation}=await mod('lore-translation');
+ const src='{{char}} is 21.';
+ const plan=prepareLoreTranslation(src);
+ const output=plan.promptSource.replace(' is ','는 ').replace(/⟦(SLB_[a-z0-9_]+)(?::([^⟧]+))?⟧/g,(_,id,value)=>'【 '+id.toLowerCase()+(value===undefined?'':'： '+value)+' 】');
+ const result=finalizeLoreTranslation(src,output,'content',plan);
+ assert.equal(result.text,'{{char}}는 21.');
+ assert.equal(result.verification.ok,true);
+ const corrupt=output.replace('： 21','： 22');
+ assert.ok(!finalizeLoreTranslation(src,corrupt,'content',plan).verification.ok);
+});
+test('localized unambiguous date and thousands formatting pass but changed values do not',async()=>{
+ const {checkLoreTranslation,finalizeLoreTranslation}=await mod('lore-translation');
+ const src='Date: 2025/07/15; Cost: 1,000.';
+ assert.equal(checkLoreTranslation(src,'날짜: 2025년 7월 15일; 비용: 1000.').ok,true);
+ assert.ok(checkLoreTranslation(src,'날짜: 2025년 7월 16일; 비용: 1000.').issues.includes('numbers'));
+ assert.ok(checkLoreTranslation(src,'날짜: 2025년 7월 15일; 비용: 1001.').issues.includes('numbers'));
+ assert.equal(finalizeLoreTranslation('- Alpha\n- Beta','• 알파\n* 베타').text,'- 알파\n- 베타');
+ assert.equal(finalizeLoreTranslation('Alpha, Beta','알파， 베타','key').text,'알파, 베타');
+});
