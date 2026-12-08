@@ -139,7 +139,7 @@ test('fenced code blocks containing blank lines stay in one chunk',async()=>{
  assert.ok(containingCode[0].includes('\n'+fence));
 });
 
-test('prefatory model chatter is detected and repaired without silently accepting it',async()=>{
+test('known translation wrapper is detected and removed locally without a second request',async()=>{
  const {checkLoreTranslation,translateLoreWithValidation}=await importer;
  assert.ok(checkLoreTranslation('Remus seldom smokes.','번역: 리무스는 담배를 거의 피우지 않는다.').issues.includes('output-wrapper'));
  let count=0;
@@ -150,7 +150,7 @@ test('prefatory model chatter is detected and repaired without silently acceptin
    return count===1?'번역: 리무스는 담배를 거의 피우지 않는다.':'리무스는 담배를 거의 피우지 않는다.';
   },
  });
- assert.equal(count,2);
+ assert.equal(count,1);
  assert.equal(translated,'리무스는 담배를 거의 피우지 않는다.');
 });
 

@@ -1,5 +1,6 @@
 // Extension-authored UI only. Korean source strings map to en, ja, zh-CN, zh-TW and es. Missing variants fall back to English.
 export const SETTINGS_UI = Object.freeze({
+  "형식 또는 숫자 검토 필요: {0}개 구간": ["Review formatting or numbers: {0} sections","書式または数値の確認が必要: {0} 区間","需要检查格式或数字：{0} 段","需要檢查格式或數字：{0} 段","Revisar formato o números: {0} secciones"],
   "데이터 초기화": ["Reset data","データの初期化","重置数据","重設資料","Restablecer datos"],
   "화면 설정": ["Display settings","表示設定","显示设置","顯示設定","Ajustes de pantalla"],
   "번역 옵션": ["Translation options","翻訳オプション","翻译选项","翻譯選項","Opciones de traducción"],
