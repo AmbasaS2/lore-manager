@@ -1,3 +1,4 @@
+import { slothDebug } from './slothDebug.mjs';
 // AmbasaS2 lorebook AI translation. Pure helpers; no settings or data writes.
 const KINDS = new Set(['content','comment','key','keysecondary']);
 export const normalizedLoreField = field => KINDS.has(field) ? field : 'content';
@@ -313,6 +314,8 @@ export function finalizeLoreTranslation(source,response,field='content',plan=pre
         verification.issues.push('protected-anchors');
         verification.ok=false;
     }
+    if (!verification.ok) typeof slothDebug !== "undefined" && slothDebug.record('translation.verify.repair-needed', {field, issues:verification.issues}, 'info');
+    else if (text !== String(response??'')) typeof slothDebug !== "undefined" && slothDebug.record('translation.format.restored',{field, sourceLength:original.length});
     return {text,verification};
 }
 
@@ -480,6 +483,7 @@ export async function translateLoreWithValidation({
                 if(repaired.trim()&&!repairLeaks&&(revised.ok||priorLeaks||revised.issues.length<verification.issues.length)){
                     candidate=repaired;
                     verification=revised;
+                    if(revised.ok && typeof slothDebug !== "undefined") slothDebug.record("translation.repair.succeeded", {field:kind});
                 }
             }catch(error){
                 // Preserve the first nonempty response. Existing translations and
@@ -488,6 +492,7 @@ export async function translateLoreWithValidation({
             }
         }
         if(!verification.ok){
+            if(typeof slothDebug !== "undefined") slothDebug.record('translation.verify.review', {field:kind,issues:verification.issues});
             if(requireVerified||verification.issues.includes('protected-anchors')){
                 throw new Error('번역 형식 또는 숫자를 확인할 수 없어 적용하지 않았습니다. ('+verification.issues.join(', ')+')');
             }

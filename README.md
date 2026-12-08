@@ -447,6 +447,12 @@ Licensed under **AGPL-3.0-only**. See [LICENSE](LICENSE) and [NOTICE](NOTICE). T
 
 ---
 
+### Debug logs
+
+Open **Debug logs** at the bottom of Data management if something goes wrong.
+Use the filter or refresh the list, then copy the full log.
+Only recent diagnostic events are held in memory. Chat text, prompts and API keys are not included.
+
 <a id="korean"></a>
 <a id="-로어북-매니저"></a>
 
@@ -842,3 +848,9 @@ Copyright © 2026 AmbasaS2<br />Licensed under the GNU Affero General Public Lic
 이 확장의 기반을 만들어 공개해 주시고 수정과 공개를 허락해 주신 원작자님께 감사드립니다.
 
 **AGPL-3.0-only** 라이선스를 따릅니다. [LICENSE](LICENSE)와 [NOTICE](NOTICE)를 확인해 주세요. [원작 README](docs/UPSTREAM_README.md)는 원문 그대로 보존했으며, 포크의 수정 이력은 [AMBASA_FORK_NOTES.md](AMBASA_FORK_NOTES.md)에 기록되어 있습니다. 공개 포크 유지에 관한 원작자의 요청은 자발적인 요청이며 AGPL의 의무는 그대로 적용됩니다.
+
+### 디버그 로그
+
+데이터 관리 맨 아래에 있는 **디버그 로그**를 열어주세요.
+일반, 경고, 오류를 구분해서 볼 수 있고 로그 복사로 전체 기록을 보낼 수 있어요.
+최근 기록만 메모리에 남기며 대화 원문, 프롬프트, API 키는 포함하지 않아요.
