@@ -6,11 +6,11 @@ function prod(name){const m=src.match(new RegExp('^(?:export )?(?:async )?functi
 function deferred(){let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve};}
 function fixture(){
  const state={translationEpoch:0,translationBlocked:false};
- const settings={translations:{'A:1':{text:'old'}},entryLanguagePairs:{}};
+ const settings={translations:{'A:1':{text:'old'}},entryLanguagePairs:{},translateMissingOnOpen:false,translateContent:true};
  const entry={uid:1,content:'source'};
  const pair={sourceLanguage:'en',translationLanguage:'ko'};
  const saves=[],calls=[],warnings=[];
- const ctx=vm.createContext({state,libraryEditSyncs:new Set(),canTranslate:()=>true,translationFiles:{ensureBook:async()=>{},assertBookReady(){},flushBook:async()=>{}},
+ const ctx=vm.createContext({state,libraryEditSyncs:new Set(),canTranslate:()=>true,currentBookName:()=>'',renderedEntries:()=>[],selectedTranslationFields:()=>['content',...(settings.translateTitle?['comment']:[]),...(settings.translateKeywords?['key','keysecondary']:[])],translationFiles:{ensureBook:async()=>{},assertBookReady(){},flushBook:async()=>{}},
   getSettings:()=>settings,translationKey:(book,uid)=>book+':'+uid,getEntryLanguagePair:()=>({...pair}),
   loadWorldInfo:async()=>({entries:{1:entry}}),readServerLorebookForSave:async()=>({entries:{1:entry}}),
   translateText:async(text,lang)=>{calls.push(['full',text,lang]);return 'translated';},
@@ -23,7 +23,7 @@ function fixture(){
   createLorebookBackup:async()=>{calls.push(['backup']);return{status:'created'};},
   uiText:(s,...values)=>s.replace('{0}',values[0]??'{0}'),notify:(s,t)=>warnings.push([s,t]),
   saveTranslationRecord:(book,uid,source,text,options)=>{saves.push(text);settings.translations['A:1']={text,fields:options.metadataFields,language:options.translationLanguage,sourceHash:'hash:'+source,markSynced:Boolean(options.markSynced),...(options.markSynced?{syncedSourceText:source}:{syncedText:options.baseline?.text??'',syncedSourceHash:options.baseline?.sourceHash??'',syncedSourceText:options.baseline?.sourceText??''})};}});
- vm.runInContext(['findLibraryEntry','withLibraryEditSync','prepareLibraryTranslation','assertLibraryTranslationCurrent','warnLibrarySync','writeLibraryOriginal','saveLibraryOriginal','saveLibraryTranslation','translateLibraryEntry','getTranslationReflectionBaseline','getEntryTranslationSources','currentMetadataTranslation'].map(prod).join('\n'),ctx);
+ vm.runInContext(['findLibraryEntry','withLibraryEditSync','prepareLibraryTranslation','assertLibraryTranslationCurrent','warnLibrarySync','writeLibraryOriginal','saveLibraryOriginal','saveLibraryTranslation','autoTranslateLibraryOpen','translateLibraryEntry','getTranslationReflectionBaseline','getEntryTranslationSources','currentMetadataTranslation'].map(prod).join('\n'),ctx);
  ctx.translateLoreFieldsForEntry=async(sources,fields,lang)=>Object.fromEntries(await Promise.all(fields.map(async field=>[field,await ctx.translateText(sources[field],lang)])));
  return {ctx,state,settings,entry,pair,saves,calls,warnings};
 }
@@ -174,4 +174,51 @@ test('library explicit translation cannot save a half-completed record',async()=
  await assert.rejects(f.ctx.translateLibraryEntry('A',f.entry),/일부 번역/);
  assert.equal(f.settings.translations['A:1'].text,'old');
  assert.deepEqual(f.saves,[]);
+});
+
+test('independent reader fills missing enabled fields only, and respects the open toggle',async()=>{
+ const f=fixture();delete f.settings.translations['A:1'];
+ Object.assign(f.entry,{comment:'Title',key:['alpha']});
+ assert.equal(await f.ctx.autoTranslateLibraryOpen('A',f.entry),false);
+ assert.deepEqual(f.calls,[]);
+ f.settings.translateMissingOnOpen=true;
+ assert.equal(await f.ctx.autoTranslateLibraryOpen('A',f.entry),true);
+ assert.deepEqual(f.calls,[['full','source','ko']]);
+ assert.equal(f.settings.translations['A:1'].text,'translated');
+ assert.equal(await f.ctx.autoTranslateLibraryOpen('A',f.entry),false);
+ f.entry.content='changed elsewhere';
+ assert.equal(await f.ctx.autoTranslateLibraryOpen('A',f.entry),false,'open toggle does not overwrite a stale or edited translation');
+ assert.equal(f.calls.length,1);
+});
+test('opening an untranslated entry skips bulk/native work and never saves after setting or record changes',async()=>{
+ const f=fixture();delete f.settings.translations['A:1'];f.settings.translateMissingOnOpen=true;
+ f.state.bulkTranslation={book:'A'};
+ assert.equal(await f.ctx.autoTranslateLibraryOpen('A',f.entry),false);
+ f.state.bulkTranslation=null;
+ f.ctx.libraryEditSyncs.add('A:1');
+ assert.equal(await f.ctx.autoTranslateLibraryOpen('A',f.entry),false);
+ f.ctx.libraryEditSyncs.clear();
+ const gate=deferred(),entered=deferred();
+ f.ctx.translateText=()=>{entered.resolve();return gate.promise;};
+ const pending=f.ctx.autoTranslateLibraryOpen('A',f.entry);
+ await entered.promise;
+ assert.equal(await f.ctx.autoTranslateLibraryOpen('A',f.entry),false);
+ f.settings.translateMissingOnOpen=false;
+ gate.resolve('late');
+ assert.equal(await pending,false);
+ assert.deepEqual(f.saves,[]);
+ assert.equal(f.ctx.libraryEditSyncs.size,0);
+});
+test('explicit navigation does not discard a valid paid result, but active draft blocks the save',async()=>{
+ const f=fixture();delete f.settings.translations['A:1'];f.settings.translateMissingOnOpen=true;
+ let current=true;
+ const gate=deferred(),entered=deferred();f.ctx.translateText=()=>{entered.resolve();return gate.promise;};
+ const pending=f.ctx.autoTranslateLibraryOpen('A',f.entry,{stillCurrent:()=>current});
+ await entered.promise;current=false;gate.resolve('finished');
+ assert.equal(await pending,true);
+ assert.deepEqual(f.saves,['finished']);
+ delete f.settings.translations['A:1'];current=true;
+ f.ctx.translateText=async()=>'do not overwrite draft';
+ assert.equal(await f.ctx.autoTranslateLibraryOpen('A',f.entry,{allowSave:()=>false}),false);
+ assert.deepEqual(f.saves,['finished']);
 });

@@ -55,7 +55,7 @@ export function buildLoreTranslationPrompt({
 // per-request anchors, not cached state or a second translation pipeline.
 const LORE_LITERAL_PATTERN = /\{\{[^{}\r\n]*\}\}|<!--[\s\S]*?-->|<(?:code|pre|script|style|textarea)\b[^>]*>[\s\S]*?<\/(?:code|pre|script|style|textarea)\s*>|<\/?[A-Za-z][^>\r\n]*>|https?:\/\/[^\s<>"'\x60]+|\x60+[^\x60\r\n]+\x60+/giu;
 const LORE_NUMBER_PATTERN = /[+\-−]?\d+(?:[.,:\/-]\d+)*/gu;
-const LORE_LINE_PREFIX = /^[ \t]*(#{1,6}[ \t]+|[-*+][ \t]+|\d+[.)][ \t]+|>[ \t]+)/u;
+const LORE_LINE_PREFIX = /^[ \t]*(#{1,6}[ \t]+|[-*+•–—][ \t]+|\d+[.)][ \t]+|>[ \t]+)/u;
 const LORE_OUTPUT_WRAPPER = /^(?:Translation|Translated text|번역(?:문)?|Here is (?:the )?translation)\s*[:：][ \t]*/iu;
 
 function literalSpans(value) {
@@ -97,8 +97,25 @@ function immutableTokens(value) {
     return literalSpans(text).map(({start,end})=>text.slice(start,end).replace(/\r\n/g,'\n').replace(/\r/g,'\n'));
 }
 function numericLines(value) {
+    // Treat explicit calendar dates and conventional thousands grouping as
+    // equivalent values, not as altered facts. Keep IDs, ranges, signs and
+    // other number punctuation exact. Never infer a date from ambiguous 1/2.
     return outsideLiterals(String(value??'').replace(/[０-９＋－，．：／]/g,ch=>ch.normalize('NFKC')))
-        .split(/\r\n|\n|\r/).map(line=>[...line.matchAll(LORE_NUMBER_PATTERN)].map(m=>m[0].replaceAll('−','-')).sort());
+        .split(/\r\n|\n|\r/).map(line=>{
+            const dates=[];
+            const rest=line.replace(/(?<![\d./-])(\d{4})(?:[./-](\d{1,2})[./-](\d{1,2})|[ \t]*년[ \t]*(\d{1,2})[ \t]*월[ \t]*(\d{1,2})[ \t]*일)(?![\d/])/gu,(raw,year,m1,d1,m2,d2)=>{
+                const month=Number(m1??m2),day=Number(d1??d2),y=Number(year);
+                const date=new Date(Date.UTC(y,month-1,day));
+                if(y<1000||date.getUTCFullYear()!==y||date.getUTCMonth()!==month-1||date.getUTCDate()!==day)return raw;
+                dates.push('date:'+y+':'+month+':'+day);
+                return ' ';
+            });
+            const values=[...rest.matchAll(LORE_NUMBER_PATTERN)].map(m=>{
+                const raw=m[0].replaceAll('−','-');
+                return /^[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(raw)?raw.replaceAll(',',''):raw;
+            });
+            return [...dates,...values].sort();
+        });
 }
 function sameLoreNumbers(source,output) {
     const a=numericLines(source),b=numericLines(output);
@@ -185,6 +202,22 @@ function restoreLoreAnchors(response,plan){
     let text=String(response??'');
     const anchors=plan?.anchors||[];
     if(!anchors.length)return {text,duplicate:false};
+    // Some models use alternate brackets, case or spaces around an otherwise
+    // identifiable anchor. Recover only an exact known ID and unchanged value
+    // (or an ID with no payload). Unknown or changed payloads remain invalid.
+    const byId=new Map();
+    for(const anchor of anchors){
+        const match=anchor.token.match(/^⟦(SLB_[a-z0-9_]+)(?::([\s\S]*))?⟧$/i);
+        if(match)byId.set(match[1].toLowerCase(),{token:anchor.token,payload:match[2]});
+    }
+    text=text.replace(/⟦[^⟦⟧\r\n]{1,160}⟧|【[^【】\r\n]{1,160}】|\[\[[^\[\]\r\n]{1,160}\]\]|\[[^\[\]\r\n]{1,160}\]|［[^［］\r\n]{1,160}］/gu,wrapped=>{
+        const inner=wrapped.startsWith('[[')?wrapped.slice(2,-2):wrapped.slice(1,-1);
+        const match=inner.match(/^[ \t]*(S[ \t]*L[ \t]*B[ \t]*_[a-z0-9_ \t]+?)(?:[ \t]*[:：][ \t]*([\s\S]*?))?[ \t]*$/i);
+        if(!match)return wrapped;
+        const known=byId.get(match[1].replace(/[ \t]/g,'').toLowerCase());
+        if(!known||(match[2]!==undefined&&match[2].trim()!==known.payload))return wrapped;
+        return known.token;
+    });
     const occurrences=anchors.map(anchor=>text.split(anchor.token).length-1);
     const duplicate=occurrences.some(n=>n>1);
     // Only normalize incidental wraps if the model kept the complete set of
@@ -211,7 +244,7 @@ function restoreLoreAnchors(response,plan){
 
 function sameLinePrefixKind(left,right){
     if(!left||!right)return !left&&!right;
-    const key=s=>s.trim().replace(/^\d+[.)]$/,'number');
+    const key=s=>s.trim().replace(/^[-*+•–—]$/u,'bullet').replace(/^\d+[.)]$/,'number');
     return key(left)===key(right);
 }
 
@@ -267,6 +300,13 @@ export function finalizeLoreTranslation(source,response,field='content',plan=pre
     text=restoreLoreBoundaryWhitespace(original,text);
     text=restoreLoreLineLayout(original,text);
     text=restoreLoreEllipses(original,text);
+    // Fullwidth list/title delimiters are a typography choice. Convert only
+    // when the number of separators matches the original field.
+    const separators=field==='comment'?[['｜','|']]:['key','keysecondary'].includes(field)?[['，',','],['；',';']]:[];
+    for(const [wide,ascii] of separators){
+        const converted=text.replaceAll(wide,ascii);
+        if(converted.split(ascii).length===original.split(ascii).length)text=converted;
+    }
     const verification=checkLoreTranslation(original,text,field);
     // Never save leaked internal tokens or a duplicated anchor mapping.
     if(restored.duplicate||[...text.matchAll(/S[ \t]*L[ \t]*B[ \t]*_[ \t]*[a-z0-9_]+/gi)].some(m=>!original.includes(m[0]))){

@@ -46,7 +46,7 @@ function slothToastTitle(detail = '') {
 
 const EXTENSION_NAME = 'simple-lorebook';
 const translationFallbackLookup = createTranslationFallbackLookup();
-const VERSION = '1.4.85-ambasa.138';
+const VERSION = '1.4.85-ambasa.139';
 const verifiedWorldSaver = createVerifiedWorldSaver({
     read: readServerLorebookForSave,
     list: readServerLorebookNamesForSave,
@@ -195,7 +195,7 @@ const translationFiles = createLoreTranslationStorage({
 const pendingTranslationFallbackBooks = new Set();
 const pendingEditorTranslationBooks = new Set();
 let standaloneLibrary = null;
-// Only explicit library saves hold this per-entry guard. No idle listeners or polling.
+// Explicit library saves and open-triggered translations share this guard.
 const libraryEditSyncs = new Set();
 let libraryStylesPromise = null;
 
@@ -4557,6 +4557,7 @@ async function translateMultipleLorebooks(books, mode = 'missing') {
         }
         if (job.cancelled || state.bulkTranslation !== job) return;
         const review = job.reviewWarnings || 0;
+        if (review) console.info('🦥 Lorebook Manager', 'Bulk translation review totals', {...job.reviewIssues});
         const summary = uiText("{0}개 로어북 번역 완료 · 성공 {1}개, 부분 성공 {2}개, 실패 {3}개, 건너뜀 {4}개", selectedBooks.length, sum.succeeded, sum.partial, sum.failed, sum.skipped)
             + (review ? '\n' + uiText("형식 또는 숫자 검토 필요: {0}개 구간", review) : '');
         updateBulkTranslationStatus(summary);
@@ -4938,8 +4939,12 @@ async function translateCurrentLorebook(mode = 'all', selection = null, selected
     };
     if (!sharedJob) state.bulkTranslation = job;
     const reviewBefore = job.reviewWarnings || 0;
-    const onReview = () => {
-        if (!job.cancelled && state.bulkTranslation === job) job.reviewWarnings = (job.reviewWarnings || 0) + 1;
+    const onReview = ({field, issues} = {}) => {
+        if (job.cancelled || state.bulkTranslation !== job) return;
+        job.reviewWarnings = (job.reviewWarnings || 0) + 1;
+        job.reviewIssues ??= {};
+        for (const issue of new Set(issues || [])) job.reviewIssues[issue] = (job.reviewIssues[issue] || 0) + 1;
+        console.debug('🦥 Lorebook Manager', 'Bulk translation review', book, field, issues);
     };
     updateBulkTranslationStatus(uiText("로어북 항목을 불러오는 중…"));
     let succeeded = 0;
@@ -5179,6 +5184,7 @@ async function translateCurrentLorebook(mode = 'all', selection = null, selected
         await translationFiles.flushBook(book);
         if (job.cancelled || state.bulkTranslation !== job) return;
         const review = (job.reviewWarnings || 0) - reviewBefore;
+        if (!sharedJob && review) console.info('🦥 Lorebook Manager', 'Bulk translation review totals', {...job.reviewIssues});
         const summary = uiText("{0} {1} 완료 · 성공 {2}개, 부분 성공 {3}개, 실패 {4}개, 건너뜀 {5}개", book, jobLabel, succeeded, partial, failed, skipped)
             + (review ? '\n' + uiText("형식 또는 숫자 검토 필요: {0}개 구간", review) : '');
         updateBulkTranslationStatus(summary);
@@ -10820,10 +10826,32 @@ async function saveLibraryTranslation(book, entry, nextText, originalText) {
     });
 }
 
-async function translateLibraryEntry(book, entry, { context = null, previousSource = null, missingOnly = false } = {}) {
+async function autoTranslateLibraryOpen(book, entry, { stillCurrent = () => true, allowSave = () => true } = {}) {
+    const uid = String(entry.uid);
+    const key = translationKey(book, uid);
+    const ready = () => stillCurrent() && !state.translationBlocked && !state.extensionStopping
+        && !state.bulkTranslation && getSettings().translateMissingOnOpen && canTranslate()
+        && !libraryEditSyncs.has(key);
+    if (!ready()) return false;
+    // Do not compete with an open native editor or its pending automatic work.
+    if (currentBookName() === book && !state.bookSwitch && renderedEntries().some(row => {
+        if (getUid(row) !== uid) return false;
+        const ui = row.querySelector('.world_entry_edit')?.slbTranslationUI;
+        return ui && (ui.flags.translating || ui.flags.writingSource || ui.flags.writingTranslation
+            || String(ui.source.value) !== String(entry.content || '')
+            || String(ui.translation.value || '') !== String(getSettings().translations[key]?.text || ''));
+    })) return false;
+    return withLibraryEditSync(book, uid, async () => {
+        const context = await prepareLibraryTranslation(book, uid);
+        if (!stillCurrent() || !getSettings().translateMissingOnOpen || state.bulkTranslation || !canTranslate()) return false;
+        return translateLibraryEntry(book, entry, { context, missingOnly: true, onOpen: true, stillCurrent, allowSave });
+    });
+}
+
+async function translateLibraryEntry(book, entry, { context = null, previousSource = null, missingOnly = false, onOpen = false, stillCurrent = () => true, allowSave = () => true } = {}) {
     const uid = String(entry.uid);
     const automatic = previousSource !== null;
-    const setting = automatic ? 'autoTranslateSource' : null;
+    const setting = onOpen ? 'translateMissingOnOpen' : automatic ? 'autoTranslateSource' : null;
     if (!canTranslate()) throw new Error('확장 설정에서 AI 연결 프로필 또는 구글 번역을 먼저 설정하세요.');
     context ??= await prepareLibraryTranslation(book, uid);
     assertLibraryTranslationCurrent(book, uid, context, setting);
@@ -10836,11 +10864,15 @@ async function translateLibraryEntry(book, entry, { context = null, previousSour
     if (!automatic) {
         const sources = getEntryTranslationSources(entry);
         const sameLanguage = previous?.language === pair.translationLanguage;
-        const fields = ['content', 'comment', 'key', 'keysecondary'].filter(field => sources[field].trim())
+        const fields = (onOpen ? selectedTranslationFields() : ['content', 'comment', 'key', 'keysecondary'])
+            .filter(field => sources[field].trim())
             .filter(field => !missingOnly || !sameLanguage || (field === 'content'
-                ? !(previous.text?.trim() && previous.sourceHash === hashText(sources.content))
+                // Opening an item fills missing translations; stale bodies are
+                // handled by the separate original-change setting, not overwritten.
+                ? !(previous.text?.trim() && (onOpen || previous.sourceHash === hashText(sources.content)))
                 : !currentMetadataTranslation(previous, field, sources[field])));
-        if (!fields.length) return;
+        if (!fields.length) return false;
+        if (onOpen && (!stillCurrent() || state.bulkTranslation)) return false;
         const results = await translateLoreFieldsForEntry(sources, fields, pair.translationLanguage);
         if (fields.some(field => typeof results?.[field] !== 'string' || !results[field].trim())) {
             throw new Error(uiText("일부 번역에 실패해 기존 번역을 유지했습니다."));
@@ -10855,7 +10887,12 @@ async function translateLibraryEntry(book, entry, { context = null, previousSour
             liveSources[field] !== sources[field] || persistedSources[field] !== sources[field])) {
             throw new Error('번역 중 원문이 변경되어 새 결과를 저장하지 않았습니다.');
         }
-        assertLibraryTranslationCurrent(book, uid, context);
+        // A completed paid request may be saved after navigation, provided
+        // the original/record/setting guards still hold and no active draft
+        // for this entry is being edited. Never render another book's result.
+        if (onOpen && (!allowSave() || state.bulkTranslation || !getSettings().translateMissingOnOpen
+            || fields.some(field => !selectedTranslationFields().includes(field)))) return false;
+        assertLibraryTranslationCurrent(book, uid, context, setting);
         const metadataFields = {
             ...(sameLanguage ? previous.fields : {}),
             ...Object.fromEntries(fields.filter(field => field !== 'content').map(field => [
@@ -10870,7 +10907,7 @@ async function translateLibraryEntry(book, entry, { context = null, previousSour
             saveMetadataTranslations(book, uid, pair, sources, results);
         }
         await translationFiles.flushBook(book);
-        return;
+        return true;
     }
     let translated;
     if (automatic && previous?.language === pair.translationLanguage && previous.text?.trim()) {
@@ -11162,7 +11199,9 @@ function initStandaloneLibrary({ createStandaloneLibrary, LIBRARY_BOOK_TYPES, ca
         renderReadMarkdown: renderLibraryReadingMarkdown,
         saveContent: saveLibraryOriginal,
         saveTranslation: saveLibraryTranslation,
-        translateOne: translateLibraryEntry,
+        translateOne: (book, entry, options) => withLibraryEditSync(book, String(entry.uid),
+            () => translateLibraryEntry(book, entry, options)),
+        autoTranslateOne: autoTranslateLibraryOpen,
         reviseDraft: reviseLibraryDraft,
         openAdvanced: openLibraryAdvanced,
         getType: book => libraryTypeFor(book, LIBRARY_BOOK_TYPES),

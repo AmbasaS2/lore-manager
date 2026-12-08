@@ -23,14 +23,14 @@ function data(count = 3) {
     }
     return { entries };
 }
-function fixture({ count = 3, linked = new Set(['Memory Peter', 'Cody Core']), type = 'general', translate = true } = {}) {
+function fixture({ count = 3, linked = new Set(['Memory Peter', 'Cody Core']), type = 'general', translate = true, autoOnOpen = false, memoryView = 'page' } = {}) {
     const dom = new JSDOM('<html><head></head><body><div id="WorldInfo"><div id="world_popup_entries_list"></div></div></body></html>',
         { runScripts: 'outside-only', pretendToBeVisual: true });
     const w = dom.window;
     w.confirm = () => true;
     const types = { 'Memory Peter': type, 'Cody Core': 'world', 'Cody Locations': 'people' };
     const books = ['Memory Peter', 'Cody Core', 'Cody Locations'];
-    const calls = { loaded: [], translations: [], sources: [], savedTranslations: [], ai: [], advanced: [], notify: [] };
+    const calls = { loaded: [], translations: [], sources: [], savedTranslations: [], ai: [], auto: [], advanced: [], notify: [] };
     const records = new Map();
     const tagsByBook = {};
     const tagSaves = [];
@@ -63,6 +63,14 @@ function fixture({ count = 3, linked = new Set(['Memory Peter', 'Cody Core']), t
                     calls.ai.push([name, item.uid]);
                     records.set(name + ':' + item.uid, { text: '새 번역 내용', title: '새 번역 제목', key: '번역 키워드' });
                 },
+                autoTranslateOne: autoOnOpen ? async (name,item,{stillCurrent,allowSave}) => {
+                    if (!stillCurrent() || records.get(name+':'+item.uid)?.text) return false;
+                    calls.auto.push([name,item.uid]);
+                    if (!allowSave()) return false;
+                    records.set(name+':'+item.uid,{text:'자동 번역 '+item.uid,title:'자동 제목 '+item.uid});
+                    return true;
+                } : null,
+                getMemoryView: () => memoryView,
                 saveTranslation: async (name, item, next, old) => {
                     calls.savedTranslations.push([name, item.uid, next, old]);
                     if ((records.get(name + ':' + item.uid)?.text || '') !== old) throw Error('translation conflict');
@@ -673,4 +681,37 @@ test('missing translation prompts inside the reader, cancel preserves source, co
         assert.equal(f.w.document.querySelector('.slb-library-confirm-dialog'), null);
         assert.deepEqual(f.entriesByBook['Memory Peter'].entries[2].key, ['keyword2']);
     } finally { f.dom.window.close(); }
+});
+
+test('independent catalog only automatically translates actual opened entries, never preview list or rerender',async()=>{
+ const f=fixture({count:6,translate:false,autoOnOpen:true});
+ const flush=()=>new Promise(resolve=>setImmediate(resolve));
+ try{
+    const lib=await f.build();lib.open();await f.load();
+    assert.deepEqual(f.calls.auto,[]);
+    f.click('[data-action="entry"][data-uid="1"]');
+    await flush();
+    assert.deepEqual(f.calls.auto,[['Memory Peter',1]]);
+    assert.match(f.w.document.querySelector('.slb-library-prose').textContent,/자동 번역 1/);
+    lib.refreshTranslations('Memory Peter');await flush();
+    assert.equal(f.calls.auto.length,1);
+    f.click('[data-action="catalog-next"]');await flush();
+    assert.deepEqual(f.calls.auto,[['Memory Peter',1],['Memory Peter',2]]);
+    f.click('[data-action="catalog-prev"]');await flush();
+    assert.equal(f.calls.auto.length,2);
+ }finally{f.dom.window.close();}
+});
+test('independent memory timeline auto-translates only expanded record and external UID opens',async()=>{
+ const f=fixture({count:6,type:'memory',translate:false,autoOnOpen:true,memoryView:'timeline'});
+ const flush=()=>new Promise(resolve=>setImmediate(resolve));
+ try{
+    const lib=await f.build();lib.open();await f.load();
+    assert.deepEqual(f.calls.auto,[]);
+    f.click('[data-action="memory-toggle-full"][data-uid="1"]');await flush();
+    assert.deepEqual(f.calls.auto,[['Memory Peter',1]]);
+    assert.match(f.w.document.querySelector('.slb-library-memory-expanded .slb-library-prose').textContent,/자동 번역 1/);
+    assert.equal(await lib.openEntry('Cody Core',3),true);await flush();
+    assert.deepEqual(f.calls.auto,[['Memory Peter',1],['Cody Core',3]]);
+    assert.match(f.w.document.querySelector('.slb-library-prose').textContent,/자동 번역 3/);
+ }finally{f.dom.window.close();}
 });
