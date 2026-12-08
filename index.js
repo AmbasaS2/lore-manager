@@ -47,7 +47,7 @@ function slothToastTitle(detail = '') {
 
 const EXTENSION_NAME = 'simple-lorebook';
 const translationFallbackLookup = createTranslationFallbackLookup();
-const VERSION = '1.4.85-ambasa.142';
+const VERSION = '1.4.85-ambasa.143';
 const verifiedWorldSaver = createVerifiedWorldSaver({
     read: readServerLorebookForSave,
     list: readServerLorebookNamesForSave,
@@ -3861,7 +3861,7 @@ function initializeSettingsTabs(bar) {
 
 function createAIBar() {
     if (document.getElementById('slb-ai-tools')) return;
-    const container = document.getElementById('extensions_settings2') || document.getElementById('extensions_settings');
+    const container = document.getElementById('extensions_settings') || document.getElementById('extensions_settings2');
     if (!container) return;
 
     const bar = createElement('div', 'slb-extension-settings', '');
