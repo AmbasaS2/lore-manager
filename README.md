@@ -447,15 +447,7 @@ Licensed under **AGPL-3.0-only**. See [LICENSE](LICENSE) and [NOTICE](NOTICE). T
 
 ---
 
-### Debug logs
-
-Click the **Debug logs** button at the bottom of Data management if something goes wrong.
-
-It opens in a separate SillyTavern popup without expanding the settings panel.
-
-Filter by level or refresh the list. Copy logs copies all records, even when a filter is active.
-
-Up to 200 records are kept in memory and cleared on page reload. Chat text, prompts and API keys are not logged.
+> If you encounter an error, please copy the debug log and send it to me.
 
 <a id="korean"></a>
 <a id="-로어북-매니저"></a>
@@ -853,14 +845,4 @@ Copyright © 2026 AmbasaS2<br />Licensed under the GNU Affero General Public Lic
 
 **AGPL-3.0-only** 라이선스를 따릅니다. [LICENSE](LICENSE)와 [NOTICE](NOTICE)를 확인해 주세요. [원작 README](docs/UPSTREAM_README.md)는 원문 그대로 보존했으며, 포크의 수정 이력은 [AMBASA_FORK_NOTES.md](AMBASA_FORK_NOTES.md)에 기록되어 있습니다. 공개 포크 유지에 관한 원작자의 요청은 자발적인 요청이며 AGPL의 의무는 그대로 적용됩니다.
 
-### 디버그 로그
-
-데이터 관리 맨 아래에 있는 **디버그 로그** 버튼을 눌러주세요.
-
-설정창 안에서 펼쳐지지 않고 실리태번의 별도 팝업으로 열립니다.
-
-일반, 경고, 오류 중 필요한 기록을 골라 보세요.<br />
-새로고침으로 최신 기록을 확인하고, 로그 복사로 전체 기록을 공유할 수 있습니다.
-
-최대 200건만 페이지 메모리에 남으며 새로고침하면 사라집니다.<br />
-대화 원문, 프롬프트, API 키는 기록하지 않습니다.
+> 오류가 생기면 디버그 로그를 복사해서 제보해 주세요.
