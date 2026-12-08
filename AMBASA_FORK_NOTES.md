@@ -1,5 +1,9 @@
 # 로어북 매니저 · AmbasaS2 베타 변경 기록
 
+## v1.4.85-ambasa.132 / 2026-12-08 / 설정 콜아웃 정리
+- 프레이즈 데스크와 같은 테마 기반 테두리, 은은한 배경, 제목 및 여백을 적용. 기존 네 탭과 관련 설정을 기능별 콜아웃으로 묶음.
+- 언어 안내, 읽기용 번역, 화면 및 백업 관련 보조 설명은 기본 화면에서 숨기고 네이티브 정보 펼치기로 확인. 연결 상태와 오류, 데이터 초기화 안내 및 확인은 유지. 기존 설정 키, 입력, 번역, 저장 및 백업 처리 경로 변경 없음. 신규 JavaScript 이벤트, 옵저버, 타이머, 폴링 없음.
+
 ## v1.4.85-ambasa.131 / 2026-12-08 / 설정 탭 및 편집 버튼 정렬
 - 원본 [1.4.93](https://github.com/foreverharibo-boop/lore-manager/commit/eaaed9862f40cb8652faf5ac05cea9a99281ad91), [1.4.94](https://github.com/foreverharibo-boop/lore-manager/commit/76cd2e0e5ddaa8083df4047b062dc1cd4fd0fb1e), [1.4.95](https://github.com/foreverharibo-boop/lore-manager/commit/b8ba921a1995b729dd26cc54c2d294cdbbe3abb9) UI 개선 선별 반영.
 - 기존 설정 네 영역을 번역, 화면, 백업, 데이터 탭으로 전환. 기존 입력 요소, 설정 키, 이벤트, 언어 변경과 독립서재 기능 유지. 백업 목록은 백업 탭 진입 시 읽고 이탈 시 이전 읽기 무효화. 탭에만 클릭과 키보드 이벤트를 한 번 등록하며 신규 옵저버, 타이머, 폴링 없음.

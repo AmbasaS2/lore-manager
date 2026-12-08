@@ -62,6 +62,29 @@ test('settings tabs preserve controls and user data; connected filter is managed
         assert.ok(root);
         assert.equal(w.document.querySelectorAll('#slb-ai-tools').length,1);
         assert.equal(root.querySelectorAll('.slb-settings-card').length,4);
+        const group=id=>root.querySelector('[data-settings-group="'+id+'"]');
+        for (const id of ['translation-basic','translation-options','editor-display','standalone-library','backup','export','data']) {
+            assert.ok(group(id),'missing callout '+id);
+        }
+        assert.equal(group('translation-basic').querySelector('#slb-source-language'),root.querySelector('#slb-source-language'));
+        assert.ok(group('translation-basic').querySelector('#slb-test-profile'));
+        assert.ok(group('translation-options').querySelector('#slb-translate-keywords'));
+        assert.ok(group('translation-options').querySelector('#slb-translate-prompt'));
+        assert.ok(group('editor-display').querySelector('#slb-filter-linked-lorebooks'));
+        assert.ok(group('editor-display').querySelector('#slb-show-bulk-edit-toolbar'));
+        assert.ok(group('standalone-library').querySelector('#slb-open-library'));
+        assert.ok(group('backup').querySelector('#slb-backup-count'));
+        assert.ok(group('backup').querySelector('#slb-backup-list'));
+        assert.ok(group('export').querySelector('#slb-export-all-lorebooks'));
+        assert.ok(group('data').querySelector('#slb-reset-extension'));
+        for (const info of root.querySelectorAll('.slb-settings-info')) {
+            assert.equal(info.open,false,'help is hidden by default');
+            assert.ok(info.querySelector('summary[aria-label]'));
+        }
+        assert.equal(root.querySelector('#slb-ai-status').textContent,'');
+        assert.equal(root.querySelector('.slb-language-help'),null);
+        assert.equal(root.querySelector('.slb-ai-note'),null);
+        assert.match(group('translation-options').querySelector('.slb-settings-info').textContent,/읽기용/);
         const tabs=[...root.querySelectorAll('[role="tab"]')];
         const panels=[...root.querySelectorAll('[role="tabpanel"]')];
         assert.equal(tabs.length,4);
