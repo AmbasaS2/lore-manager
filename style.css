@@ -287,8 +287,8 @@
     box-sizing: border-box;
     min-width: 0;
     gap: 8px;
-    margin: 6px 0 2px;
-    padding: 8px;
+    margin: 1px 0 2px;
+    padding: 2px 8px 8px;
     color: var(--slb-text);
 }
 
