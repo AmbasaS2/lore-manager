@@ -4742,13 +4742,6 @@ textarea.slb-action-dialog-field { min-height: 92px; resize: vertical; }
     padding: 8px 9px;
 }
 #slb-ai-tools .slb-settings-info {
-    margin: 0;
-    padding: 0;
-    border: 0;
-    background: transparent;
-}
-#slb-ai-tools .slb-settings-info:not([open]) { height: 0; }
-#slb-ai-tools .slb-settings-info > summary {
     position: absolute;
     inset-inline-end: 3px;
     top: 2px;
@@ -4757,32 +4750,27 @@ textarea.slb-action-dialog-field { min-height: 92px; resize: vertical; }
     box-sizing: border-box;
     width: 30px;
     height: 30px;
+    min-width: 0;
+    min-height: 0;
     margin: 0;
     padding: 0;
     border: 0;
     border-radius: 6px;
     background: transparent;
-    list-style: none;
+    box-shadow: none;
     cursor: pointer;
     color: inherit;
+    font: inherit;
     opacity: .65;
 }
-#slb-ai-tools .slb-settings-info > summary::-webkit-details-marker { display: none; }
-#slb-ai-tools .slb-settings-info > summary::marker { content: ''; }
-#slb-ai-tools .slb-settings-info > summary:hover,
-#slb-ai-tools .slb-settings-info[open] > summary { opacity: 1; }
-#slb-ai-tools .slb-settings-info > summary:focus-visible {
+#slb-ai-tools .slb-settings-info:hover,
+#slb-ai-tools .slb-settings-info[aria-describedby] { opacity: 1; }
+#slb-ai-tools .slb-settings-info:focus-visible {
     outline: 2px solid var(--SmartThemeQuoteColor, currentColor);
     outline-offset: -2px;
 }
-#slb-ai-tools .slb-settings-info:not([open]) > .slb-settings-info-text { display: none; }
-#slb-ai-tools .slb-settings-info-text {
-    display: grid;
-    gap: 4px;
-    padding: 6px 9px;
-    border-bottom: 1px solid var(--SmartThemeBorderColor, rgba(127, 127, 127, .2));
-    opacity: .82;
-    overflow-wrap: anywhere;
+.slb-lore-tooltip.slb-settings-help-tooltip {
+    white-space: pre-line;
 }
 #slb-ai-tools .slb-settings-group :is(.slb-translation-targets,.slb-manager-mode-settings,.slb-library-settings,.slb-linked-world-setting,.slb-mobile-display-settings,.slb-lorebook-export-section,.slb-auto-options) {
     margin: 0;

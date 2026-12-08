@@ -40,8 +40,9 @@ test('bulk translation action is separate from automatic on-open/retranslate/ori
   assert.equal(autoGroup.querySelector('.slb-settings-group-heading strong').textContent,'자동 번역 · 원문 반영 설정');
   assert.equal(bulkGroup.querySelector('#slb-bulk-status'),root.querySelector('#slb-bulk-status'));
   assert.equal(autoGroup.querySelector('#slb-bulk-status'),null);
-  assert.equal(bulkGroup.querySelector('.slb-settings-info').open,false);
-  assert.match(bulkGroup.querySelector('.slb-settings-info-text').textContent,/미번역 항목만 번역/);
+  assert.equal(bulkGroup.querySelector('.slb-settings-info').tagName,'BUTTON');
+  assert.match(bulkGroup.querySelector('.slb-settings-info').dataset.slbHelp,/미번역 항목만 번역/);
+  assert.equal(bulkGroup.querySelector('.slb-settings-info-text'),null);
   assert.equal(automatic.querySelectorAll('.slb-auto-option-grid > label > input').length,3);
   assert.equal(root.querySelector('#slb-translate-missing').checked,true);
   assert.equal(root.querySelector('#slb-auto-translate').checked,false);
