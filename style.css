@@ -3507,7 +3507,7 @@
 
 #WorldInfo.slb-active #slb-entry-selection-toolbar {
     display: flex;
-    flex-flow: row nowrap;
+    flex-flow: row wrap;
     align-items: center;
     box-sizing: border-box;
     width: 100%;
@@ -4828,4 +4828,77 @@ textarea.slb-action-dialog-field { min-height: 92px; resize: vertical; }
 .slb-export-modal .slb-export-modal-close i { color:inherit !important; }
 .slb-export-modal .slb-export-modal-close:is(:hover,:focus-visible):not(:disabled) {
     background: color-mix(in srgb, var(--SmartThemeBodyColor,currentColor) 17%, var(--SmartThemeBlurTintColor,transparent)) !important;
+}
+
+/* An empty native result list must not collapse the editor or trap the user
+   in a persisted entry filter. The reset is outside the replaceable rows. */
+#WorldInfo.slb-active #world_popup:not(.slb-no-book-selected):not(:has(> #world_popup_entries_list .world_entry)) {
+    box-sizing: border-box;
+    align-self: stretch;
+    width: 100%;
+    min-width: min(320px, 100%);
+    max-width: 100%;
+}
+#WorldInfo.slb-active #slb-entry-selection-toolbar > .slb-entry-filter-empty {
+    display: none;
+    box-sizing: border-box;
+    flex: 1 0 100%;
+    min-width: 0;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px;
+    border: 1px solid var(--slb-border);
+    border-radius: 6px;
+    background: var(--slb-surface);
+}
+#WorldInfo.slb-active .slb-entry-filter-empty > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+#WorldInfo.slb-active .slb-entry-filter-reset {
+    flex: 0 0 auto;
+    min-height: 28px;
+    width: auto;
+    margin: 0;
+    padding: 3px 8px;
+    white-space: normal;
+}
+#WorldInfo.slb-active:not(.slb-native-view):not(.slb-book-switching)
+    #world_popup[data-slb-entry-filter-active]:not(.slb-no-book-selected):not(:has(> #world_popup_entries_list .world_entry)):has(> #world_popup_entries_list)
+    > #slb-entry-selection-toolbar {
+    display: flex !important;
+}
+#WorldInfo.slb-active:not(.slb-native-view):not(.slb-book-switching)
+    #world_popup[data-slb-entry-filter-active]:not(.slb-no-book-selected):not(:has(> #world_popup_entries_list .world_entry)):has(> #world_popup_entries_list)
+    > #slb-entry-selection-toolbar > .slb-entry-filter-empty {
+    display: flex;
+}
+/* On an empty page, open the existing details menu in normal flow so an
+   overflow-clipped or short native drawer cannot hide the options. */
+#WorldInfo.slb-active #world_popup:not(:has(> #world_popup_entries_list .world_entry))
+    #slb-entry-selection-toolbar > #slb-entry-filters-section:has(details[open]) {
+    flex: 1 0 100%;
+    height: auto;
+    margin: 0;
+    align-items: stretch;
+}
+#WorldInfo.slb-active #world_popup:not(:has(> #world_popup_entries_list .world_entry))
+    #slb-entry-filters[open] {
+    width: 100%;
+    height: auto;
+}
+#WorldInfo.slb-active #world_popup:not(:has(> #world_popup_entries_list .world_entry))
+    #slb-entry-filters[open] > .slb-filter-options {
+    position: static;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    margin-top: 4px;
+}
+#WorldInfo.slb-active #world_popup:not(:has(> #world_popup_entries_list .world_entry))
+    #slb-entry-filters[open] .slb-filter-option {
+    white-space: normal;
+    overflow-wrap: anywhere;
 }

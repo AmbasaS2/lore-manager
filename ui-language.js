@@ -4,6 +4,8 @@ import { SETTINGS_UI } from './ui-language-settings.js';
 import { LIBRARY_UI } from './ui-language-library.js';
 import { EDITOR_UI } from './ui-language-editor.js';
 const EXTRA_UI = Object.freeze({
+  "조건에 맞는 항목이 없습니다.": ["No entries match this filter.", "条件に一致する項目がありません。", "没有符合筛选条件的条目。", "沒有符合篩選條件的項目。", "No hay entradas que coincidan con el filtro."],
+  "필터 초기화": ["Reset filter", "フィルターをリセット", "重置筛选", "重設篩選", "Restablecer filtro"],
   "저장 완료 · 자동 번역/원문 반영은 완료하지 못했습니다: {0}": [
     "Edit saved; automatic translation/source sync could not finish: {0}",
     "編集は保存されましたが、自動翻訳・原文反映を完了できませんでした：{0}",
