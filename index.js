@@ -5273,11 +5273,29 @@ function handleEntryFilterChange(event) {
     if (!target || !filter.contains(target)) return;
     const value = target.dataset.filter;
     if (!['all', 'constant', 'normal', 'vectorized'].includes(value)) return;
+    filter.open = false;
+    setEntryStateFilter(value);
+}
+
+function setEntryStateFilter(value) {
     getSettings().entryFilter = value;
     saveSettingsDebounced();
     worldInfoFilter.setFilterData(ENTRY_STATE_FILTER, value);
-    filter.open = false;
     syncFilterButtons();
+}
+
+// Separate from the menu and native rows: a zero-result filter must always
+// have an escape route even if the dropdown is clipped or hidden by settings.
+function ensureEntryFilterRecovery(toolbar) {
+    if (toolbar.querySelector(':scope > .slb-entry-filter-empty')) return;
+    const empty = createElement('div', 'slb-entry-filter-empty');
+    const message = createElement('span', '', uiText("조건에 맞는 항목이 없습니다."));
+    message.setAttribute('role', 'status');
+    const reset = createElement('button', 'menu_button slb-entry-filter-reset', uiText("필터 초기화"));
+    reset.type = 'button';
+    reset.addEventListener('click', () => setEntryStateFilter('all'));
+    empty.append(message, reset);
+    toolbar.append(empty);
 }
 
 function bindEntryFilterControls(filter) {
@@ -5739,6 +5757,7 @@ function bindWorkspacePopupObserver(popup) {
             || tokenSection.nextElementSibling !== filterSection
             || filterSection.nextElementSibling !== selectionToolbar.querySelector(':scope > .slb-bulk-mode-label')
             || !filterSection.querySelector('#slb-entry-filters')
+            || !selectionToolbar.querySelector(':scope > .slb-entry-filter-empty')
             || selectionToolbar.nextElementSibling !== liveEntries
             || state.workspace?.entries !== liveEntries;
 
@@ -5778,6 +5797,7 @@ function createWorkspace() {
         && token.querySelector('#slb-token-strip')
         && filter?.parentElement === toolbar
         && filter.querySelector('#slb-entry-filters')
+        && toolbar.querySelector(':scope > .slb-entry-filter-empty')
         && toolbar.firstElementChild === token
         && token.nextElementSibling === filter
         && filter.nextElementSibling === toolbar.querySelector(':scope > .slb-bulk-mode-label')) {
@@ -5801,6 +5821,7 @@ function createWorkspace() {
 
     bindEntryFilterControls(filters);
     const selectionToolbar = entryBulkEditor.ensureToolbar(popup, entries);
+    ensureEntryFilterRecovery(selectionToolbar);
     // All optional actions share one compact row, with no reserved empty space.
     if (selectionToolbar.firstElementChild !== tokenSection) selectionToolbar.prepend(tokenSection);
     const bulkButton = selectionToolbar.querySelector(':scope > .slb-bulk-mode-label');
@@ -5844,10 +5865,11 @@ function installEntryStateFilter() {
 }
 
 function syncFilterButtons() {
-    const filter = document.getElementById('slb-entry-filters');
-    if (!filter) return;
     const stored = getSettings().entryFilter || 'all';
     const value = ['all', 'constant', 'normal', 'vectorized'].includes(stored) ? stored : 'all';
+    document.getElementById('world_popup')?.toggleAttribute('data-slb-entry-filter-active', value !== 'all');
+    const filter = document.getElementById('slb-entry-filters');
+    if (!filter) return;
     const choices = filter.querySelectorAll('button[data-filter]');
     for (const choice of choices) {
         const active = choice.dataset.filter === value;
