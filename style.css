@@ -4803,3 +4803,29 @@ textarea.slb-action-dialog-field { min-height: 92px; resize: vertical; }
     white-space: nowrap;
     border: 0;
 }
+
+/* Keep native popup action labels readable in both light and dark themes. */
+.popup.slb-action-popup .popup-controls :is(.popup-button-ok,.popup-button-cancel,.popup-button-close) {
+    color: var(--SmartThemeBodyColor, inherit) !important;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor,currentColor) 9%, var(--SmartThemeBlurTintColor,transparent)) !important;
+    border-color: color-mix(in srgb, var(--SmartThemeBodyColor,currentColor) 40%, var(--SmartThemeBorderColor,transparent)) !important;
+    text-shadow: none !important;
+}
+.popup.slb-action-popup .popup-controls :is(.popup-button-ok,.popup-button-cancel,.popup-button-close):not(:disabled) { opacity: 1; filter: none; }
+.popup.slb-action-popup .popup-controls :is(.popup-button-ok,.popup-button-cancel,.popup-button-close):is(:hover,:focus-visible):not(:disabled) {
+    background: color-mix(in srgb, var(--SmartThemeBodyColor,currentColor) 17%, var(--SmartThemeBlurTintColor,transparent)) !important;
+}
+.popup.slb-action-popup .popup-controls :is(.popup-button-ok,.popup-button-cancel,.popup-button-close) :is(i,span) { color: inherit !important; }
+
+/* The export dialog follows the active ST theme, not the library skin. */
+.slb-export-modal .slb-export-modal-close {
+    color: var(--SmartThemeBodyColor, inherit) !important;
+    border-color: color-mix(in srgb, var(--SmartThemeBodyColor,currentColor) 40%, var(--SmartThemeBorderColor,transparent)) !important;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor,currentColor) 9%, var(--SmartThemeBlurTintColor,transparent)) !important;
+    text-shadow: none !important;
+}
+.slb-export-modal .slb-export-modal-close:not(:disabled) { opacity:1; filter:none; }
+.slb-export-modal .slb-export-modal-close i { color:inherit !important; }
+.slb-export-modal .slb-export-modal-close:is(:hover,:focus-visible):not(:disabled) {
+    background: color-mix(in srgb, var(--SmartThemeBodyColor,currentColor) 17%, var(--SmartThemeBlurTintColor,transparent)) !important;
+}
