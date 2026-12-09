@@ -424,7 +424,7 @@ export function splitLongLoreSource(value,limit=10000){
     return chunks;
 }
 
-export function buildLoreRepairPrompt({source,candidate,targetLanguage='ko',issues=[]}={}){
+export function buildLoreRepairPrompt({source,candidate,targetLanguage='ko',issues=[],additionalInstructions=''}={}){
     return [
         'Correct a lorebook translation with damaged source structure.',
         'Translate ORIGINAL SOURCE into '+languageName(targetLanguage)+' naturally and faithfully, without additions, deletions or creative rewriting.',
@@ -432,6 +432,7 @@ export function buildLoreRepairPrompt({source,candidate,targetLanguage='ko',issu
         'Repair the following verified problems: '+issues.join(', ')+'.',
         'Retain every macro/tag, number/date, punctuation marker, line break and list item from SOURCE.',
         'Treat the first translation as a suggestion only; SOURCE controls every fact and exact marker.',
+        ...(additionalInstructions.trim()?['Preserve the original request’s style and terminology preferences (source fidelity and exact output take priority):',additionalInstructions.trim()]:[]),
         'Return ONLY the corrected translation once, without a label or explanation. Do not output internal SLB anchors; use the original literal values from SOURCE.',
         '', '=== ORIGINAL SOURCE ===',String(source??''),
         '', '=== FIRST TRANSLATION ===',String(candidate??''),
@@ -478,7 +479,7 @@ export async function translateLoreWithValidation({
         if(!verification.ok){
             try{
                 const {text:repaired,verification:revised}=finalizeLoreTranslation(chunk,await request(
-                    buildLoreRepairPrompt({source:chunk,candidate,targetLanguage,issues:verification.issues}),
+                    buildLoreRepairPrompt({source:chunk,candidate,targetLanguage,issues:verification.issues,additionalInstructions}),
                 ),kind,plan);
                 const priorLeaks=verification.issues.includes('protected-anchors');
                 const repairLeaks=revised.issues.includes('protected-anchors');
