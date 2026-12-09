@@ -96,6 +96,7 @@ export function buildLoreEntryGroupPrompt(items, { targetLanguage = 'Korean', in
         '{"entries":{"<entry ID>":{"sourceTag":"<identical sourceTag>","content":"<translated content>","comment":"<translated title>","key":"<translated primary keywords>","keysecondary":"<translated secondary keywords>"}}}',
         'Include ONLY field names present for each ID, and include every requested field. JSON-escape all quotes and newlines.',
         ...Object.entries(FIELD_RULES).map(([name, desc]) => '- ' + name + ': ' + desc),
+        ...(/^(ko(?:-|$)|korean$)/i.test(String(targetLanguage))?["For Korean output, default factual profiles, worldbuilding, memory summaries and event records to neutral written plain style (한다/이다/했다), not reader-directed polite 합니다/입니다 or 해요. Keep labels and fragments concise; do not turn them into sentences. Preserve literary narration, speaker-specific banmal/jondaetmal, quoted speech, letters, OOC and deliberate formality when supported by the source. Preserve instruction strength and scope. Do not invent gender, kinship, dialect or abuse. Explicit user style preferences may override the default, but never source meaning."]:[]),
         ...(instructions?.trim() ? ['Additional terminology/style preferences (source facts and protected markers take priority):', instructions.trim()] : []),
         '=== SOURCE ENTRY JSON ===',
         JSON.stringify({ entries: sources }),
