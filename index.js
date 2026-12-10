@@ -156,6 +156,7 @@ const DEFAULT_SETTINGS = Object.freeze({
     libraryShelfRows: 3,
     libraryListOrder: 'normal',
     libraryMemoryView: 'timeline',
+    libraryMemoryViews: {},
     libraryWindowSizes: {},
     libraryWindowPositions: {},
     libraryFavorites: [],
@@ -450,6 +451,8 @@ function getSettings() {
         settings.libraryListOrder = 'normal';
     if (!['continuous', 'timeline', 'page'].includes(settings.libraryMemoryView))
         settings.libraryMemoryView = 'timeline';
+    if (!settings.libraryMemoryViews || typeof settings.libraryMemoryViews !== 'object'
+        || Array.isArray(settings.libraryMemoryViews)) settings.libraryMemoryViews = {};
     if (!settings.libraryWindowSizes || typeof settings.libraryWindowSizes !== 'object'
         || Array.isArray(settings.libraryWindowSizes)) settings.libraryWindowSizes = {};
     if (!settings.libraryWindowPositions || typeof settings.libraryWindowPositions !== 'object'
@@ -11350,13 +11353,38 @@ function initStandaloneLibrary({ createStandaloneLibrary, LIBRARY_BOOK_TYPES, ca
                 throw error;
             }
         },
-        getMemoryView: () => getSettings().libraryMemoryView,
-        setMemoryView: async value => {
+        // The existing setting is the shelf-wide default for books without an override.
+        // Explicit reader choices are stored per book in the same server settings.
+        getMemoryView: (book = '') => {
+            const settings = getSettings();
+            const saved = book && Object.hasOwn(settings.libraryMemoryViews, book)
+                ? settings.libraryMemoryViews[book] : null;
+            return ['continuous', 'timeline', 'page'].includes(saved) ? saved : settings.libraryMemoryView;
+        },
+        setMemoryView: async (value, book = '') => {
             if (!['continuous', 'timeline', 'page'].includes(value)) return;
-            const settings = getSettings(), previous = settings.libraryMemoryView;
-            settings.libraryMemoryView = value;
+            const settings = getSettings();
+            if (!book) {
+                const previous = settings.libraryMemoryView;
+                settings.libraryMemoryView = value;
+                try { await saveSettings(); } catch (error) {
+                    settings.libraryMemoryView = previous;
+                    throw error;
+                }
+                return;
+            }
+            const all = settings.libraryMemoryViews;
+            const existed = Object.hasOwn(all, book);
+            const previous = existed ? all[book] : undefined;
+            Object.defineProperty(all, book, {
+                value, writable: true, enumerable: true, configurable: true,
+            });
             try { await saveSettings(); } catch (error) {
-                settings.libraryMemoryView = previous;
+                if (existed) {
+                    Object.defineProperty(all, book, {
+                        value: previous, writable: true, enumerable: true, configurable: true,
+                    });
+                } else delete all[book];
                 throw error;
             }
         },

@@ -370,8 +370,8 @@ export function createStandaloneLibrary({
     let shelfQuery = '';
     let diaryIndex = 0;
     const memoryViews = ['continuous', 'timeline', 'page'];
-    const preferredMemoryView = () => {
-        const value = getMemoryView();
+    const preferredMemoryView = (book = currentBook) => {
+        const value = getMemoryView(book);
         return memoryViews.includes(value) ? value : 'page';
     };
     let memoryView = preferredMemoryView();
@@ -3319,7 +3319,9 @@ export function createStandaloneLibrary({
     }
     async function updateMemoryViewPreference(mode, picker = overlay?.querySelector('#slb-library-memory-view')) {
         if (!picker) return;
-        const preferred = preferredMemoryView();
+        const book = currentBook;
+        const version = loadVersion;
+        const preferred = preferredMemoryView(book);
         const restorePicker = input => {
             input.value = input.id === 'slb-library-reader-memory-view' ? memoryView : preferredMemoryView();
         };
@@ -3336,7 +3338,11 @@ export function createStandaloneLibrary({
                 return;
             }
         }
-        // A saved preference also works on the shelf and on non-memory books.
+        if (!isOpen() || currentBook !== book || loadVersion !== version) {
+            restorePicker(picker);
+            return;
+        }
+        // The shelf picker sets the default; a picker within a book remembers that book.
         // Only an open memory reader with a different view needs a rerender.
         const targetIndex = needsViewChange && filtered().length ? memoryAnchorIndex() : null;
         if (mode === preferred) {
@@ -3344,14 +3350,13 @@ export function createStandaloneLibrary({
             restorePicker(picker);
             return;
         }
-        const book = currentBook;
         const previous = memoryView;
         appearanceSaving = true;
         const pickers = overlay.querySelectorAll('.slb-library-memory-view-select');
         for (const input of pickers) input.disabled = true;
         try {
-            await setMemoryView(mode);
-            if (!isOpen() || currentBook !== book || memoryView !== previous) return;
+            await setMemoryView(mode, book);
+            if (!isOpen() || currentBook !== book || loadVersion !== version || memoryView !== previous) return;
             if (targetIndex !== null) applyMemoryView(mode, targetIndex);
             else if (!activeMemory || needsViewChange) memoryView = mode;
             // If a temporary page becomes the saved preference, remove its
@@ -4607,7 +4612,7 @@ export function createStandaloneLibrary({
         diaryTocPage = 0;
         movedByUser = false;
         diaryIndex = 0;
-        memoryView = preferredMemoryView();
+        memoryView = preferredMemoryView('');
         memoryTocCollapsed = memoryView !== 'page';
         resetMemoryStream();
         worldQuery = '';
