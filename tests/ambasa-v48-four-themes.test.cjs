@@ -107,8 +107,14 @@ test('BlackBerry shelf is a distinct app grid and device keyboard, without a for
    assert.ok(keyboard);
    assert.equal(keyboard.querySelector('button,input,[tabindex],[data-action]'),null);
    assert.equal(f.q('.slb-library-screen-scroll .slb-library-device-keyboard'),null);
-   for(const book of f.qa('.slb-library-app-card').slice(0,4))
-    assert.equal(book.querySelector('.slb-library-app-symbol[aria-hidden="true"]').textContent,Array.from(book.dataset.book)[0]);
+   const glyphs=f.qa('.slb-library-app-card').slice(0,4).map(book=>{
+    const glyph=book.querySelector('svg.slb-library-app-symbol[aria-hidden="true"]');
+    assert.ok(glyph);
+    const path=glyph.querySelector('path')?.getAttribute('d');
+    assert.ok(path?.startsWith('M'));
+    return path;
+   });
+   assert.equal(new Set(glyphs).size,4,'four book types use distinct SVG paths');
   assert.equal(f.qa('.slb-library-folder-card,.slb-library-cover-art,.slb-library-book-spine').length,0);
   assert.doesNotMatch(f.q('.slb-library-app-device').textContent,/14:05/);
   assert.equal(f.stats.loads,0);
@@ -232,7 +238,11 @@ test('four book types retain their own actual type-based folder, app and ebook i
     if(mode==='ebook')assert.equal(glyph.textContent,['W','J','A–Z','F'][i]);
     else if(mode==='mac') assert.equal(glyph.querySelector('path').getAttribute('d'),
       f.q('[data-filter="'+type+'"] svg path').getAttribute('d'));
-    else assert.equal(glyph.textContent,Array.from(first[i].dataset.book)[0]);
+    else {
+     const appPaths=Object.fromEntries([...readFileSync(join(root,'library-shelf.js'),'utf8').match(/const APP_PATHS = Object\.freeze\(\{([^]*?)\}\);/)[1].matchAll(/(\w+): '([^']+)'/g)].map(m=>[m[1],m[2]]));
+     assert.equal(glyph.tagName.toLowerCase(),'svg');
+     assert.equal(glyph.querySelector('path').getAttribute('d'),appPaths[type]);
+    }
    }
    assert.equal(f.stats.loads,0);
    assert.match(css,/slb-library-finder-workspace/);

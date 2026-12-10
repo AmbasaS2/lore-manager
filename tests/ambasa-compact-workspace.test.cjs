@@ -33,7 +33,7 @@ test('token and filter retain independent display settings in one compact row',(
           bodyId:'slb-entry-filters',title:'',createBody:w.f.createEntryFilters});
       assert.equal(again.section,filter);
       assert.equal(again.body,previous);
-      assert.match(css,/#WorldInfo\.slb-active #slb-entry-selection-toolbar\s*\{[^}]*flex-flow:\s*row nowrap/s);
+      assert.match(css,/#WorldInfo\.slb-active #slb-entry-selection-toolbar\s*\{[^}]*flex-flow:\s*row wrap/s);
       assert.match(css,/#WorldInfo\.slb-active #slb-entry-selection-toolbar > #slb-entry-filters-section\s*\{[^}]*margin:\s*0 0 0 auto/s);
       assert.match(css,/#WorldInfo\.slb-active \.slb-summary-label\s*\{[^}]*font-weight:\s*400/s);
       assert.match(css,/#WorldInfo\.slb-active \.slb-token-strip strong\s*\{[^}]*font-weight:\s*400/s);
@@ -130,7 +130,7 @@ test('clicking one of four dropdown choices saves original filters and closes th
       'const createElement=(tag,cls,txt)=>{const x=document.createElement(tag);x.className=cls||"";if(txt)x.textContent=txt;return x;};'
     ].join('\n');
     w.eval(stubs+'\n'+extract('createEntryFilters')+'\n'+extract('syncFilterButtons')+
-       '\n'+extract('handleEntryFilterChange')+'\n'+extract('bindEntryFilterControls')+
+       '\n'+extract('setEntryStateFilter')+'\n'+extract('handleEntryFilterChange')+'\n'+extract('bindEntryFilterControls')+
        '\nwindow.api={createEntryFilters,syncFilterButtons,bindEntryFilterControls,settings,getResult:()=>({saves,calls})};');
     try{
       const filter=w.api.createEntryFilters();

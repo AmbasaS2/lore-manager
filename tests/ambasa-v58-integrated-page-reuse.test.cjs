@@ -33,6 +33,13 @@ function fixture() {
     const ctx = {
         uiText, uiHtml,
         state, document,
+        createElement(tag, cls, txt) {
+            const el = document.createElement(tag);
+            if (cls) el.className = cls;
+            if (txt) el.textContent = txt;
+            return el;
+        },
+        setEntryStateFilter() {},
         jQuery: {}, notify: () => {}, getBookTokenCache: () => new Map(),
         currentBookName: () => book,
         isFoldyLinkedMode: () => foldy,
@@ -80,7 +87,7 @@ function fixture() {
         syncFilterButtons() { counts.filters++; },
         applyMobileDisplaySettings() { counts.mobile++; },
     };
-    vm.runInNewContext(functionSource('createWorkspace') +
+    vm.runInNewContext(functionSource('ensureEntryFilterRecovery') + '\n' + functionSource('createWorkspace') +
         '\nglobalThis.build=createWorkspace;', ctx);
     return {
         dom, counts, state, popup, initialList,
@@ -110,6 +117,7 @@ test('100 same-book page turns reuse live toolbar rather than rebuilding it 100 
         assert.equal(f.counts.compact, 101, 'native sort select kept synchronized');
         assert.equal(f.popup.querySelectorAll('#slb-entry-selection-toolbar').length, 1);
         assert.equal(f.popup.querySelectorAll('#slb-token-summary-section').length, 1);
+        assert.equal(f.popup.querySelectorAll('.slb-entry-filter-empty').length, 1);
     } finally { f.dom.window.close(); }
 });
 

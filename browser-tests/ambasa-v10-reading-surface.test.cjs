@@ -45,7 +45,11 @@ test('V10 book artwork, identity, language and navigation stay usable in a resiz
                     assert.ok(folder.w <= 58.1 && folder.w / folder.h <= 1.27, JSON.stringify(folder));
                 }
                 if (theme === 'blackberry') {
-                    assert.equal(await page.locator('.slb-library-app-symbol').textContent(), 'A');
+                    const glyph=page.locator('.slb-library-app-type-general svg.slb-library-app-symbol');
+                    assert.equal(await glyph.count(),1);
+                    assert.equal(await glyph.getAttribute('aria-hidden'),'true');
+                    assert.match(await glyph.locator('path').getAttribute('d'),/^M/);
+                    assert.ok(await glyph.isVisible());
                     assert.equal(await page.locator('.slb-library-device-keyboard [data-action]').count(), 0);
                 }
                 if (theme === 'ebook') {

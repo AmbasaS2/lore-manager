@@ -39,7 +39,7 @@ test('the native divider is unchanged and token, filter and bulk controls share 
   ' return toolbar;}};',
  ].join('\n');
  w.eval(stubs+'\n'+['createSummarySection','createTokenStrip','createEntryFilters',
-  'ensureWorkspaceSummarySection','syncFilterButtons','handleEntryFilterChange','bindEntryFilterControls','createWorkspace'].map(fn).join('\n')+
+  'ensureWorkspaceSummarySection','syncFilterButtons','setEntryStateFilter','handleEntryFilterChange','bindEntryFilterControls','ensureEntryFilterRecovery','createWorkspace'].map(fn).join('\n')+
   '\nwindow.api={createWorkspace,getState:()=>state};');
  try{
   w.api.createWorkspace();
@@ -58,12 +58,15 @@ test('the native divider is unchanged and token, filter and bulk controls share 
   assert.equal(filter.querySelector('summary').textContent.trim(),'항목 필터');
   assert.equal(filter.parentElement,bulk);
   assert.equal(bulk.nextElementSibling.id,'world_popup_entries_list');
+  assert.equal(bulk.querySelectorAll(':scope > .slb-entry-filter-empty').length,1);
+  assert.equal(bulk.querySelector('.slb-entry-filter-empty button').type,'button');
   assert.equal(filter.querySelectorAll('summary .fa-filter').length,1);
   assert.equal(filter.querySelectorAll('button[data-filter]').length,4);
   assert.equal(w.document.querySelector('.slb-bulk-mode').disabled,true,'no lorebook selected');
   w.api.createWorkspace();
   assert.equal(popup.querySelectorAll('#slb-entry-selection-toolbar').length,1);
   assert.equal(popup.querySelectorAll('#slb-entry-filters-section').length,1);
+  assert.equal(bulk.querySelectorAll(':scope > .slb-entry-filter-empty').length,1);
   assert.equal(popup.querySelectorAll('#slb-summary-toolbar').length,0);
   assert.match(js,/filterSection\.parentElement !== selectionToolbar/);
   assert.match(js,/filterSection\.parentElement !== selectionToolbar\s*\|\|/);
@@ -75,7 +78,7 @@ test('the native divider is unchanged and token, filter and bulk controls share 
 });
 
 test('compact bulk edit control and FA filter have equal 24px height, small text and no extra row',()=>{
- assert.match(css,/#WorldInfo\.slb-active #slb-entry-selection-toolbar\s*\{[^}]*flex-flow:\s*row nowrap/s);
+ assert.match(css,/#WorldInfo\.slb-active #slb-entry-selection-toolbar\s*\{[^}]*flex-flow:\s*row wrap/s);
  assert.match(css,/#WorldInfo\.slb-active #slb-entry-selection-toolbar\s*\{[^}]*min-height:\s*24px/s);
  assert.match(css,/#WorldInfo\.slb-active #slb-entry-selection-toolbar \.slb-bulk-mode-label\s*\{[^}]*height:\s*24px/s);
  assert.match(css,/#WorldInfo\.slb-active #slb-entry-selection-toolbar \.slb-bulk-mode-label\s*\{[^}]*font-size:\s*0\.88em/s);

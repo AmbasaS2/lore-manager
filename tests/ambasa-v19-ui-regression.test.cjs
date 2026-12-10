@@ -32,7 +32,7 @@ test('statistics, filter and bulk edit now share one optional row',()=>{
   assert.equal(filter.querySelectorAll('button').length,4);
   assert.match(js,/selectionToolbar\.prepend\(tokenSection\)/);
   assert.match(js,/selectionToolbar\.insertBefore\(filterSection, bulkButton\)/);
-  assert.match(css,/#WorldInfo\.slb-active #slb-entry-selection-toolbar\s*\{[^}]*flex-flow:\s*row nowrap/s);
+  assert.match(css,/#WorldInfo\.slb-active #slb-entry-selection-toolbar\s*\{[^}]*flex-flow:\s*row wrap/s);
   assert.match(css,/#WorldInfo\.slb-active #slb-entry-selection-toolbar > #slb-token-summary-section\s*\{[^}]*flex:\s*0 1 auto/s);
   assert.match(css,/#WorldInfo\.slb-active #slb-entry-selection-toolbar > #slb-entry-filters-section\s*\{[^}]*margin:\s*0 0 0 auto/s);
   assert.match(css,/\.slb-mobile-token-summary-hidden #slb-token-summary-section/);
@@ -53,7 +53,7 @@ test('the compact Font Awesome funnel menu filters without changing native saved
   'const createElement=(tag,cls,txt)=>{const e=document.createElement(tag);e.className=cls||"";if(txt)e.textContent=txt;return e};'
  ].join('\n');
  w.eval(stubs+'\n'+fn('createEntryFilters')+'\n'+fn('syncFilterButtons')+
-    '\n'+fn('handleEntryFilterChange')+'\n'+fn('bindEntryFilterControls')+
+    '\n'+fn('setEntryStateFilter')+'\n'+fn('handleEntryFilterChange')+'\n'+fn('bindEntryFilterControls')+
     '\nwindow.api={createEntryFilters,syncFilterButtons,bindEntryFilterControls,settings,observe:()=>({saves,changes})};');
  try{
   const details=w.api.createEntryFilters();

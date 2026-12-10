@@ -17,7 +17,7 @@ function fixture(html) {
         "const event_types = { APP_READY: 'APP_READY' };",
         "const events = new Map();",
         "const state = { extensionStopping: false, extensionDataCleaning: false };",
-        "const eventSource = { on: (name, listener) => events.set(name, listener) };",
+        "const eventSource = { on: (name, listener) => events.set(name, listener), once: (name, listener) => events.set(name, () => { events.delete(name); listener(); }) };",
         "const jQuery = callback => callback();",
         "const createElement = (tag, className = '', text = '') => { const el = document.createElement(tag); if(className) el.className=className; if(text) el.textContent=text; return el; };",
         "const openStandaloneLibrary = () => window.__opened++;",
@@ -52,7 +52,9 @@ test('menu action registers on app ready even if extensionsMenu was created late
         menuNode.id='extensionsMenu';
         f.w.document.body.append(menuNode);
         f.w.api.emitReady();
+        assert.equal(f.w.__initCalled,2);
         f.w.api.emitReady();
+        assert.equal(f.w.__initCalled,2,'APP_READY is handled once');
         assert.equal(f.w.document.querySelectorAll('#slb-library-menu-container').length,1);
         assert.equal(f.w.document.querySelector('#slb-library-menu-action').getAttribute('role'),'button');
     }finally{f.dom.window.close();}
