@@ -1087,7 +1087,8 @@ function clearFoldyFolderDeleteDrawerGuard() {
 
 function scheduleFoldyFolderDeleteDrawerRestore() {
     const guard = state.foldyFolderDeleteDrawerGuard;
-    if (!guard || !isFoldyLinkedMode()) return;
+    if (!guard || !isFoldyLinkedMode() || guard.restoreQueued) return;
+    guard.restoreQueued = true;
     for (const timer of guard.restoreTimers) clearTimeout(timer);
     guard.restoreTimers = [];
 
@@ -1096,7 +1097,10 @@ function scheduleFoldyFolderDeleteDrawerRestore() {
         restoreFoldyFolderDeleteDrawerView(guard.view);
     };
     restore();
-    queueMicrotask(restore);
+    queueMicrotask(() => {
+        guard.restoreQueued = false;
+        restore();
+    });
     requestAnimationFrame(restore);
     guard.restoreTimers.push(...[80, 220, 520].map(delay => setTimeout(restore, delay)));
 }
@@ -1234,10 +1238,25 @@ function bindFoldyFolderDeleteDrawerGuards(root = document) {
     }
 }
 
+let foldyFolderDeleteCaptureBound = false;
+function syncFoldyFolderDeleteCapture() {
+    const enabled = !state.extensionStopping && isFoldyLinkedMode();
+    if (enabled === foldyFolderDeleteCaptureBound) return;
+    foldyFolderDeleteCaptureBound = enabled;
+    for (const type of ['pointerdown', 'touchstart', 'mousedown', 'click']) {
+        if (enabled) window.addEventListener(type, primeFoldyFolderDeleteDrawerGuard,
+            type === 'touchstart' ? { capture: true, passive: true } : true);
+        else window.removeEventListener(type, primeFoldyFolderDeleteDrawerGuard, true);
+    }
+}
+
 function primeFoldyFolderDeleteDrawerGuard(event) {
-    if (!isFoldyLinkedMode()) return;
-    const popup = event.target instanceof Element
-        ? event.target.closest('dialog.popup[open], .popup[open]')
+    if (!isFoldyLinkedMode() || !(event.target instanceof Element)) return;
+    const target = event.target;
+    // Ordinary clicks outside the Foldy actions/confirmation need no guard.
+    if (!state.foldyFolderDeleteDrawerGuard && !target.closest('.foldy-folder-actions')) return;
+    const popup = state.foldyFolderDeleteDrawerGuard
+        ? target.closest('dialog.popup[open], .popup[open]')
         : null;
     if (state.foldyFolderDeleteDrawerGuard && isFoldyDeleteConfirmationPopup(popup)) {
         bindFoldyDeleteConfirmationPopup();
@@ -2742,19 +2761,21 @@ function fillProfileSelect() {
     } catch {
         profiles = [];
     }
-    select.replaceChildren();
-
-    const empty = new Option('프로필 선택…', '');
-    select.append(empty);
+    const options = [['프로필 선택…', '']];
     for (const profile of [...profiles].sort((a, b) => String(a.name).localeCompare(String(b.name)))) {
-        select.append(new Option(profile.name || profile.id, profile.id));
+        options.push([String(profile.name || profile.id), String(profile.id)]);
     }
 
     if (settings.profileId && !profiles.some(profile => profile.id === settings.profileId)) {
         // An unavailable profile must not erase the user's saved choice.
-        select.append(new Option('저장된 프로필 · 현재 연결되지 않음', settings.profileId));
+        options.push(['저장된 프로필 · 현재 연결되지 않음', String(settings.profileId)]);
     }
-    select.value = settings.profileId || '';
+    if (select.options.length !== options.length || options.some(([text, value], index) =>
+        select.options[index].text !== text || select.options[index].value !== value)) {
+        select.replaceChildren(...options.map(([text, value]) => new Option(text, value)));
+    }
+    const selected = String(settings.profileId || '');
+    if (select.value !== selected) select.value = selected;
 }
 
 function syncAutoControls() {
@@ -3023,6 +3044,7 @@ export async function deleteExtensionData() {
 function stopExtensionRuntime() {
     if (state.extensionStopping) return;
     state.extensionStopping = true;
+    syncFoldyFolderDeleteCapture();
     state.editorUiSuspended = true;
     pauseEditorVisualObservers();
     pauseEditorUiWork();
@@ -10466,11 +10488,11 @@ function bindEvents() {
         state.drawerActivityObserver.observe(worldInfoDrawer, { attributes: true, attributeFilter: ['class', 'hidden', 'style'] });
     }
     document.addEventListener('visibilitychange', syncEditorActivity);
-    window.addEventListener('slb-manager-mode-change', syncEditorActivity);
-    window.addEventListener('pointerdown', primeFoldyFolderDeleteDrawerGuard, true);
-    window.addEventListener('touchstart', primeFoldyFolderDeleteDrawerGuard, { capture: true, passive: true });
-    window.addEventListener('mousedown', primeFoldyFolderDeleteDrawerGuard, true);
-    window.addEventListener('click', primeFoldyFolderDeleteDrawerGuard, true);
+    window.addEventListener('slb-manager-mode-change', () => {
+        syncFoldyFolderDeleteCapture();
+        syncEditorActivity();
+    });
+    syncFoldyFolderDeleteCapture();
     worldInfoDrawerToggle?.addEventListener('pointerdown', () => {
         if (isNativeLorebookMode()) return;
         // SillyTavern의 클릭 핸들러가 드로어를 화면에 그리기 전 같은 입력
