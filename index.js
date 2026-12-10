@@ -754,7 +754,7 @@ function notify(message, type = 'info', skipInlineStatus = true) {
 
     if (type === 'progress' || (type === 'info' && !status)) toastr.info(message, slothToastTitle(), { timeOut: 2200, extendedTimeOut: 500 });
     if (type === 'error') toastr.error(message, slothToastTitle());
-    if (type === 'success') toastr.success(message, slothToastTitle(), { timeOut: 2200 });
+    if (type === 'success') toastr.success(message, slothToastTitle(), { timeOut: 2200, extendedTimeOut: 500 });
     if (type === 'warning') toastr.warning(message, slothToastTitle(), { timeOut: 5000 });
 }
 
