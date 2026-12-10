@@ -246,14 +246,14 @@
 
 #WorldInfo.slb-manager-standard-mode #wiTopBlock > .range-block > .inline-drawer:has(> .inline-drawer-content > #wiActivationSettings)
     > .inline-drawer-header > b:has(> span[data-i18n="Click to expand"])::after {
-    content: var(--slb-global-wi-heading, "Global World Info");
+    content: var(--slb-global-wi-heading, "Global activation settings");
 }
 
-#WorldInfo.slb-manager-standard-mode:lang(ko) { --slb-global-wi-heading: "글로벌 월드 인포"; }
-#WorldInfo.slb-manager-standard-mode:lang(ja) { --slb-global-wi-heading: "グローバルワールド情報"; }
-#WorldInfo.slb-manager-standard-mode:lang(zh) { --slb-global-wi-heading: "全局世界信息"; }
-#WorldInfo.slb-manager-standard-mode:is(:lang(zh-tw), :lang(zh-hk), :lang(zh-mo), :lang(zh-hant)) { --slb-global-wi-heading: "全域世界資訊"; }
-#WorldInfo.slb-manager-standard-mode:lang(es) { --slb-global-wi-heading: "Información global del mundo"; }
+#WorldInfo.slb-manager-standard-mode:lang(ko) { --slb-global-wi-heading: "글로벌 활성화 설정"; }
+#WorldInfo.slb-manager-standard-mode:lang(ja) { --slb-global-wi-heading: "グローバル有効化設定"; }
+#WorldInfo.slb-manager-standard-mode:lang(zh) { --slb-global-wi-heading: "全局激活设置"; }
+#WorldInfo.slb-manager-standard-mode:is(:lang(zh-tw), :lang(zh-hk), :lang(zh-mo), :lang(zh-hant)) { --slb-global-wi-heading: "全域啟用設定"; }
+#WorldInfo.slb-manager-standard-mode:lang(es) { --slb-global-wi-heading: "Ajustes de activación global"; }
 
 
 #slb-ai-tools > .inline-drawer > .inline-drawer-content {
