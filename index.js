@@ -5471,6 +5471,12 @@ function bindWorkspaceEntries(entries) {
         // further row mutations. Preserve all pending book-switch evidence.
         if (state.editorUiSuspended && state.deferredEditorEnhance
             && state.deferredEntryRecheck && state.navigatorDirty && !state.bookSwitch) return;
+        // A childList text-only write (token labels, badges, translations) is not a native row replacement.
+        // Ignore it before scanning row ancestry or the added/removed subtrees.
+        mutations = mutations.filter(({ addedNodes, removedNodes }) =>
+            Array.prototype.some.call(addedNodes || [], node => node instanceof Element)
+            || Array.prototype.some.call(removedNodes || [], node => node instanceof Element));
+        if (!mutations.length) return;
         const linkedMode = isFoldyLinkedMode();
         // Foldy owns its folder chrome. Ignore count text, menus, styles and
         // other folder-only mutations; retain real row/root/folder changes and
@@ -10137,7 +10143,7 @@ function scheduleEnhance() {
         state.enhancePending = true;
         return;
     }
-    if (state.refreshTimer) cancelAnimationFrame(state.refreshTimer);
+    if (state.refreshTimer) return;
     // 네이티브 행이 먼저 한 프레임 그려지는 깜빡임을 막으면서 같은 렌더
     // 묶음의 DOM 변이는 한 번만 처리한다.
     state.refreshTimer = requestAnimationFrame(() => {
