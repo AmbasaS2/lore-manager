@@ -122,51 +122,24 @@ test('content edits update the live source immediately but coalesce total redraw
     assert.equal(state.entryTokenTimers.size,1,'only latest async token count remains scheduled');
 });
 
-test('fallback interval only runs while the integrated editor is open',()=>{
-    assert.match(source,/const LIVE_SYNC_FALLBACK_INTERVAL_MS = 12000;/);
-    const init=source.slice(source.indexOf('function init()'),source.indexOf('jQuery(() => {'));
-    let drawerOpen = false;
-    let checks = 0, scans = 0, tokenChecks = 0;
-    const rows = [{}];
-    let active = null;
-    const context = {
-        document: { visibilityState: 'visible' },
-        state: { liveSyncTimer: null },
-        isNativeLorebookMode: () => false,
-        isWorldInfoDrawerOpen: () => drawerOpen,
-        clearInterval: () => { active = null; },
-        setInterval: (fn, ms) => { assert.equal(ms, 12000); active = fn; return 1; },
-        currentBookName: () => 'book',
-        renderedEntries: () => { scans++; return rows; },
-        enforceActivationOverviewIntegrity: entries => { assert.equal(entries.length, 1); assert.equal(entries[0], rows[0]); checks++; },
-        syncLiveEditorTokens: entries => { assert.equal(entries, rows); tokenChecks++; },
-        LIVE_SYNC_FALLBACK_INTERVAL_MS: 12000,
-    };
-    vm.runInNewContext(production('syncLiveEditorTimer')+'\nglobalThis.sync=syncLiveEditorTimer',context);
-    context.sync();
-    assert.equal(active, null);
-    drawerOpen = true;
-    context.sync();
-    active();
-    assert.equal(checks, 1);
-    assert.equal(scans, 1);
-    assert.equal(tokenChecks, 1);
-    for (const key of ['editorUiSuspended', 'sorting', 'navDragging', 'enhancing', 'bookSwitch']) {
-        context.state[key] = true;
-        active();
-        context.state[key] = false;
+test('editor resume uses one event-driven snapshot and no periodic DOM scans',()=>{
+    assert.doesNotMatch(source,/LIVE_SYNC_FALLBACK_INTERVAL_MS|setInterval\s*\(|setTimeout\(init,\s*250\)/);
+    assert.match(source,/const batchBudgetMs = narrowLayout \? 10 : 12;/);
+    const rows=[{}];
+    let drawerOpen=false, scans=0, checks=0, tokenChecks=0;
+    const context={document:{visibilityState:'visible'},state:{},
+        isWorldInfoDrawerOpen:()=>drawerOpen,currentBookName:()=> 'book',
+        renderedEntries:()=>{scans++;return rows;},
+        enforceActivationOverviewIntegrity:entries=>{assert.equal(entries[0],rows[0]);checks++;},
+        syncLiveEditorTokens:entries=>{assert.equal(entries,rows);tokenChecks++;}};
+    vm.runInNewContext(production('syncEditorStateOnResume')+'\nglobalThis.sync=syncEditorStateOnResume',context);
+    context.sync();assert.equal(scans,0);
+    drawerOpen=true;context.sync();assert.deepEqual([scans,checks,tokenChecks],[1,1,1]);
+    for(const key of ['editorUiSuspended','sorting','navDragging','enhancing','bookSwitch']){
+        context.state[key]=true;context.sync();context.state[key]=false;
     }
-    context.document.visibilityState = 'hidden';
-    active();
-    context.document.visibilityState = 'visible';
-    assert.equal(scans, 1, 'busy and hidden ticks must not walk DOM rows');
-    active();
-    assert.equal(scans, 2);
-    assert.equal(checks, 2);
-    assert.equal(tokenChecks, 2);
-    drawerOpen = false;
-    context.sync();
-    assert.equal(active, null);
+    context.document.visibilityState='hidden';context.sync();assert.equal(scans,1);
+    const init=source.slice(source.indexOf('function init()'),source.indexOf('jQuery(() => {'));
     assert.match(init,/if \(width === state\.responsiveViewportWidth && narrow === state\.responsiveBreakpoint\) return;/);
     assert.match(init,/scheduleResponsiveEntryLayouts\(true\)/);
 });
