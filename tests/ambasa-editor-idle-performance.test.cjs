@@ -86,7 +86,7 @@ async function verify(source, assert) {
         const frames=[], idle=[]; let open=true, paused=0, resumed=0, layouts=0, tokens=0, transition=0, observerPauses=0, observerResumes=0;
         const doc={visibilityState:'visible'};
         const api=bind(['pauseEditorUiWork','syncEditorActivity'],{state, document:doc, isNativeLorebookMode:()=>false,
-            isWorldInfoDrawerOpen:()=>open,syncLiveEditorTimer(){},cancelAnimationFrame(id){frames.push(id)},
+            isWorldInfoDrawerOpen:()=>open,syncEditorStateOnResume(){},cancelAnimationFrame(id){frames.push(id)},
             pauseEditorVisualObservers(){observerPauses++},resumeEditorVisualObservers(){observerResumes++},
             setTimeout:timer.setTimeout,clearTimeout:timer.clearTimeout,cancelIdleCallback(id){idle.push(id)},
             finishWorldDrawerOpenLoading(){paused++},setBookSwitchLoading(){},releaseNativePageCache(){},
