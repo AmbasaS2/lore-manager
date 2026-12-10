@@ -108,7 +108,6 @@ const MIN_AI_OUTPUT_TOKENS = 512;
 const MAX_AI_OUTPUT_TOKENS = 65536;
 // Event handlers keep interactive edits immediate. A low-frequency fallback
 // only catches external scripts that replace values without firing events.
-const LIVE_SYNC_FALLBACK_INTERVAL_MS = 12000;
 const WORLD_DRAWER_REVEAL_FALLBACK_MS = 1200;
 const BACKUP_DB_NAME = 'simple-lorebook-backups';
 const BACKUP_DB_VERSION = 1;
@@ -301,7 +300,6 @@ const state = {
     tokenCachePersistTimer: null,
     entryTokenTimers: new Map(),
     liveActiveStates: new Map(),
-    liveSyncTimer: null,
     navigatorDirty: true,
     navigatorSignature: '',
     sourceTimers: new Map(),
@@ -3026,8 +3024,6 @@ function stopExtensionRuntime() {
     if (state.extensionStopping) return;
     state.extensionStopping = true;
     state.editorUiSuspended = true;
-    clearInterval(state.liveSyncTimer);
-    state.liveSyncTimer = null;
     pauseEditorVisualObservers();
     pauseEditorUiWork();
     unbindWorkspaceEntries();
@@ -9362,27 +9358,6 @@ function isWorldInfoDrawerOpen() {
         && !worldInfo.classList.contains('closedDrawer');
 }
 
-function syncLiveEditorTimer() {
-    if (isNativeLorebookMode() || document.visibilityState === 'hidden' || !isWorldInfoDrawerOpen()) {
-        clearInterval(state.liveSyncTimer);
-        state.liveSyncTimer = null;
-        return;
-    }
-    state.liveSyncTimer ??= setInterval(() => {
-        // Keep the external-change fallback, but do not compete with a render,
-        // drag or book transition; both checks share one native row snapshot.
-        if (state.editorUiSuspended || state.sorting || state.navDragging || state.enhancing || state.bookSwitch
-            || document.visibilityState === 'hidden' || !isWorldInfoDrawerOpen()) return;
-        if (!currentBookName()) return;
-        const entries = renderedEntries();
-        const openEntries = entries.filter(entry => entry.dataset?.slbDrawerOpen !== 'false');
-        syncLiveEditorTokens(entries);
-        if (state.bookSwitch || state.enhancing) return;
-        if (openEntries.length) enforceActivationOverviewIntegrity(openEntries);
-        if (state.deferredTokenSummary) resumeDeferredTokenSummary();
-    }, LIVE_SYNC_FALLBACK_INTERVAL_MS);
-}
-
 // Keep the narrow mutation observers that record hidden native book changes.
 // Suspend layout and per-editor filter observers until the UI is visible.
 function pauseEditorVisualObservers() {
@@ -9496,7 +9471,6 @@ function syncEditorActivity() {
     const suspended = isNativeLorebookMode() || document.visibilityState === 'hidden' || !isWorldInfoDrawerOpen();
     const changed = state.editorUiSuspended !== suspended;
     state.editorUiSuspended = suspended;
-    syncLiveEditorTimer();
     if (!changed) return;
     if (suspended) {
         pauseEditorVisualObservers();
@@ -9504,6 +9478,13 @@ function syncEditorActivity() {
         return;
     }
     resumeEditorVisualObservers();
+    // Reconcile once when the editor becomes visible, not on an idle timer.
+    // Native input/change/save events handle edits while the drawer is open.
+    if (!state.bookSwitch && !state.enhancing && state.currentBook === currentBookName() && state.currentBookData?.entries) {
+        const entries = renderedEntries();
+        syncLiveEditorTokens(entries);
+        enforceActivationOverviewIntegrity(entries);
+    }
     // Resume through the existing render path, not a new observer or timer.
     if (state.editorFilterNeedsHydration) installEntryStateFilter();
     if (state.bookSwitch && !state.bookSwitch.ready) {
@@ -9943,7 +9924,7 @@ function enhanceAll() {
     // coalesced resize observer.
     const narrowLayout = isNarrowEntryLayout();
     const batchSize = narrowLayout ? 50 : 80;
-    const batchBudgetMs = narrowLayout ? 48 : 60;
+    const batchBudgetMs = narrowLayout ? 10 : 12;
     state.enhancing = true;
     let listRevealed = false;
     let freshHeadersVerified = true;
@@ -10089,7 +10070,7 @@ function enhanceAll() {
                     if (entry.dataset.slbDisplayReady) delete entry.dataset.slbDisplayReady;
                 }
             }
-            // The 4s fallback and native change events handle closed rows;
+            // Native change events handle closed rows;
             // do not force getClientRects() for their retained editor DOM.
             try {
                 if (entry.dataset.slbDrawerOpen === 'true' || isEntryDrawerOpen(entry)) {
@@ -11510,10 +11491,7 @@ function bindStandaloneLibraryMenu() {
 function init() {
     if (state.extensionStopping || state.extensionDataCleaning) return;
     const worldInfo = document.getElementById('WorldInfo');
-    if (!worldInfo) {
-        setTimeout(init, 250);
-        return;
-    }
+    if (!worldInfo) return; // APP_READY is the bounded host readiness signal.
     if (worldInfo.classList.contains('slb-active')) return;
 
     getSettings();
@@ -11625,7 +11603,7 @@ jQuery(() => {
     // ST fires APP_READY after its extension/menu and WorldInfo initialization.
     // Reuse the existing lifecycle signal for late-mounted menu markup,
     // without polling, observing the whole document, or rerendering rows.
-    if (event_types.APP_READY) eventSource.on(event_types.APP_READY, bindStandaloneLibraryMenu);
+    if (event_types.APP_READY) eventSource.once(event_types.APP_READY, () => { bindStandaloneLibraryMenu(); init(); });
     init();
 });
 
