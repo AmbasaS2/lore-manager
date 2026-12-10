@@ -8,24 +8,19 @@ function bind(name, context) {
     assert.ok(match, name);
     return new Function(...Object.keys(context), match[0] + '\nreturn ' + name)(...Object.values(context));
 }
-test('visible editor uses one slower compatibility tick; empty and closed editor do not scan', () => {
-    const state={liveSyncTimer:null};
-    let callback, created=0, cleared=0, scans=0, integrity=0, tokens=0, opened=true, book='A';
+test('editor resume reconciles one visible snapshot without polling', () => {
+    const state={}; let scans=0, integrity=0, tokens=0, opened=true, book='A';
     const rows=[{dataset:{slbDrawerOpen:'false'}},{dataset:{slbDrawerOpen:'true'}}];
-    const delay=Number(source.match(/const LIVE_SYNC_FALLBACK_INTERVAL_MS = (\d+);/)[1]);
-    assert.equal(delay,12000);
-    const run=bind('syncLiveEditorTimer',{
-        state,document:{visibilityState:'visible'},isNativeLorebookMode:()=>false,isWorldInfoDrawerOpen:()=>opened,
+    const run=bind('syncEditorStateOnResume',{
+        state,document:{visibilityState:'visible'},isWorldInfoDrawerOpen:()=>opened,
         currentBookName:()=>book,renderedEntries:()=>{scans++;return rows;},
         enforceActivationOverviewIntegrity:values=>{integrity++;assert.deepEqual(values,[rows[1]]);},
-        syncLiveEditorTokens:values=>{tokens++;assert.equal(values,rows);},resumeDeferredTokenSummary(){},
-        LIVE_SYNC_FALLBACK_INTERVAL_MS:delay,setInterval:(fn,ms)=>{assert.equal(ms,delay);callback=fn;return ++created;},
-        clearInterval:id=>{if(id!=null)cleared++;}
+        syncLiveEditorTokens:values=>{tokens++;assert.equal(values,rows);}
     });
-    run();run();assert.equal(created,1);
-    callback();assert.deepEqual([scans,integrity,tokens],[1,1,1]);
-    book='';callback();assert.equal(scans,1);
-    opened=false;run();callback();assert.equal(cleared,1);assert.equal(scans,1);assert.equal(state.liveSyncTimer,null);
+    run(); assert.deepEqual([scans,integrity,tokens],[1,1,1]);
+    book='';run();assert.equal(scans,1);
+    book='A';opened=false;run();assert.equal(scans,1);
+    assert.doesNotMatch(source,/LIVE_SYNC_FALLBACK_INTERVAL_MS|setInterval\s*\(|setTimeout\(init,\s*250\)/);
 });
 test('hide disconnects visual observers, reopens only valid targets and open filter rows', () => {
     let disconnects=0, observed=[], paused=[], resumed=[], unobserved=[];
