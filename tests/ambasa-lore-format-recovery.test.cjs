@@ -95,3 +95,19 @@ test('localized unambiguous date and thousands formatting pass but changed value
  assert.equal(finalizeLoreTranslation('- Alpha\n- Beta','• 알파\n* 베타').text,'- 알파\n- 베타');
  assert.equal(finalizeLoreTranslation('Alpha, Beta','알파， 베타','key').text,'알파, 베타');
 });
+
+test('English named dates match Korean and ISO dates without hiding actual number changes',async()=>{
+ const {checkLoreTranslation,translateLoreWithValidation}=await mod('lore-translation');
+ for(const source of ['December 20, 2001','Dec. 20th, 2001','20 December 2001','20th Dec. 2001','December 20 2001']){
+  for(const target of ['2001년 12월 20일','2001-12-20','2001.12.20']){
+   assert.ok(!checkLoreTranslation(source,target).issues.includes('numbers'));
+  }
+ }
+ assert.ok(checkLoreTranslation('December 20, 2001','2001년 12월 21일').issues.includes('numbers'));
+ assert.ok(checkLoreTranslation('February 29, 2001','2001년 2월 28일').issues.includes('numbers'));
+ assert.ok(checkLoreTranslation('Age: 21','나이: 99').issues.includes('numbers'));
+ let calls=0;
+ const result=await translateLoreWithValidation({source:'Born: December 20, 2001',request:async()=>{calls++;return '출생: 2001년 12월 20일';}});
+ assert.equal(result,'출생: 2001년 12월 20일');
+ assert.equal(calls,1);
+});
