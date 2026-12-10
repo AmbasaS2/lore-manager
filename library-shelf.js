@@ -24,12 +24,19 @@ const FOLDER_PATHS = Object.freeze({
     world: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z M16 12a4 9 0 1 1-8 0 4 9 0 0 1 8 0z M3 12h18 M5 7h14 M5 17h14',
     people: 'M15.5 8a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0z M5 20v-2a7 7 0 0 1 14 0v2z',
 });
-function folderGlyph(doc, type) {
+// Distinct BlackBerry app icons, independent of the book title.
+const APP_PATHS = Object.freeze({
+    general: 'M3 4h18v16H3z M3 9h18 M7 13h10 M7 17h7',
+    memory: 'M5 2h15v20H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z M7 2v20 M10 7h6 M10 12h6 M10 17h4',
+    world: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z M16 12a4 9 0 1 1-8 0 4 9 0 0 1 8 0z M3 12h18 M5 7h14 M5 17h14',
+    people: 'M5 2h14a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z M15 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0z M6 18v-1a6 6 0 0 1 12 0v1',
+});
+function folderGlyph(doc, type, paths = FOLDER_PATHS) {
     const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('viewBox', '0 0 24 24');
     svg.setAttribute('aria-hidden', 'true');
     const path = doc.createElementNS(svg.namespaceURI, 'path');
-    path.setAttribute('d', FOLDER_PATHS[type]);
+    path.setAttribute('d', paths[type]);
     svg.append(path);
     return svg;
 }
@@ -2304,10 +2311,10 @@ export function createStandaloneLibrary({
                 app.dataset.book = item.name;
                 app.title = item.name;
                 app.setAttribute('aria-label', item.name + uiText(" · 앱 열기"));
-                const icon = element(doc, 'span', 'slb-library-app-icon slb-library-app-type-' + type);
-                const symbol = element(doc, 'span', 'slb-library-app-symbol', Array.from(item.name.trim())[0] || '·');
-                symbol.setAttribute('aria-hidden', 'true');
-                icon.dataset.tone = String(spineTone(item.name) % 6);
+                const icon = element(doc, 'span', 'slb-library-app-icon slb-library-app-type-' + type
+                    + ' slb-library-type-variant-' + (spineTone(item.name) % 3));
+                const symbol = folderGlyph(doc, type, APP_PATHS);
+                symbol.classList.add('slb-library-app-symbol');
                 icon.append(symbol);
                 app.append(icon, element(doc, 'span', 'slb-library-app-caption', item.name));
                 spines.append(app);

@@ -8741,15 +8741,27 @@
     padding: 0 !important; border: 0 !important; box-shadow: none !important; background: transparent !important;
 }
 #slb-library-overlay[data-library-theme="blackberry"] .slb-library-app-card .slb-library-app-icon {
-    --app-color: #889fb0; width: 44px; height: 44px; border-radius: 9px; border: 1px solid #e6f3fb66;
+    --app-color: #627d96; width: 44px; height: 44px; border-radius: 9px; border: 1px solid #e6f3fb66;
     background: linear-gradient(155deg,#ffffff55 0 40%,#ffffff0a 41%,#0000003a),var(--app-color) !important;
 }
-#slb-library-overlay .slb-library-app-icon[data-tone="1"] { --app-color: #82967b !important; }
-#slb-library-overlay .slb-library-app-icon[data-tone="2"] { --app-color: #a18a71 !important; }
-#slb-library-overlay .slb-library-app-icon[data-tone="3"] { --app-color: #9a8096 !important; }
-#slb-library-overlay .slb-library-app-icon[data-tone="4"] { --app-color: #b2a995 !important; }
-#slb-library-overlay .slb-library-app-icon[data-tone="5"] { --app-color: #43556a !important; }
-#slb-library-overlay[data-library-theme="blackberry"] .slb-library-app-symbol { font: 700 20px/1 Arial,sans-serif; color: white; }
+/* Three shades per type, with a distinct app pictogram for each type. */
+#slb-library-overlay[data-library-theme="blackberry"] .slb-library-app-card .slb-library-app-icon.slb-library-app-type-general { --app-color: #627d96; }
+#slb-library-overlay[data-library-theme="blackberry"] .slb-library-app-card .slb-library-app-icon.slb-library-app-type-general.slb-library-type-variant-1 { --app-color: #738794; }
+#slb-library-overlay[data-library-theme="blackberry"] .slb-library-app-card .slb-library-app-icon.slb-library-app-type-general.slb-library-type-variant-2 { --app-color: #4d6278; }
+#slb-library-overlay[data-library-theme="blackberry"] .slb-library-app-card .slb-library-app-icon.slb-library-app-type-memory { --app-color: #b49a60; }
+#slb-library-overlay[data-library-theme="blackberry"] .slb-library-app-card .slb-library-app-icon.slb-library-app-type-memory.slb-library-type-variant-1 { --app-color: #9e7653; }
+#slb-library-overlay[data-library-theme="blackberry"] .slb-library-app-card .slb-library-app-icon.slb-library-app-type-memory.slb-library-type-variant-2 { --app-color: #a17e64; }
+#slb-library-overlay[data-library-theme="blackberry"] .slb-library-app-card .slb-library-app-icon.slb-library-app-type-world { --app-color: #4b777e; }
+#slb-library-overlay[data-library-theme="blackberry"] .slb-library-app-card .slb-library-app-icon.slb-library-app-type-world.slb-library-type-variant-1 { --app-color: #426783; }
+#slb-library-overlay[data-library-theme="blackberry"] .slb-library-app-card .slb-library-app-icon.slb-library-app-type-world.slb-library-type-variant-2 { --app-color: #567e68; }
+#slb-library-overlay[data-library-theme="blackberry"] .slb-library-app-card .slb-library-app-icon.slb-library-app-type-people { --app-color: #88758f; }
+#slb-library-overlay[data-library-theme="blackberry"] .slb-library-app-card .slb-library-app-icon.slb-library-app-type-people.slb-library-type-variant-1 { --app-color: #a1828b; }
+#slb-library-overlay[data-library-theme="blackberry"] .slb-library-app-card .slb-library-app-icon.slb-library-app-type-people.slb-library-type-variant-2 { --app-color: #72738d; }
+#slb-library-overlay[data-library-theme="blackberry"] .slb-library-app-symbol {
+    width: 26px; height: 26px; fill: none; stroke: #fff;
+    stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
+    filter: drop-shadow(0 1px 1px #0006);
+}
 #slb-library-overlay[data-library-theme="blackberry"] .slb-library-app-icon::before,
 #slb-library-overlay[data-library-theme="blackberry"] .slb-library-app-icon::after { content: none; }
 #slb-library-overlay[data-library-theme="blackberry"] .slb-library-device-keyboard .slb-library-device-key-last {
