@@ -360,7 +360,6 @@ export function createStandaloneLibrary({
     let globalSearchOpen = false;
     let globalSearchRunning = false;
     let bookNames = [];
-    let bookToneByName = new Map();
     let linkedNames = null;
     let characterName = '';
     let activationCounts = {};
@@ -1069,7 +1068,6 @@ export function createStandaloneLibrary({
         readerSourceOrder = [];
         entryReadViews.clear();
         bookNames = [];
-        bookToneByName.clear();
         linkedNames = null;
         shelfContextDirty = true;
         if (originalFocus?.isConnected) originalFocus.focus?.();
@@ -2085,9 +2083,13 @@ export function createStandaloneLibrary({
         return normalizeLibraryTags(getTags(book));
     }
     function spineTone(book) {
-        // Use the actual saved shelf order for the approved material/cover
-        // sequence; filtering never changes an individual book's appearance.
-        return bookToneByName.get(book) ?? 0;
+        // Deterministic full-name hash. No stored settings or shelf-order dependence.
+        // Switching book types changes the palette, not the shade index.
+        let hash = 2166136261;
+        for (const char of book.normalize('NFC')) {
+            hash = Math.imul(hash ^ char.codePointAt(0), 16777619) >>> 0;
+        }
+        return hash;
     }
     function shelfColumns(body, mode) {
         // Read geometry only on explicit shelf render, never through observers.
@@ -2365,8 +2367,8 @@ export function createStandaloneLibrary({
                 continue;
             }
             const tone = spineTone(item.name);
-            // The saved book type owns its cover/binding identity. The shelf
-            // position changes ONLY the shade within that same type template.
+            // The saved book type owns its cover/binding identity. The full
+            // book name selects the shade within that same type template.
             const binding = { general: 'linen', memory: 'leather', world: 'leather', people: 'cloth' }[type];
             const spine = button(doc, 'slb-library-book-spine slb-library-spine-type-' + type
                 + ' slb-library-type-variant-' + (tone % 3)
@@ -4568,7 +4570,6 @@ export function createStandaloneLibrary({
         if (sameNames && sameLinks) return;
         if (!sameNames) {
             bookNames = [...names];
-            bookToneByName = new Map(bookNames.map((book, index) => [book, index % 12]));
         }
         if (!sameLinks) linkedNames = linked instanceof Set ? new Set(linked) : linked;
         shelfContextDirty = true;
