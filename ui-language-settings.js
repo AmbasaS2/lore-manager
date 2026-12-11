@@ -309,13 +309,7 @@ export const SETTINGS_UI = Object.freeze({
     "匯出所有備份",
     "Exportar todas las copias"
   ],
-  "백업은 이 브라우저에만 저장됩니다. 자동 백업을 켜면 로어북 열기·수정 시 백업하며, 모든 로어북을 합쳐 최근 20개를 보관합니다.": [
-    "Backups are stored only in this browser. Automatic backup runs when opening or editing lorebooks and keeps the latest 20 across all books.",
-    "バックアップはこのブラウザーにのみ保存されます。自動バックアップは本を開く・編集する際に実行し、全ロアブック合計で最新20件を保持します。",
-    "备份仅存储在此浏览器中。自动备份在打开或编辑世界书时执行，所有书合计保留最近20份。",
-    "備份僅儲存在此瀏覽器中。自動備份於開啟或編輯世界書時執行，所有書合計保留最近20份。",
-    "Las copias se guardan solo en este navegador. La copia automática se realiza al abrir o editar libros y conserva las últimas 20 entre todos."
-  ],
+  "백업은 이 브라우저에만 저장됩니다. 자동 백업을 켜면 로어북 열기·수정 시 백업합니다. 전체 로어북 백업은 최근 20개, 원문 전체 교체 전 항목 원문은 별도로 최근 1개만 보관합니다.": ["Backups are stored only in this browser. When enabled, automatic backup runs on opening or editing lorebooks. The latest 20 full lorebook backups and one separate latest entry source before full replacement are retained.", "バックアップはこのブラウザーにのみ保存されます。自動バックアップを有効にすると、ロアブックを開く・編集する際にバックアップします。ロアブック全体は最新20件、原文の全置換前の項目原文は別に最新1件のみ保持します。", "备份仅存储在此浏览器中。启用自动备份后，在打开或编辑世界书时备份。保留最近20份完整世界书备份，以及独立的最近1条全量替换前的条目原文。", "備份僅儲存在此瀏覽器中。啟用自動備份後，在開啟或編輯世界書時備份。保留最近20份完整世界書備份，以及獨立的最近1條完整取代前的條目原文。", "Las copias solo se guardan en este navegador. Al activar la copia automática, se realiza al abrir o editar libros. Se conservan las últimas 20 copias completas de libros y, por separado, el original de la última entrada antes del reemplazo completo."],
   "저장된 백업 모두 삭제": [
     "Delete all saved backups",
     "保存済みバックアップをすべて削除",

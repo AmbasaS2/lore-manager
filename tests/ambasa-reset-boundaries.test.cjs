@@ -20,7 +20,7 @@ function fixture(){
   assertProtectedStructurePreserved(){},
   translateChangedSourceLines:async(old,text,previous,lang)=>{calls.push(['partial',old,text,previous,lang]);return{text:'new translation'};},
   reflectTranslationChangesInSource:async(old,baseline,text,sl,tl)=>{calls.push(['reflect',old,baseline,text,sl,tl]);return{source:'revised source'};},
-  createLorebookBackup:async()=>{calls.push(['backup']);return{status:'created'};},
+  createEntrySourceBackup:async()=>{calls.push(['backup']);return{status:'created'};},
   uiText:(s,...values)=>s.replace('{0}',values[0]??'{0}'),notify:(s,t)=>warnings.push([s,t]),
   saveTranslationRecord:(book,uid,source,text,options)=>{saves.push(text);settings.translations['A:1']={text,fields:options.metadataFields,language:options.translationLanguage,sourceHash:'hash:'+source,markSynced:Boolean(options.markSynced),...(options.markSynced?{syncedSourceText:source}:{syncedText:options.baseline?.text??'',syncedSourceHash:options.baseline?.sourceHash??'',syncedSourceText:options.baseline?.sourceText??''})};}});
  vm.runInContext(['findLibraryEntry','withLibraryEditSync','prepareLibraryTranslation','assertLibraryTranslationCurrent','warnLibrarySync','writeLibraryOriginal','saveLibraryOriginal','saveLibraryTranslation','autoTranslateLibraryOpen','translateLibraryEntry','getTranslationReflectionBaseline','getEntryTranslationSources','currentMetadataTranslation'].map(prod).join('\n'),ctx);
@@ -91,9 +91,9 @@ test('library reverse applies only when enabled and never retranslates the saved
 });
 test('library full reverse translation requires a safety backup and preserves the edit on failure',async()=>{
  const f=fixture();f.settings.autoSyncToSource=true;
- f.ctx.createLorebookBackup=async()=>{f.calls.push(['backup']);return {status:'clearing'};};
+ f.ctx.createEntrySourceBackup=async(book,uid,source,replacement)=>{f.calls.push(['backup',book,uid,source,replacement]);return {status:'clearing'};};
  await f.ctx.saveLibraryTranslation('A',f.entry,'edit','old');
- assert.deepEqual(f.calls,[['full','edit','en'],['backup']]);assert.equal(f.entry.content,'source');
+ assert.deepEqual(f.calls,[['full','edit','en'],['backup','A','1','source','translated']]);assert.equal(f.entry.content,'source');
  assert.equal(f.settings.translations['A:1'].text,'edit');assert.equal(f.warnings.length,1);
  assert.equal(f.ctx.libraryEditSyncs.size,0);
 });

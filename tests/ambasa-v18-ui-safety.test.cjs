@@ -71,10 +71,10 @@ test('backup list is natural height with expandable book rows and action buttons
  assert.match(row[1],/grid-template-columns:\s*minmax\(0,\s*1fr\)/);
  assert.doesNotMatch(row[1],/height:\s*\d+px|flex-wrap:\s*wrap/);
  assert.match(body[1],/flex-direction:\s*column/);
- assert.match(source,/const currentButton = createElement\('button', 'menu_button', uiText\("현재 로어북 복원"\)\)/);
+ assert.match(source,/const currentButton = createElement\('button', 'menu_button', entrySource \? uiText\("항목 원문 복원"\) : uiText\("현재 로어북 복원"\)\)/);
  assert.match(source,/const copyButton = createElement\('button', 'menu_button', uiText\("새 로어북으로 복원"\)\)/);
  assert.match(source,/const exportButton = createElement\('button', 'menu_button', uiText\("JSON 내보내기"\)\)/);
- assert.match(source,/deleteLorebookBackup\(record\.id\)/);
+ assert.match(source,/deleteLorebookBackup\(record\.id, entrySource \? record\.revision : null\)/);
  assert.match(source,/restoreLorebookBackup\(record\.id, 'copy'\)/);
 });
 

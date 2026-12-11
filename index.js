@@ -2829,7 +2829,7 @@ async function listLorebookBackups(full = false) {
             request.onsuccess = () => {
                 const cursor = request.result;
                 if (!cursor) { resolve(rows); return; }
-                const { lorebook, translations, ...header } = cursor.value;
+                const { lorebook, translations, sourceBefore, ...header } = cursor.value;
                 rows.push(full ? cursor.value : header);
                 cursor.continue();
             };
@@ -2853,23 +2853,41 @@ async function getLorebookBackup(id) {
     }
 }
 
-async function putLorebookBackup(record) {
+async function putLorebookBackup(record, { keepNewer = false } = {}) {
     const database = await openBackupDatabase();
     try {
         const transaction = database.transaction(BACKUP_STORE_NAME, 'readwrite');
-        transaction.objectStore(BACKUP_STORE_NAME).put(record);
+        const store = transaction.objectStore(BACKUP_STORE_NAME);
+        let written = true;
+        if (keepNewer) {
+            const request = store.get(record.id);
+            request.onsuccess = () => {
+                if (request.result && Number(request.result.createdAt) > Number(record.createdAt)) written = false;
+                else store.put(record);
+            };
+        } else store.put(record);
         await backupTransactionDone(transaction);
+        return written;
     } finally {
         database.close();
     }
 }
 
-async function deleteLorebookBackup(id) {
+async function deleteLorebookBackup(id, revision = null) {
     const database = await openBackupDatabase();
     try {
         const transaction = database.transaction(BACKUP_STORE_NAME, 'readwrite');
-        transaction.objectStore(BACKUP_STORE_NAME).delete(id);
+        const store = transaction.objectStore(BACKUP_STORE_NAME);
+        let stale = false;
+        if (revision !== null) {
+            const request = store.get(id);
+            request.onsuccess = () => {
+                if (request.result?.revision !== revision) stale = true;
+                else store.delete(id);
+            };
+        } else store.delete(id);
         await backupTransactionDone(transaction);
+        if (stale) throw new Error('최근 원문 백업이 변경되었습니다. 목록을 다시 열어주세요.');
     } finally {
         database.close();
     }
@@ -3120,7 +3138,7 @@ function backupSnapshotHash(lorebook, translations) {
 
 async function pruneLorebookBackups() {
     const records = await listLorebookBackups();
-    const expired = records.slice(BACKUP_RETENTION_TOTAL);
+    const expired = records.filter(record => record.scope !== 'entry-source').slice(BACKUP_RETENTION_TOTAL);
     for (const record of expired) await deleteLorebookBackup(record.id);
 }
 
@@ -3134,6 +3152,34 @@ function createLorebookBackup(book, options = {}) {
         () => state.backupTasks.delete(task),
         () => state.backupTasks.delete(task),
     );
+    return task;
+}
+
+function createEntrySourceBackup(book, uid, source, replacement) {
+    if (state.backupClearInProgress) return Promise.resolve({ status: 'clearing' });
+    if (!source.trim() || source === replacement) return Promise.resolve({ status: 'unchanged' });
+    // Single browser-wide slot: no book clone, translation flush, backup scan,
+    // hash of the entire book, or retention pruning on this path.
+    const record = {
+        id: 'latest-entry-source',
+        revision: backupId(),
+        scope: 'entry-source',
+        schemaVersion: BACKUP_SCHEMA_VERSION,
+        extensionVersion: VERSION,
+        reason: 'before-source-replace',
+        book,
+        uid: String(uid),
+        createdAt: Date.now(),
+        entryCount: 1,
+        sourceBefore: source,
+        replacementHash: hashText(replacement),
+    };
+    const task = putLorebookBackup(record).then(() => {
+        void renderBackupList();
+        return { status: 'created' };
+    });
+    state.backupTasks.add(task);
+    void task.then(() => state.backupTasks.delete(task), () => state.backupTasks.delete(task));
     return task;
 }
 
@@ -3151,7 +3197,7 @@ async function createLorebookBackupInternal(book, { reason = 'manual', force = f
     if (!lorebook?.entries) throw new Error('로어북 데이터를 불러오지 못했습니다.');
     const translations = lorebookTranslations(book);
     const hash = backupSnapshotHash(lorebook, translations);
-    const existing = (await listLorebookBackups()).filter(record => record.book === book);
+    const existing = (await listLorebookBackups()).filter(record => record.scope !== 'entry-source' && record.book === book);
     const latest = existing[0];
     if (!force && latest?.hash === hash) return { status: 'unchanged', record: latest };
     if (scheduled && (!getSettings().autoBackupEnabled || state.backupRestoreInProgress)) return { status: 'disabled' };
@@ -3663,6 +3709,22 @@ async function importLorebookBackupFile(file) {
 
     let imported = 0;
     for (const source of candidates) {
+        if (source?.scope === 'entry-source') {
+            if (typeof source.book !== 'string' || !source.book.trim()
+                || typeof source.uid !== 'string' || !source.uid
+                || typeof source.sourceBefore !== 'string' || !source.sourceBefore.trim()
+                || typeof source.replacementHash !== 'string' || !source.replacementHash
+                || !Number.isFinite(Number(source.createdAt))) continue;
+            const record = {
+                id: 'latest-entry-source', revision: backupId(), scope: 'entry-source',
+                schemaVersion: BACKUP_SCHEMA_VERSION, extensionVersion: VERSION,
+                reason: 'before-source-replace', entryCount: 1,
+                book: source.book, uid: source.uid, createdAt: Number(source.createdAt),
+                sourceBefore: source.sourceBefore, replacementHash: source.replacementHash,
+            };
+            if (await putLorebookBackup(record, { keepNewer: true })) imported += 1;
+            continue;
+        }
         if (!source?.lorebook?.entries || typeof source.lorebook.entries !== 'object') continue;
         const book = String(source.book || '가져온 로어북').trim() || '가져온 로어북';
         const lorebook = structuredClone(source.lorebook);
@@ -3688,42 +3750,74 @@ async function importLorebookBackupFile(file) {
     return imported;
 }
 
+async function getCurrentEntrySourceBackup(record) {
+    const current = await getLorebookBackup(record.id);
+    if (current?.scope !== 'entry-source' || current.revision !== record.revision) {
+        throw new Error('최근 원문 백업이 변경되었습니다. 목록을 다시 열어주세요.');
+    }
+    return current;
+}
+
+async function restoreEntrySourceBackup(record) {
+    const backup = await getCurrentEntrySourceBackup(record);
+    if (!await showSlbActionDialog({
+        title: uiText("항목 원문 복원"),
+        message: uiText("“{0}” 로어북의 항목 {1} 원문만 복원할까요? 다른 항목과 번역문은 변경하지 않습니다.", backup.book, backup.uid),
+        action: uiText("항목 원문 복원"), icon: 'fa-rotate-left',
+    })) return;
+    return withLibraryEditSync(backup.book, backup.uid, async () => {
+        if (state.translationBlocked || state.backupRestoreInProgress || state.backupClearInProgress) {
+            throw new Error('다른 초기화 또는 복원 작업이 진행 중입니다.');
+        }
+        await getCurrentEntrySourceBackup(record);
+        const entry = findLibraryEntry(await loadWorldInfo(backup.book), backup.uid);
+        const current = String(entry?.content ?? '');
+        if (!entry || (current !== backup.sourceBefore && hashText(current) !== backup.replacementHash)) {
+            throw new Error('원문이 이후 변경되었거나 항목이 없습니다. JSON 내보내기로 이전 원문을 확인해주세요.');
+        }
+        if (current !== backup.sourceBefore) {
+            await writeLibraryOriginal(backup.book, backup.uid, current, backup.sourceBefore, async () => {
+                if (state.translationBlocked || state.backupRestoreInProgress || state.backupClearInProgress) {
+                    throw new Error('다른 초기화 또는 복원 작업이 진행 중입니다.');
+                }
+                await getCurrentEntrySourceBackup(record);
+            });
+        }
+        notify(uiText("항목 원문을 복원했습니다."), 'success');
+    });
+}
+
 function createBackupRecordRow(record) {
     const row = createElement('div', 'slb-backup-row');
     const info = createElement('div', 'slb-backup-info');
     info.append(
-        createElement('strong', 'slb-backup-book', backupReasonLabel(record.reason)),
+        createElement('strong', 'slb-backup-book', record.scope === 'entry-source'
+            ? uiText("최근 원문 교체 백업") : backupReasonLabel(record.reason)),
         createElement('small', 'slb-backup-meta',
-            new Date(record.createdAt).toLocaleString() + ' · ' + Number(record.entryCount || 0).toLocaleString() + '개 항목'),
+            new Date(record.createdAt).toLocaleString() + ' · ' + (record.scope === 'entry-source'
+                ? uiText("항목 {0}", record.uid) : Number(record.entryCount || 0).toLocaleString() + '개 항목')),
     );
     const actions = createElement('div', 'slb-backup-actions');
-    const currentButton = createElement('button', 'menu_button', uiText("현재 로어북 복원"));
-    const copyButton = createElement('button', 'menu_button', uiText("새 로어북으로 복원"));
+    const entrySource = record.scope === 'entry-source';
+    const currentButton = createElement('button', 'menu_button', entrySource ? uiText("항목 원문 복원") : uiText("현재 로어북 복원"));
     const exportButton = createElement('button', 'menu_button', uiText("JSON 내보내기"));
     const deleteButton = createElement('button', 'menu_button', uiText("백업 삭제"));
-    currentButton.title = uiText("현재 선택된 로어북을 이 백업 시점으로 복원합니다. 복원 전에 안전 백업을 만듭니다.");
-    copyButton.title = uiText("기존 로어북은 그대로 두고 새 이름으로 이 백업을 복원합니다.");
+    currentButton.title = entrySource ? uiText("항목 원문 복원") : uiText("현재 선택된 로어북을 이 백업 시점으로 복원합니다. 복원 전에 안전 백업을 만듭니다.");
     exportButton.title = uiText("이 백업 전체를 JSON 파일로 저장합니다.");
     deleteButton.title = uiText("이 브라우저에 보관한 이 백업만 삭제합니다.");
     currentButton.addEventListener('click', async () => {
         currentButton.disabled = true;
-        try { await restoreLorebookBackup(record.id, 'current'); }
+        try { if (entrySource) await restoreEntrySourceBackup(record); else await restoreLorebookBackup(record.id, 'current'); }
         catch (error) { notify(error.message ? uiText("오류 상세: {0}", uiText(error.message)) : uiText("백업 복원에 실패했습니다."), 'error'); }
         finally { currentButton.disabled = false; }
-    });
-    copyButton.addEventListener('click', async () => {
-        copyButton.disabled = true;
-        try { await restoreLorebookBackup(record.id, 'copy'); }
-        catch (error) { notify(error.message ? uiText("오류 상세: {0}", uiText(error.message)) : uiText("새 로어북 복원에 실패했습니다."), 'error'); }
-        finally { copyButton.disabled = false; }
     });
     exportButton.addEventListener('click', async () => {
         exportButton.disabled = true;
         try {
             // List items are metadata-only for performance. Fetch the complete
             // snapshot on demand so exported JSON can actually be restored.
-            const fullRecord = await getLorebookBackup(record.id);
-            if (!fullRecord?.lorebook?.entries) throw new Error('백업 원문을 읽을 수 없습니다.');
+            const fullRecord = entrySource ? await getCurrentEntrySourceBackup(record) : await getLorebookBackup(record.id);
+            if (!entrySource && !fullRecord?.lorebook?.entries) throw new Error('백업 원문을 읽을 수 없습니다.');
             const date = new Date(record.createdAt);
             const stamp = (Number.isNaN(date.getTime()) ? new Date() : date).toISOString().replace(/[:.]/g, '-');
             downloadJsonFile(safeBackupFilename(record.book) + '-' + stamp + '.json',
@@ -3739,10 +3833,10 @@ function createBackupRecordRow(record) {
         try {
             if (!await showSlbActionDialog({
                 title: uiText("백업 삭제"),
-                message: uiText("“{0}”의 {1} 1개를 이 브라우저의 백업 저장소에서 삭제할까요? 실제 로어북 원본은 유지됩니다.", record.book, backupReasonLabel(record.reason)),
+                message: uiText("“{0}”의 {1} 1개를 이 브라우저의 백업 저장소에서 삭제할까요? 실제 로어북 원본은 유지됩니다.", record.book, entrySource ? uiText("최근 원문 교체 백업") : backupReasonLabel(record.reason)),
                 action: uiText("백업 삭제"), icon: 'fa-trash-can', destructive: true,
             })) return;
-            await deleteLorebookBackup(record.id);
+            await deleteLorebookBackup(record.id, entrySource ? record.revision : null);
             await renderBackupList();
         } catch (error) {
             notify(error.message ? uiText("오류 상세: {0}", uiText(error.message)) : uiText("백업 삭제에 실패했습니다."), 'error');
@@ -3750,7 +3844,19 @@ function createBackupRecordRow(record) {
             deleteButton.disabled = false;
         }
     });
-    actions.append(currentButton, copyButton, exportButton, deleteButton);
+    actions.append(currentButton);
+    if (!entrySource) {
+        const copyButton = createElement('button', 'menu_button', uiText("새 로어북으로 복원"));
+        copyButton.title = uiText("기존 로어북은 그대로 두고 새 이름으로 이 백업을 복원합니다.");
+        copyButton.addEventListener('click', async () => {
+            copyButton.disabled = true;
+            try { await restoreLorebookBackup(record.id, 'copy'); }
+            catch (error) { notify(error.message ? uiText("오류 상세: {0}", uiText(error.message)) : uiText("새 로어북 복원에 실패했습니다."), 'error'); }
+            finally { copyButton.disabled = false; }
+        });
+        actions.append(copyButton);
+    }
+    actions.append(exportButton, deleteButton);
     row.append(info, actions);
     return row;
 }
@@ -3990,7 +4096,7 @@ function createAIBar() {
                 <details class="slb-settings-card slb-backup-settings slb-data-settings">
                     <summary><span><i class="fa-solid fa-box-archive" aria-hidden="true"></i> ${uiHtml("데이터 관리")}</span></summary>
                     <div class="slb-backup-body">
-                        <section class="slb-settings-group slb-settings-group-help" data-settings-group="backup"><div class="slb-settings-group-heading"><i class="fa-solid fa-box-archive" aria-hidden="true"></i><strong>${uiHtml("로어북 백업")}</strong><small id="slb-backup-count">${uiHtml("열어서 확인")}</small></div><button type="button" class="slb-settings-info" aria-label="${uiHtml("로어북 백업")}: ${uiHtml("도움말")}" data-slb-help="${uiHtml("백업은 이 브라우저에만 저장됩니다. 자동 백업을 켜면 로어북 열기·수정 시 백업하며, 모든 로어북을 합쳐 최근 20개를 보관합니다.")}"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></button><div class="slb-settings-group-body">
+                        <section class="slb-settings-group slb-settings-group-help" data-settings-group="backup"><div class="slb-settings-group-heading"><i class="fa-solid fa-box-archive" aria-hidden="true"></i><strong>${uiHtml("로어북 백업")}</strong><small id="slb-backup-count">${uiHtml("열어서 확인")}</small></div><button type="button" class="slb-settings-info" aria-label="${uiHtml("로어북 백업")}: ${uiHtml("도움말")}" data-slb-help="${uiHtml("백업은 이 브라우저에만 저장됩니다. 자동 백업을 켜면 로어북 열기·수정 시 백업합니다. 전체 로어북 백업은 최근 20개, 원문 전체 교체 전 항목 원문은 별도로 최근 1개만 보관합니다.")}"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></button><div class="slb-settings-group-body">
                         <div class="slb-backup-toolbar">
                             <label><input type="checkbox" id="slb-auto-backup-enabled"> ${uiHtml("로어북 자동 백업")}</label>
                             <div class="slb-backup-toolbar-actions">
@@ -7489,7 +7595,7 @@ async function reflectEntryTranslation(ui, { manual = false } = {}) {
                 if (!original || String(original.content ?? '') !== source) {
                     throw new Error('최신 원문과 편집 내용이 달라 안전 백업을 만들지 않았습니다. 원문을 저장한 뒤 다시 시도해주세요.');
                 }
-                const backup = await createLorebookBackup(ui.book, { reason: 'before-source-replace', data: before });
+                const backup = await createEntrySourceBackup(ui.book, ui.uid, source, revisedSource);
                 if (backup?.status !== 'created' && backup?.status !== 'unchanged') {
                     throw new Error('원문 교체 전 안전 백업을 완료하지 못해 원문을 유지했습니다.');
                 }
@@ -10853,10 +10959,10 @@ async function saveLibraryTranslation(book, entry, nextText, originalText) {
             if (!revisedSource?.trim() && source.trim()) throw new Error('번역 결과가 비어 있어 원문을 유지했습니다.');
             // Do not hold the shared write lane during an AI request. Recheck
             // the source and translation after the request and any safety backup.
-            const updated = await writeLibraryOriginal(book, uid, source, revisedSource, async data => {
+            const updated = await writeLibraryOriginal(book, uid, source, revisedSource, async () => {
                 assertLibraryTranslationCurrent(book, uid, context, 'autoSyncToSource');
                 if (full && source.trim() && revisedSource !== source) {
-                    const backup = await createLorebookBackup(book, { reason: 'before-source-replace', data });
+                    const backup = await createEntrySourceBackup(book, uid, source, revisedSource);
                     if (backup?.status !== 'created' && backup?.status !== 'unchanged') {
                         throw new Error('원문 교체 전 안전 백업을 완료하지 못해 원문을 유지했습니다.');
                     }

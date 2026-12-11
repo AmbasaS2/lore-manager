@@ -11,7 +11,7 @@ function fixture({source='Original',backup=async()=>({status:'created'}),liveSou
  const ctx=vm.createContext({state:{},libraryEditSyncs:new Set(),translationKey:(book,uid)=>book+':'+uid,getSettings:()=>({autoSyncToSource:false}),entryLanguageBadge:v=>v,
   canTranslate:()=>true,hashText:v=>v,setEntryBusy:()=>{},translateText:async()=>'Revised',
   assertProtectedStructurePreserved:()=>{},loadWorldInfo:async()=>({entries:{'1':{uid:1,content:liveSource}}}),
-  createLorebookBackup:async(book,options)=>{events.push(['backup',book,options.reason,options.data.entries['1'].content]);return backup(ui);},
+  createEntrySourceBackup:async(book,uid,source,revised)=>{events.push(['backup',book,uid,source,revised]);return backup(ui);},
   currentBookName:()=>ui.book,uiText:v=>v,notify:(msg,type)=>events.push([type,msg]),
   Event:class{},markTranslationSynced:()=>events.push('synced'),scheduleTranslationReflection:()=>{}});
  vm.runInContext(reflect,ctx);
@@ -23,7 +23,7 @@ test('new installations disable reverse auto-sync while keeping explicit saved s
 });
 test('existing nonempty original is backed up before AI full replacement even with auto backup off',async()=>{
  const f=fixture();await f.ctx.reflectEntryTranslation(f.ui,{manual:true});
- assert.deepEqual(f.events,[['backup','A','before-source-replace','Original'],'write','synced']);
+ assert.deepEqual(f.events,[['backup','A','1','Original','Revised'],'write','synced']);
  assert.equal(f.ui.source.value,'Revised');
 });
 test('failed backup, changed source, or changed editor during backup never replaces original',async()=>{

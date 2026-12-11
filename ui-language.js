@@ -4,6 +4,13 @@ import { SETTINGS_UI } from './ui-language-settings.js';
 import { LIBRARY_UI } from './ui-language-library.js';
 import { EDITOR_UI } from './ui-language-editor.js';
 const EXTRA_UI = Object.freeze({
+  "최근 원문 교체 백업": ["Latest source replacement backup", "直近の原文置換バックアップ", "最近的原文替换备份", "最近的原文取代備份", "Última copia del original reemplazado"],
+  "항목 원문 복원": ["Restore entry source", "項目の原文を復元", "恢复条目原文", "還原條目原文", "Restaurar el original de la entrada"],
+  "항목 {0}": ["Entry {0}", "項目 {0}", "条目 {0}", "條目 {0}", "Entrada {0}"],
+  "“{0}” 로어북의 항목 {1} 원문만 복원할까요? 다른 항목과 번역문은 변경하지 않습니다.": ["Restore only the source of entry {1} in lorebook “{0}”? Other entries and translations remain unchanged.", "ロアブック「{0}」の項目 {1} の原文だけを復元しますか？他の項目と翻訳は変更しません。", "仅恢复世界书“{0}”中条目 {1} 的原文？其他条目和译文保持不变。", "僅還原世界書「{0}」中條目 {1} 的原文？其他條目與譯文不變。", "¿Restaurar solo el original de la entrada {1} del libro «{0}»? Las demás entradas y traducciones no cambian."],
+  "최근 원문 백업이 변경되었습니다. 목록을 다시 열어주세요.": ["The latest source backup changed. Reopen the list.", "最新の原文バックアップが変更されました。リストを開き直してください。", "最近的原文备份已更改。请重新打开列表。", "最近的原文備份已變更。請重新開啟清單。", "La copia más reciente cambió. Vuelve a abrir la lista."],
+  "원문이 이후 변경되었거나 항목이 없습니다. JSON 내보내기로 이전 원문을 확인해주세요.": ["The source has changed since replacement or the entry is missing. Export JSON to recover the previous source.", "原文がその後変更されたか、項目が存在しません。JSONをエクスポートして以前の原文を確認してください。", "原文之后已更改或条目不存在。请导出 JSON 查看之前的原文。", "原文之後已變更或條目不存在。請匯出 JSON 查看之前的原文。", "El original cambió después del reemplazo o falta la entrada. Exporta el JSON para recuperar el original anterior."],
+  "항목 원문을 복원했습니다.": ["Entry source restored.", "項目の原文を復元しました。", "已恢复条目原文。", "已還原條目原文。", "Se restauró el original de la entrada."],
   "조건에 맞는 항목이 없습니다.": ["No entries match this filter.", "条件に一致する項目がありません。", "没有符合筛选条件的条目。", "沒有符合篩選條件的項目。", "No hay entradas que coincidan con el filtro."],
   "필터 초기화": ["Reset filter", "フィルターをリセット", "重置筛选", "重設篩選", "Restablecer filtro"],
   "저장 완료 · 자동 번역/원문 반영은 완료하지 못했습니다: {0}": [
