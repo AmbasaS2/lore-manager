@@ -918,3 +918,7 @@
 ## 2026-12-12 · 독립 서재 미리보기 (연동과 별도 검증)
 - V10 복원 e1e5455부터 공통 카드 발췌가 앞부분을 그대로 출력했다. 카드 미리보기와 접힌 타임라인에서만 최대 1,024자의 XML 구조와 중첩 매크로를 건너뛴다. 실제 본문, 검색, 번역 파일, AI 입력과 테마는 유지한다.
 - 격리 ST Chrome에서 4개 테마 × 4개 유형 × 25/240개 항목을 원문과 번역문으로 전환했다. 표시된 발췌 304건의 구조 노출은 304건에서 0건이 됐다. 책 읽기 32회, 기존 번역 조회 701회로 동일했다.
+
+## 2026-12-12 — Optional Memory Books integration (development)
+
+The version 1 library callback onMemoriesSaved accepts a book name and changes with UID, changed fields and source fingerprint. Reuse the configured provider, grouped translation and translation files. Guard concurrent work with active item ownership and recheck source, disk, settings and translation before saving. No idle work or automatic paid retries. Isolated ST mock tests covered grouped and single results, partial output, editing, deletion, failure, duplicate replay and WorldInfo Info readback. No live provider.

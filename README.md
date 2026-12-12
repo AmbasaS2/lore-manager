@@ -4,6 +4,10 @@ A lightweight fork of [Lorebook Manager](https://github.com/foreverharibo-boop/l
 
 Read, search, edit and translate lorebooks in a standalone library, or use the integrated World Info editor.
 
+Enable automatic translation in Memory Books to translate new and changed memories after saving. Your translation settings apply. AI charges may apply.
+
+메모리북에서 **수집된 기억 자동 번역**을 켜면 새로 저장하거나 변경한 기억을 기존 번역 설정으로 번역합니다. 추가 AI 사용량이 발생할 수 있습니다.
+
 **[📖 English user guide](https://ambasas2.github.io/en/lore-manager.html) | [📖 한국어 사용 설명서](https://ambasas2.github.io/ko/lore-manager.html)**
 
 [Four-extension guide](https://ambasas2.github.io/en/sloth-guide.html) | [한국어 안내 ↓](#korean)
