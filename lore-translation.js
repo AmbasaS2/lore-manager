@@ -137,6 +137,66 @@ function sameLoreNumbers(source,output) {
     if(a.length===b.length)return same(a,b);
     return same(a.flat().sort(),b.flat().sort());
 }
+const EN_NUMBERS={zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,first:1,second:2,third:3,fourth:4,fifth:5,sixth:6,seventh:7,eighth:8,ninth:9,tenth:10,eleventh:11,twelfth:12,thirteenth:13,fourteenth:14,fifteenth:15,sixteenth:16,seventeenth:17,eighteenth:18,nineteenth:19};
+const EN_TENS={twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90,twentieth:20,thirtieth:30,fortieth:40,fiftieth:50,sixtieth:60,seventieth:70,eightieth:80,ninetieth:90};
+const KO_SMALL={'영':0,'공':0,'일':1,'이':2,'삼':3,'사':4,'오':5,'육':6,'칠':7,'팔':8,'구':9,'하나':1,'한':1,'첫':1,'둘':2,'두':2,'셋':3,'세':3,'넷':4,'네':4,'다섯':5,'여섯':6,'일곱':7,'여덟':8,'아홉':9};
+const KO_TENS={'열':10,'스물':20,'스무':20,'서른':30,'마흔':40,'쉰':50,'예순':60,'일흔':70,'여든':80,'아흔':90};
+const EN_WORD_PATTERN=new RegExp('\\b(?:(?:'+Object.keys(EN_TENS).join('|')+')(?:[- ](?:'+Object.keys(EN_NUMBERS).filter(k=>EN_NUMBERS[k]>0&&EN_NUMBERS[k]<10).join('|')+'))?|'+Object.keys(EN_NUMBERS).sort((a,b)=>b.length-a.length).join('|')+')\\b','gi');
+function spelledNumberValues(value){
+    const text=outsideLiterals(value),out=[];
+    for(const m of text.matchAll(EN_WORD_PATTERN)){
+        out.push(String(m[0].toLowerCase().split(/[- ]+/).reduce((n,w)=>n+(EN_NUMBERS[w]??EN_TENS[w]??0),0)));
+    }
+    const ko=/(?<![가-힣])((?:열|스물|스무|서른|마흔|쉰|예순|일흔|여든|아흔)(?:[ \t]*(?:하나|한|둘|두|셋|세|넷|네|다섯|여섯|일곱|여덟|아홉))?|하나|한|첫|둘|두|셋|세|넷|네|다섯|여섯|일곱|여덟|아홉|[영공일이삼사오육칠팔구십백천만]+)(?=[ \t]*(?:번째|번\s*째|살|세|명|개|번|년|개월|달|주|일|시간|시|분|초|층|장|마리|권|차례|회|가지|미터|센티미터|킬로미터|킬로그램|퍼센트))/gu;
+    for(const m of text.matchAll(ko)){
+        const word=m[1].replace(/[ \t]+/g,'');
+        let n=KO_SMALL[word]??KO_TENS[word];
+        if(n===undefined){
+            const ten=Object.keys(KO_TENS).find(k=>word.startsWith(k));
+            if(ten&&Object.hasOwn(KO_SMALL,word.slice(ten.length)))n=KO_TENS[ten]+KO_SMALL[word.slice(ten.length)];
+            else if(/^[영공일이삼사오육칠팔구십백천만]+$/u.test(word)){
+                let total=0,part=0,digit=0,lastUnit=Infinity,ok=true;
+                for(const ch of word){
+                    if(Object.hasOwn(KO_SMALL,ch)){if(digit!==0){ok=false;break;}digit=KO_SMALL[ch];continue;}
+                    const unit={'십':10,'백':100,'천':1000,'만':10000}[ch];
+                    if(unit===10000){total+=(part+digit||1)*unit;part=0;digit=0;lastUnit=Infinity;continue;}
+                    if(unit>=lastUnit){ok=false;break;}
+                    part+=(digit||1)*unit;digit=0;lastUnit=unit;
+                }
+                if(ok)n=total+part+digit;
+            }
+        }
+        if(Number.isSafeInteger(n))out.push(String(n));
+    }
+    return out;
+}
+function unmatchedValues(left,right){
+    const remaining=[...right],missing=[];
+    for(const value of left){const index=remaining.indexOf(value);if(index>=0)remaining.splice(index,1);else missing.push(value);}
+    return [missing,remaining];
+}
+export function readingNumberDifferences(source,output){
+    const [missing,extra]=unmatchedValues(numericLines(source).flat(),numericLines(output).flat());
+    const [stillMissing]=unmatchedValues(missing,spelledNumberValues(output));
+    const [stillExtra]=unmatchedValues(extra,spelledNumberValues(source));
+    return {missing:stillMissing,extra:stillExtra};
+}
+// Reading translations are sidecars, not original-source writes. A one-sided
+// digit difference can be a legitimate spelling in another language; only
+// unmatched values on BOTH sides establish a numeric replacement here.
+export function loreReadingIssues(source,output,verification) {
+    return verification.issues.filter(issue=>{
+        if(issue==='punctuation'||issue==='line-structure')return false;
+        if(issue!=='numbers')return true;
+        const {missing,extra}=readingNumberDifferences(source,output);
+        return missing.length>0&&extra.length>0;
+    });
+}
+// Keep existing structural recovery for missing/wrong field mappings and
+// invalid machine syntax. Cosmetic/numeric differences alone are usable.
+export function needsLoreBatchRecovery(verification) {
+    return verification.issues.some(issue=>!['numbers','punctuation','line-structure'].includes(issue));
+}
 const punctuation = text => ({
     bold:(outsideLiterals(text).match(/\*\*/gu)||[]).length,
     ellipsis:(outsideLiterals(text).match(/…|\.{3}/gu)||[]).length,
@@ -447,8 +507,8 @@ export function buildLoreRepairPrompt({source,candidate,targetLanguage='ko',issu
     ].join('\n');
 }
 
-// A successful result costs one request. Only malformed outputs get one
-// bounded repair attempt. The first nonempty answer is never silently lost.
+// Display translations keep usable results without paid validation retries.
+// Strict original writes and leaked internal anchors may get one bounded repair.
 // Retain completed chunks of failed jobs for a retry in this session.
 const interruptedTranslations = new Map();
 function rememberInterruptedTranslation(key, output) {
@@ -484,7 +544,7 @@ export async function translateLoreWithValidation({
             protectedRules:[protectedRules,plan.anchors.length?LORE_ANCHOR_RULE:''].filter(Boolean).join('\n'),
         })),kind,plan);
         if(!candidate.trim())throw new Error('AI 번역 응답이 비어 있습니다.');
-        if(!verification.ok){
+        if(!verification.ok&&(requireVerified||verification.issues.includes('protected-anchors'))){
             try{
                 const {text:repaired,verification:revised}=finalizeLoreTranslation(chunk,await request(
                     buildLoreRepairPrompt({source:chunk,candidate,targetLanguage,issues:verification.issues,additionalInstructions}),
@@ -507,7 +567,8 @@ export async function translateLoreWithValidation({
             if(requireVerified||verification.issues.includes('protected-anchors')){
                 throw new Error('번역 형식 또는 숫자를 확인할 수 없어 적용하지 않았습니다. ('+verification.issues.join(', ')+')');
             }
-            onWarning?.({field:kind,issues:verification.issues,index:i,source:chunk,candidate});
+            const issues=loreReadingIssues(chunk,candidate,verification);
+            if(issues.length)onWarning?.({field:kind,issues,index:i,source:chunk,candidate});
         }
         output.push(candidate);
         onProgress?.(i+1,chunks.length);

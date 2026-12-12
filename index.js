@@ -2100,6 +2100,11 @@ async function translateLoreFieldsForEntry(sources, fields, targetLanguage, opti
         maxCombinedChars: Math.max(200, Math.min(9500, Math.floor((settings.aiOutputTokens || 8192) * 0.85))),
         request: prompt => requestWithProfile(prompt, null, signal),
         fallback,
+        onReview: ({field,issues}) => {
+            if(signal?.aborted)return;
+            if(typeof options.onReview==='function')options.onReview({field,issues});
+            else notify(uiText("AI 번역 결과는 표시하지만 일부 원문 형식·숫자를 확인해야 합니다. 원문에 반영하기 전 비교해주세요."), 'warning');
+        },
         onWarning: warning => {
             if (signal?.aborted) return;
             typeof slothDebug !== "undefined" && slothDebug.record('translation.batch.recovered', null, 'warning');
@@ -5291,6 +5296,7 @@ async function translateCurrentLorebook(mode = 'all', selection = null, selected
                             fallback: (item, invalidFields) => translateLoreFieldsForEntry(
                                 item.sources, invalidFields, item.targetLanguage,
                                 { signal: job.abortController.signal, onReview }),
+                            onReview,
                             onWarning: warning => {
                                 if (!job.abortController.signal.aborted) {
                                     console.warn('🦥 Lorebook Manager', '[로어북 매니저] 여러 항목 묶음 번역 복구', warning);

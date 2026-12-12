@@ -173,3 +173,21 @@ test('failed recovery of one field does not discard other valid and recovered fi
  assert.equal(result['0'].results.comment,undefined);
  assert.equal(result['1'].error,null);
 });
+
+test('grouped display translations keep numeric spelling equivalents and report changed values without recovery',async()=>{
+ const items=[
+  {id:'a',targetLanguage:'ko',sources:{content:'Three days passed.'},fields:['content']},
+  {id:'b',targetLanguage:'ko',sources:{content:'Age: 21'},fields:['content']},
+ ];
+ const reviews=[];let calls=0;
+ const result=await translateLoreEntryGroup({items,targetLanguage:'ko',request:async prompt=>{
+  calls++;
+  const data=JSON.parse(prompt.split('=== SOURCE ENTRY JSON ===\n').at(-1));
+  return JSON.stringify({entries:{
+   a:{sourceTag:data.entries.a.sourceTag,content:'3일이 지났다.'},
+   b:{sourceTag:data.entries.b.sourceTag,content:'나이: 99'},
+  }});
+ },fallback:async()=>{throw Error('unexpected recovery')},onReview:v=>reviews.push(v)});
+ assert.equal(calls,1);assert.deepEqual(reviews,[{id:'b',field:'content',issues:['numbers']}]);
+ assert.equal(result.a.results.content,'3일이 지났다.');assert.equal(result.b.results.content,'나이: 99');
+});

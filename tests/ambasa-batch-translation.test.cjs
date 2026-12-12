@@ -46,18 +46,20 @@ test('the model can wrap JSON in fenced Markdown without breaking field placemen
  assert.equal(out.results.comment,translation.comment);
 });
 
-test('a broken title is retried alone; valid content and keywords are kept',async()=>{
+test('a changed display date is retained with one review; valid content and keywords are kept',async()=>{
  const {translateLoreFieldsBatch}=await modulePromise;
- const requests=[],fallbacks=[];
+ const requests=[],fallbacks=[],reviews=[];
  const answer={...translation,comment:'057 - 1981/10/19 | 센강 유람선'};
  const result=await translateLoreFieldsBatch({
     sources,fields:['content','comment','key'],
     request:async p=>{requests.push(p);return JSON.stringify(answer)},
     fallback:async(f)=>{fallbacks.push(f);return translation[f]},
+    onReview: warning=>reviews.push(warning),
  });
- assert.deepEqual(fallbacks,['comment']);
+ assert.deepEqual(fallbacks,[]);
+ assert.deepEqual(reviews,[{field:'comment',issues:['numbers']}]);
  assert.equal(requests.length,1);
- assert.equal(result.comment,translation.comment);
+ assert.equal(result.comment,answer.comment);
  assert.equal(result.content,translation.content);
  assert.equal(result.key,translation.key);
 });
@@ -174,4 +176,16 @@ test('grouped metadata-only requests isolate each entry body and account for ref
  assert.equal(entries['2'].bodyReference,items[1].sources.content.slice(0,850));
  assert.deepEqual(entries['1'].fields,{comment:'Title one'});assert.deepEqual(entries['2'].fields,{key:'Second'});
  assert.equal(planLoreEntryGroups(items,{maxCombinedChars:1500}).length,2);
+});
+
+test('natural numeric spellings in a field batch do not cause fallback or review',async()=>{
+ const {translateLoreFieldsBatch}=await modulePromise;
+ let calls=0;const reviews=[];
+ const result=await translateLoreFieldsBatch({
+  sources:{content:'Three days passed.',comment:'2 people'},fields:['content','comment'],
+  request:async()=>{calls++;return JSON.stringify({content:'3일이 지났다.',comment:'두 사람'});},
+  fallback:async()=>{throw Error('unexpected fallback')},onReview:v=>reviews.push(v),
+ });
+ assert.equal(calls,1);assert.deepEqual(reviews,[]);
+ assert.deepEqual(result,{content:'3일이 지났다.',comment:'두 사람'});
 });

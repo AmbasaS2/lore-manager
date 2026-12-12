@@ -1,5 +1,5 @@
 import { loreLanguageName } from './lore-language.js';
-import { prepareLoreTranslation, finalizeLoreTranslation, LORE_ANCHOR_RULE } from './lore-translation.js';
+import { prepareLoreTranslation, finalizeLoreTranslation, LORE_ANCHOR_RULE, loreReadingIssues, needsLoreBatchRecovery } from './lore-translation.js';
 
 const FIELDS = Object.freeze(['content', 'comment', 'key', 'keysecondary']);
 const FIELD_RULES = Object.freeze({
@@ -117,7 +117,7 @@ function extractJson(text) {
     } catch { return null; }
 }
 
-export function parseLoreEntryGroupResponse(answer, items, plans = null) {
+export function parseLoreEntryGroupResponse(answer, items, plans = null, onReview = null) {
     const parsed = extractJson(answer)?.entries;
     const mapped = {};
     const failed = {};
@@ -136,11 +136,13 @@ export function parseLoreEntryGroupResponse(answer, items, plans = null) {
                 continue;
             }
             const {text,verification} = finalizeLoreTranslation(item.sources[field], record[field], field, plans?.[id]?.[field]);
-            if (!text.trim() || !verification.ok) {
+            if (!text.trim() || needsLoreBatchRecovery(verification)) {
                 invalid.push(field);
                 continue;
             }
             translated[field] = text;
+            const issues=loreReadingIssues(item.sources[field],text,verification);
+            if(issues.length)onReview?.({id,field,issues});
         }
         mapped[id] = translated;
         failed[id] = invalid;
@@ -152,7 +154,7 @@ export function parseLoreEntryGroupResponse(answer, items, plans = null) {
 // the existing field/entry translation pathway. No cross-entry mapping.
 export async function translateLoreEntryGroup({
     items, targetLanguage = 'Korean', instructions = '', request, fallback,
-    onWarning = () => {}, signal = null, maxCombinedChars = 5700,
+    onWarning = () => {}, onReview = null, signal = null, maxCombinedChars = 5700,
 } = {}) {
     if (!Array.isArray(items) || items.length < 2 || items.length > 3) throw new Error('Lore group must contain 2–3 entries');
     if (typeof request !== 'function' || typeof fallback !== 'function') throw new Error('Group translation transport missing');
@@ -178,7 +180,7 @@ export async function translateLoreEntryGroup({
         const prompt = buildLoreEntryGroupPrompt(items, { targetLanguage, instructions, plans });
         const answer = await request(prompt);
         guard();
-        parsed = parseLoreEntryGroupResponse(answer, items, plans);
+        parsed = parseLoreEntryGroupResponse(answer, items, plans, onReview);
     } catch (error) {
         guard();
         onWarning({ type: 'group-response', error: String(error?.message || error) });
