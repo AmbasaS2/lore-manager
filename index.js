@@ -11596,7 +11596,9 @@ async function openStandaloneLibraryEntry({ book, uid } = {}) {
         !/^\d+$/.test(String(uid ?? ''))) return false;
     try {
         const library = await loadStandaloneLibrary();
-        return library ? await library.openEntry(book, uid) : false;
+        // True also means a displayed loading shell was dismissed by the
+        // user; the external caller must not open a fallback reader then.
+        return library ? await library.openEntry(book, uid, { handledOnCancel: true }) : false;
     } catch (error) {
         console.warn('🦥 Lorebook Manager', '[로어북 매니저] 로어북 서가 외부 이동 실패', error);
         return false;

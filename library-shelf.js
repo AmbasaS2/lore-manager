@@ -2129,7 +2129,7 @@ export function createStandaloneLibrary({
         ++externalOpenSerial;
         clearGlobalSearch();
         const body = overlay?.querySelector('.slb-library-body');
-        if (currentBook) { bookList(); return; }
+        if (currentBook || body?.dataset.type === 'loading') { bookList(); return; }
         if (body?.dataset.type === 'books' && shelfColumns(body, libraryTheme()) !== shelfColumnCount)
             bookList({ resultsOnly: true });
     }
@@ -4472,7 +4472,7 @@ export function createStandaloneLibrary({
     // Stable, opt-in entry opener for other extensions. Uses the saved WorldInfo
     // book name + UID, never a displayed/translated title or positional index.
     // A missing entry must not leave an empty modal behind.
-    async function openEntry(book, uid, { anchor = null, keepMinimized = false } = {}) {
+    async function openEntry(book, uid, { anchor = null, keepMinimized = false, handledOnCancel = false } = {}) {
         if (confirmation) return false;
         const serial = ++externalOpenSerial;
         const name = typeof book === 'string' ? book : '';
@@ -4485,22 +4485,35 @@ export function createStandaloneLibrary({
             forgetInvalidAnchor();
             return false;
         }
+        const wasOpen = isOpen();
+        // Open only the reader shell, not the unrelated shelf/cards, before
+        // fetching the requested book. Invalid names still open nothing.
+        if (!wasOpen) open({ pendingEntry: name });
+        const abandoned = () => serial !== externalOpenSerial || !isOpen();
+        const failed = () => {
+            if (abandoned()) return handledOnCancel;
+            if (!wasOpen) close();
+            return false;
+        };
         let data;
         try {
-            data = isOpen() && currentBook === name && currentData ? currentData
+            data = currentBook === name && currentData ? currentData
                 : await (recentTitleRequest?.anchor.book === name ? recentTitleRequest.result : loadBook(name));
         } catch {
-            return false;
+            return failed();
         }
-        if (serial !== externalOpenSerial || !data?.entries) return false;
+        // A close/back/new selection wins; external callers must not fall
+        // back to a second modal after a user has already dismissed this one.
+        if (abandoned()) return handledOnCancel;
+        if (!data?.entries) return failed();
         const refreshedNames = listBooks();
         if (!refreshedNames.includes(name) || !findBookEntry(data, entryUid)) {
             forgetInvalidAnchor();
-            return false;
+            return failed();
         }
 
         const target = anchor || { uid: entryUid };
-        if (minimized && keepMinimized) {
+        if (minimized && (keepMinimized || !wasOpen)) {
             pendingBookRender = () => {
                 if (serial !== externalOpenSerial || (anchor && (recent?.book !== name || recent.uid !== entryUid))) return;
                 updateShelfContext();
@@ -4508,20 +4521,19 @@ export function createStandaloneLibrary({
             };
             return true;
         }
-        const wasOpen = isOpen();
-        if (!wasOpen) open();
-        else if (minimized) setMinimized(false);
-        if (!isOpen()) return false;
+        if (minimized) setMinimized(false);
+        if (abandoned()) return handledOnCancel;
         updateShelfContext(refreshedNames);
         if (currentBook !== name || !currentData) {
             const opened = await selectBook(name, data, target);
-            if (!opened && !wasOpen && serial === externalOpenSerial) close();
-            return opened && serial === externalOpenSerial;
+            if (abandoned()) return handledOnCancel;
+            if (!opened && !wasOpen) close();
+            return opened;
         } else {
             const decision = discardOrStay({ allowTags: true });
             if (decision !== true && !await decision) return false;
         }
-        if (serial !== externalOpenSerial) return false;
+        if (abandoned()) return handledOnCancel;
         resetEdit();
         closeReaderTools();
         // A previous search or a 5-item page may hide the requested record.
@@ -4592,7 +4604,7 @@ export function createStandaloneLibrary({
         }
         allBooks = !Boolean(getLinkedOnly());
     }
-    function open({ resumePosition = null } = {}) {
+    function open({ resumePosition = null, pendingEntry = '' } = {}) {
         if (isOpen()) {
             if (minimized) setMinimized(false);
             else overlay.querySelector('.slb-library-shell')?.focus();
@@ -4656,7 +4668,12 @@ export function createStandaloneLibrary({
             setMinimized(true);
         } else {
             resumeLibraryInteraction();
-            bookList();
+            if (pendingEntry) {
+                const body = overlay.querySelector('.slb-library-body');
+                body.dataset.type = 'loading';
+                overlay.querySelector('.slb-library-current').textContent = pendingEntry;
+                body.replaceChildren(element(doc, 'p', 'slb-library-loading', uiText("책과 번역 기록을 여는 중…")));
+            } else bookList();
             rememberLibrarySession();
             shell.focus({ preventScroll: true });
         }

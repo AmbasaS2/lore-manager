@@ -9,7 +9,7 @@ const { readFileSync } = require('node:fs');
 const root = join(__dirname, '..');
 const loadLibrary = async () => import(pathToFileURL(join(root, 'library-shelf.js')).href);
 
-async function fixture({ theme = 'antique', type = 'general', n = 45, order = 'normal' } = {}) {
+async function fixture({ theme = 'antique', type = 'general', n = 45, order = 'normal', deferredRead = null } = {}) {
     const { createStandaloneLibrary } = await loadLibrary();
     const dom = new JSDOM('<!doctype html><html><body></body></html>', { pretendToBeVisual: true });
     const win = dom.window;
@@ -26,7 +26,7 @@ async function fixture({ theme = 'antique', type = 'general', n = 45, order = 'n
         document: win.document,
         listBooks: () => ['Book A', 'Book B'],
         linkedBooks: () => new Set(['Book A']),
-        loadBook: async book => { stats.reads++; return data[book]; },
+        loadBook: async book => { stats.reads++; if (deferredRead) await deferredRead; return data[book]; },
         loadTranslations: async () => { stats.translations++; },
         translationFor: () => ({ text: '' }),
         saveContent: async () => { stats.writes++; },
@@ -125,4 +125,37 @@ test('manager publishes only versioned opt-in navigation without changing native
     assert.match(js, /apiVersion: 1/);
     assert.match(shelf, /return \{ open, openEntry, close, isOpen,/);
     assert.doesNotMatch(shelf, /setInterval\(/);
+});
+
+test('linked entry shows a closeable shell before the single book read finishes', async () => {
+    let finish;
+    const f = await fixture({ deferredRead: new Promise(resolve => { finish = resolve; }) });
+    try {
+        const pending = f.lib.openEntry('Book B', 37);
+        assert.equal(f.lib.isOpen(), true);
+        assert.ok(f.q('.slb-library-loading'));
+        assert.ok(f.q('.slb-library-close'));
+        assert.equal(f.stats.reads, 1);
+        assert.equal(f.stats.translations, 0);
+        assert.equal(f.q('.slb-library-bookshelf'), null);
+        finish();
+        assert.equal(await pending, true);
+        assert.ok(f.q('.slb-library-detail[data-uid="37"]'));
+        assert.equal(f.stats.reads, 1);
+        assert.equal(f.stats.translations, 1);
+    } finally { f.dom.window.close(); }
+});
+test('dismissing an external loading shell consumes the navigation without a fallback', async () => {
+    let finish;
+    const f = await fixture({ deferredRead: new Promise(resolve => { finish = resolve; }) });
+    try {
+        const pending = f.lib.openEntry('Book B', 37, { handledOnCancel: true });
+        assert.ok(f.q('.slb-library-loading'));
+        f.lib.close();
+        finish();
+        assert.equal(await pending, true);
+        assert.equal(f.lib.isOpen(), false);
+        assert.equal(f.stats.translations, 0);
+        assert.equal(f.stats.writes, 0);
+    } finally { f.dom.window.close(); }
 });
