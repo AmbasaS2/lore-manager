@@ -1,5 +1,5 @@
 import { loreLanguageName } from './lore-language.js';
-import { prepareLoreTranslation, finalizeLoreTranslation, LORE_ANCHOR_RULE } from './lore-translation.js';
+import { prepareLoreTranslation, finalizeLoreTranslation, LORE_ANCHOR_RULE, loreReadingIssues, needsLoreBatchRecovery } from './lore-translation.js';
 
 const FIELDS = ['content', 'comment', 'key', 'keysecondary'];
 const FIELD_GUIDANCE = {
@@ -66,7 +66,7 @@ function parseJSONCandidate(value) {
     return parsed;
 }
 
-export function parseLoreFieldBatchResponse(answer, sources, fields, plans=null) {
+export function parseLoreFieldBatchResponse(answer, sources, fields, plans=null, onReview=null) {
     const included=cleanFields(fields,sources);
     const parsed=parseJSONCandidate(answer);
     const results={};
@@ -78,8 +78,10 @@ export function parseLoreFieldBatchResponse(answer, sources, fields, plans=null)
             invalid.push(field);continue;
         }
         const {text:result,verification}=finalizeLoreTranslation(sources[field],parsed[field],field,plans?.[field]);
-        if(!result.trim()||!verification.ok){invalid.push(field);continue;}
+        if(!result.trim()||needsLoreBatchRecovery(verification)){invalid.push(field);continue;}
         results[field]=result;
+        const issues=loreReadingIssues(sources[field],result,verification);
+        if(issues.length)onReview?.({field,issues});
     }
     return {results,invalid,reason:invalid.length?'invalid-field':null};
 }
@@ -89,7 +91,7 @@ export function parseLoreFieldBatchResponse(answer, sources, fields, plans=null)
 // translated again, and there is no path to put content in another field.
 export async function translateLoreFieldsBatch({
     sources, fields,targetLanguage='ko',instructions='',request,fallback,
-    onWarning=null,maxCombinedChars=9500,signal=null,
+    onWarning=null,onReview=null,maxCombinedChars=9500,signal=null,
 }={}) {
     if(typeof request!=='function'||typeof fallback!=='function'){
         throw new TypeError('AI batch requires request and field-specific fallback functions');
@@ -143,7 +145,7 @@ export async function translateLoreFieldsBatch({
     try {
         const answer=await request(batchPrompt);
         guard();
-        parsed=parseLoreFieldBatchResponse(answer,sources,active,plans);
+        parsed=parseLoreFieldBatchResponse(answer,sources,active,plans,onReview);
     } catch(error) {
         guard();
         onWarning?.({kind:'batch-request',message:String(error?.message||error)});

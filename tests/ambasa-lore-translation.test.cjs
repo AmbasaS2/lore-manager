@@ -72,6 +72,7 @@ test('broken numeric translation gets exactly one corrective call and uses verif
  const calls=[];
  const output=await translateLoreWithValidation({
   source:'- 1981/10/18: Remus seldom smokes.',
+  requireVerified:true,
   request:async prompt=>{
     calls.push(prompt);
     return calls.length===1?'- 1981/10/19: 리무스는 담배를 자주 피운다.':'- 1981/10/18: 리무스는 담배를 거의 피우지 않는다.';
@@ -82,19 +83,19 @@ test('broken numeric translation gets exactly one corrective call and uses verif
  assert.equal(output,'- 1981/10/18: 리무스는 담배를 거의 피우지 않는다.');
 });
 
-test('failed corrective request keeps the original paid translation for inspection and warns',async()=>{
+test('display translation keeps the original paid translation without retry and warns',async()=>{
  const {translateLoreWithValidation}=await importer;
  let calls=0;const warnings=[];
  const result=await translateLoreWithValidation({
   source:'{{char}} is 21.',
   request:async()=>{
     calls++;
-    if(calls===2)throw Error('Connection unavailable');
+    if(calls===2)throw Error('Unexpected reading translation retry');
     return '{{user}}는 21세다.';
   },
   onWarning:item=>warnings.push(item),
  });
- assert.equal(calls,2);
+ assert.equal(calls,1);
  assert.equal(result,'{{user}}는 21세다.');
  assert.deepEqual(warnings[0].issues,['protected-tokens']);
 });
@@ -187,4 +188,27 @@ test('an interrupted long translation resumes paid chunks only for the same sour
  }});
  assert.equal(first,1);assert.equal(second,2);
  assert.equal(result,'첫째 문단 \n\n둘째 문단 ');
+});
+
+test('reading translations accept natural number spellings and cosmetic line changes without retry or warning',async()=>{
+ const {translateLoreWithValidation}=await importer;
+ for(const [source,target] of [
+  ['Age: 21. She waited 2 days.','나이: 스물한 살. 이틀을 기다렸다.'],
+  ['She waited three days.','3일을 기다렸다.'],
+  ['2 people','두 사람'],
+  ['She waited 3 days.','사흘을 기다렸다.'],
+  ['First meeting','1차 만남'],
+  ['Date: December 20, 2001','날짜: 2001년 12월 20일'],
+  ['- **She left.**','그녀는 떠났다.'],
+ ]){
+  let calls=0;const warnings=[];
+  const result=await translateLoreWithValidation({source,request:async()=>{calls++;return target;},onWarning:v=>warnings.push(v)});
+  assert.equal(calls,1,source);assert.equal(warnings.length,0,source);assert.ok(result.trim());
+ }
+});
+test('reading keeps a concrete changed value, reports it once and never retries',async()=>{
+ const {translateLoreWithValidation}=await importer;
+ let calls=0;const warnings=[];
+ const result=await translateLoreWithValidation({source:'Age: 21',request:async()=>{calls++;return '나이: 99';},onWarning:v=>warnings.push(v)});
+ assert.equal(result,'나이: 99');assert.equal(calls,1);assert.deepEqual(warnings.map(v=>v.issues),[['numbers']]);
 });
