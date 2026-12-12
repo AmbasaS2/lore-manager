@@ -129,6 +129,39 @@ function dateLabel(title) {
     return found ? found[0].replace(/[./]/g, '-') : '';
 }
 
+// Read only a bounded prefix. Strip structural markup for list text only,
+// without evaluating macros or constructing a DOM from user content.
+export function libraryExcerpt(value, limit = 240, timeline = false) {
+    const text = String(value || '').slice(0, 1024);
+    let out = '', depth = 0;
+    for (let i = 0; i < text.length;) {
+        if (text.startsWith('{{', i)) { depth++; i += 2; continue; }
+        if (depth) {
+            if (text.startsWith('}}', i)) { depth--; i += 2; if (!depth) out += ' '; }
+            else i++;
+            continue;
+        }
+        if (text[i] === '<' && /^<\/?[\p{L}_:!?]/u.test(text.slice(i, i + 4))) {
+            if (text.startsWith('<!--', i)) {
+                const end = text.indexOf('-->', i + 4);
+                if (end < 0) break;
+                i = end + 3;
+            } else {
+                let quote = '';
+                while (++i < text.length) {
+                    if (quote) { if (text[i] === quote) quote = ''; }
+                    else if (text[i] === '"' || text[i] === "'") quote = text[i];
+                    else if (text[i] === '>') { i++; break; }
+                }
+            }
+            out += ' ';
+        } else out += text[i++];
+    }
+    const plain = (timeline ? out : out.replace(/\s+/gu, ' ')).trim();
+    const chars = Array.from(plain.slice(0, 2 * limit + 2));
+    return chars.length > limit ? chars.slice(0, limit).join('').trimEnd() + (timeline ? '…' : '') : plain;
+}
+
 // A timeline is a view of stored data, never a new AI-generated summary.
 export function memoryTimelinePreview(content, title = '') {
     const text = String(content || '').trim();
@@ -149,8 +182,7 @@ export function memoryTimelinePreview(content, title = '') {
     if (/^(?:Scene|장면|씬)\s*[:：]?$/iu.test(heading(lines[first] || ''))) first++;
     const body = lines.slice(first).join('\n').trim() || text;
     // Bound excerpt work even for very long entries and preserve Unicode.
-    const prefix = Array.from(body.slice(0, 202));
-    const preview = prefix.length > 100 ? prefix.slice(0, 100).join('').trimEnd() + '…' : body;
+    const preview = libraryExcerpt(body, 100, true);
     return { date, text: preview, body };
 }
 
@@ -3574,7 +3606,7 @@ export function createStandaloneLibrary({
     function cardExcerpt(entry) {
         const info = translationFor(currentBook, entry, { titleOnly: true }) || {};
         const text = readView(entry, info) === 'translated' ? info.text : entry.content;
-        return String(text || '').trimStart().slice(0, 240).replace(/\s+/g, ' ').trim();
+        return libraryExcerpt(text);
     }
     function contentText(entry, format, { timeline = false } = {}) {
         const info = translationFor(currentBook, entry) || {};
