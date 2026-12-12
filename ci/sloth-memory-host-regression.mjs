@@ -405,9 +405,10 @@ try{
      const budget=card.locator('.stlo-budget-number');
      await budget.waitFor({state:'visible'});
      await budget.fill('650');
-     await manager.locator('.stlo-manager-save').click();
+     const saveSettings=page.locator('dialog[open] .stlo-footer-save');
+     await saveSettings.click();
      await waitDisk(aBook,book=>book.stlo.budget===650&&book.stlo.budgetMode==='fixed','STLO fixed budget');
-     await page.waitForFunction(()=>document.querySelector('dialog[open] .stlo-manager-save')?.disabled===true);
+     await page.waitForFunction(()=>document.querySelector('dialog[open] .stlo-footer-save')?.disabled===true);
      await page.locator('dialog[open]').last().locator('.popup-button-ok').evaluate(e=>e.click());
      await page.waitForFunction(()=>!document.querySelector('dialog[open] .stlo-book-manager'));
      await row(2).waitFor({state:'attached'});
