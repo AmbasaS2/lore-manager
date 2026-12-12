@@ -11591,12 +11591,14 @@ async function restoreStandaloneLibraryAfterReload() {
 
 // Opt-in, versioned API consumed on click by WorldInfo Info. No observer,
 // automatic AI request, DOM emulation, or static dependency on that extension.
-async function openStandaloneLibraryEntry({ book, uid } = {}) {
+async function openStandaloneLibraryEntry({ book, uid, signal } = {}) {
+    if(signal?.aborted)return true;
     if (typeof book !== 'string' || !world_names.includes(book) ||
         !/^\d+$/.test(String(uid ?? ''))) return false;
     try {
         const library = await loadStandaloneLibrary();
-        return library ? await library.openEntry(book, uid) : false;
+        if(signal?.aborted)return true;
+        return library ? await library.openEntry(book, uid, {cancelAsHandled:true,signal}) : false;
     } catch (error) {
         console.warn('🦥 Lorebook Manager', '[로어북 매니저] 로어북 서가 외부 이동 실패', error);
         return false;
