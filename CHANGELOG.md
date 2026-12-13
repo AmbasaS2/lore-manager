@@ -1,0 +1,14 @@
+# Lorebook Manager (Sloth) — fork changes
+
+Fork maintained by AmbasaS2, based on Lorebook Manager by foreverharibo-boop. See [NOTICE](NOTICE), [LICENSE](LICENSE), and [upstream README](docs/UPSTREAM_README.md).
+
+## 1.4.85-ambasa.143 (December 2026)
+
+- Standalone library for browsing, searching, reading, translating and editing lorebooks.
+- Integrated World Info editor with bulk operations and native editor compatibility.
+- Theme-aware reader, entry attachments, compact responsive controls and localized notifications.
+- Translation settings, translation-inclusive backups and verified saves with conflict protection.
+- Optional integration with Memory Books for translating newly saved or changed memories.
+- On-demand diagnostics and reduced unnecessary editor processing.
+
+For current features and usage, see the [English guide](https://ambasas2.github.io/en/lore-manager.html) or [한국어 사용 설명서](https://ambasas2.github.io/ko/lore-manager.html).
