@@ -42,6 +42,58 @@ export function buildLoreFieldBatchPrompt({sources,fields,targetLanguage='ko',in
     ].join('\n');
 }
 
+// Read only complete, named fields. An example or a second possible answer
+// must never silently replace another translation of the same field.
+function readNamedFields(value) {
+    const text=String(value??'').trim();
+    const start=/<(think|analysis|reasoning)\b[^>]*>|[{[]/gi;
+    let answer;
+    for(let match;(match=start.exec(text));){
+        if(match[1]){
+            const close=new RegExp('</'+match[1]+'>','ig');
+            close.lastIndex=start.lastIndex;
+            if(!close.exec(text))return null;
+            start.lastIndex=close.lastIndex;
+            continue;
+        }
+        const begin=match.index;
+        let depth=1,quoted=false,i=begin+1;
+        const duplicates=new Set(),seen=new Set();
+        for(;i<text.length&&depth;i++){
+            const ch=text[i];
+            if(quoted){
+                if(ch==='\\')i++;
+                else if(ch==='"')quoted=false;
+            }else if(ch==='"'){
+                if(depth===1){
+                    const name=/\"(content|comment|key|keysecondary)\"\s*:/iy;
+                    name.lastIndex=i;
+                    const field=name.exec(text)?.[1].toLowerCase();
+                    if(field){if(seen.has(field))duplicates.add(field);seen.add(field);}
+                }
+                quoted=true;
+            }else if(ch==='{'||ch==='[')depth++;
+            else if(ch==='}'||ch===']')depth--;
+        }
+        if(depth)return null;
+        start.lastIndex=i;
+        if(match[0]!=='{')continue;
+        const parsed=parseJSONCandidate(text.slice(begin,i));
+        if(!parsed)continue;
+        const fields=Object.create(null);
+        for(const [raw,v] of Object.entries(parsed)){
+            const key=raw.trim().toLowerCase();
+            if(!FIELDS.includes(key))continue;
+            if(Object.hasOwn(fields,key)||duplicates.has(key))fields[key]=null;
+            else fields[key]=v;
+        }
+        if(!Object.keys(fields).length)continue;
+        if(answer)return null;
+        answer=fields;
+    }
+    return answer;
+}
+
 function parseJSONCandidate(value) {
     const text=String(value??'').trim();
     let stripped = text;
@@ -68,7 +120,7 @@ function parseJSONCandidate(value) {
 
 export function parseLoreFieldBatchResponse(answer, sources, fields, plans=null, onReview=null) {
     const included=cleanFields(fields,sources);
-    const parsed=parseJSONCandidate(answer);
+    const parsed=readNamedFields(answer);
     const results={};
     const invalid=[];
     if(!parsed)return {results,invalid:[...included],reason:'response-not-json'};
@@ -148,7 +200,8 @@ export async function translateLoreFieldsBatch({
         parsed=parseLoreFieldBatchResponse(answer,sources,active,plans,onReview);
     } catch(error) {
         guard();
-        onWarning?.({kind:'batch-request',message:String(error?.message||error)});
+        // A rejected request has no per-field response to repair.
+        throw error;
     }
     Object.assign(results,parsed.results);
     for(const field of parsed.invalid){

@@ -189,3 +189,14 @@ test('natural numeric spellings in a field batch do not cause fallback or review
  assert.equal(calls,1);assert.deepEqual(reviews,[]);
  assert.deepEqual(result,{content:'3일이 지났다.',comment:'두 사람'});
 });
+
+test('outer reasoning and field case do not cost extra requests, transport rejection stops once',async()=>{
+ const {translateLoreFieldsBatch}=await modulePromise;
+ const opts={sources:{comment:'Title',content:'Body'},fields:['content','comment'],fallback:async()=>{throw Error('unexpected retry')}};
+ let calls=0;
+ const out=await translateLoreFieldsBatch({...opts,request:async()=>{calls++;return '<think>{"content":"example"}</think> Note {literal} {"Content":"본문","Comment":"제목"}'}});
+ assert.deepEqual({...out},{comment:'제목',content:'본문'});
+ let fallback=0;
+ await assert.rejects(translateLoreFieldsBatch({...opts,request:async()=>{calls++;throw Error('401')},fallback:async()=>{fallback++}}),/401/);
+ assert.equal(calls,2);assert.equal(fallback,0);
+});
