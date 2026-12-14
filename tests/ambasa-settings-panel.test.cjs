@@ -62,9 +62,11 @@ test('settings tabs preserve controls and user data; connected filter is managed
         w.makePanel();
         const root = w.document.getElementById('slb-ai-tools');
         assert.ok(root);
-        const guide = root.querySelector('.inline-drawer-header #slb-settings-guide');
+        const guide = root.querySelector('.inline-drawer-content .slb-settings-tab-toolbar > #slb-settings-guide');
         assert.equal(guide.getAttribute('aria-label'), '사용 안내');
-        assert.ok(guide.nextElementSibling.matches('.inline-drawer-icon'));
+        assert.ok(guide.previousElementSibling.matches('[role=tablist]'));
+        assert.equal(root.querySelector('.inline-drawer-header #slb-settings-guide'), null);
+        assert.ok(root.querySelector('.inline-drawer-header .inline-drawer-icon'));
         assert.equal(root.querySelectorAll('#slb-settings-guide').length, 1);
         assert.equal(w.document.querySelectorAll('#slb-ai-tools').length,1);
         assert.equal(root.querySelectorAll('.slb-settings-card').length,3);

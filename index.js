@@ -47,7 +47,7 @@ function slothToastTitle(detail = '') {
 
 const EXTENSION_NAME = 'simple-lorebook';
 const translationFallbackLookup = createTranslationFallbackLookup();
-const VERSION = '1.4.85-ambasa.145';
+const VERSION = '1.4.85-ambasa.146';
 const verifiedWorldSaver = createVerifiedWorldSaver({
     read: readServerLorebookForSave,
     list: readServerLorebookNamesForSave,
@@ -3985,7 +3985,16 @@ function initializeSettingsTabs(bar) {
         activate(next);
         tabs[next].focus();
     });
-    content.prepend(tablist);
+    const guideButton = content.querySelector('#slb-settings-guide');
+    if (guideButton) {
+        const toolbar = createElement('div', 'slb-settings-tab-toolbar');
+        toolbar.style.cssText = 'display:flex;align-items:center;gap:4px;min-width:0;';
+        tablist.style.flex = '1 1 0';
+        content.prepend(toolbar);
+        toolbar.append(tablist, guideButton);
+    } else {
+        content.prepend(tablist);
+    }
     content.classList.add('slb-settings-tabbed');
     activate(0);
     return true;
@@ -4140,9 +4149,7 @@ function createAIBar() {
     const guideButton = bar.querySelector('#slb-settings-guide');
     if (guideButton) {
         guideButton.setAttribute('aria-label', guideButton.title = /^ko/i.test(getCurrentLocale()) ? '사용 안내' : 'User guide');
-        const header = bar.querySelector('.inline-drawer-header');
-        const chevron = header?.querySelector('.inline-drawer-icon');
-        if (chevron) header.insertBefore(guideButton, chevron);
+
         guideButton.style.cssText = 'flex:0 0 auto;margin-inline-start:auto;margin-block:0;padding:0;min-width:1.8em;width:1.8em;height:1.8em;border:0;background:transparent;box-shadow:none;';
         guideButton.onclick = event => { event.preventDefault(); event.stopPropagation(); return openQuickGuide('settings'); };
     }
