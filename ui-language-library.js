@@ -1,5 +1,6 @@
 // Extension-authored library UI only. Variants: en, ja, zh-CN, zh-TW, es; missing variants fall back to English.
 export const LIBRARY_UI = Object.freeze({
+  "빠른 안내": ["Quick guide", "クイックガイド", "快速指南", "快速指南", "Guía rápida"],
   "주입 방식": ["Injection mode", "挿入方式", "注入方式", "注入方式", "Modo de inserción"],
   "상시": ["Always on", "常時", "始终启用", "永遠啟用", "Siempre activo"],
   "키워드": ["Keywords", "キーワード", "关键词", "關鍵字", "Palabras clave"],
