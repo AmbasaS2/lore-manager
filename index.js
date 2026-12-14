@@ -4005,6 +4005,7 @@ function createAIBar() {
                 <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
             </div>
             <div class="inline-drawer-content" style="display: none;">
+                <button type="button" id="slb-settings-guide" class="menu_button menu_button_icon"><i class="fa-solid fa-circle-question" aria-hidden="true"></i></button>
                 <details class="slb-settings-card slb-translation-settings" open>
                     <summary><span><i class="fa-solid fa-language" aria-hidden="true"></i> ${uiHtml("번역 설정")}</span><small>${uiHtml("방식 · 지시문")}</small></summary>
                     <div class="slb-settings-card-body">
@@ -4136,6 +4137,12 @@ function createAIBar() {
         </div>`;
 
     container.append(bar);
+    const guideButton = bar.querySelector('#slb-settings-guide');
+    if (guideButton) {
+        guideButton.setAttribute('aria-label', guideButton.title = uiHtml('빠른 안내'));
+        guideButton.append(guideButton.title);
+        guideButton.onclick = () => openQuickGuide('settings');
+    }
     typeof mountSlothDebugPanel !== "undefined" && mountSlothDebugPanel(bar.querySelector('.slb-data-settings > .slb-backup-body'), slothDebug, {getPopup:()=>({Popup,POPUP_TYPE}),getLocale:()=>getCurrentLocale()});
     // Reuse the editor's single on-demand tooltip for all settings help.
     bar.addEventListener('click', event => {
@@ -11563,6 +11570,7 @@ function initStandaloneLibrary({ createStandaloneLibrary, LIBRARY_BOOK_TYPES, ca
         renderReadMarkdown: renderLibraryReadingMarkdown,
         saveContent: saveLibraryOriginal,
         saveInjection: saveLibraryInjection,
+        openGuide: () => openQuickGuide('shelf'),
         saveTranslation: saveLibraryTranslation,
         translateOne: (book, entry, options) => withLibraryEditSync(book, String(entry.uid),
             () => translateLibraryEntry(book, entry, options)),
@@ -11957,3 +11965,38 @@ jQuery(() => {
     init();
 });
 
+function openQuickGuide(topic) {
+    const ko = /^ko/i.test(getCurrentLocale());
+    const [heading, ...lines] = {
+        settings: [
+            ko ? "번역과 편집" : "Translation and editing",
+            ko ? "번역 언어와 연결 프로필을 고른 뒤 한 항목부터 번역해 보세요. 여러 책을 번역할 때는 미번역 항목만 선택하면 기존 번역을 유지할 수 있습니다." : "Choose a language and connection profile, then try one entry. For several books, translate missing entries only to keep existing translations.",
+            ko ? "표현만 다듬으려면 번역문을 편집하세요. 원문을 바꾸면 RP에 쓰이는 내용도 달라집니다." : "Edit the translation to improve the wording you read. Editing the source also changes what the RP can use.",
+        ],
+        shelf: [
+            ko ? "독립 서재" : "Standalone library",
+            ko ? "책을 연 뒤 제목을 누르면 본문이 열립니다. 제목 옆 아이콘을 누르면 그 항목의 주입 방식을 바로 바꿀 수 있습니다." : "Open a book and select a title to read it. Select the icon beside the title to change that entry’s injection mode immediately.",
+            ko ? "상시는 매번 후보가 되고 키워드는 등록한 단어로 발동합니다. 벡터는 실리태번의 벡터 검색 설정이 필요합니다. 주입 안 함을 선택해도 본문은 남습니다." : "Always on considers the entry each time. Keywords uses existing keys. Vector requires SillyTavern vector search. No injection keeps the entry for reading.",
+            ko ? "주입 방식을 바꿔도 키워드는 생성되지 않습니다. 번역문은 읽기용입니다." : "Changing the mode does not create keywords. Translations are for reading.",
+        ],
+    }[topic];
+    const panel = document.createElement('section');
+    panel.dataset.quickGuide = 'lore-manager';
+    const title = document.createElement('h3');
+    title.textContent = heading;
+    panel.append(title);
+    for (const line of lines) {
+        const paragraph = document.createElement('p');
+        paragraph.textContent = line;
+        panel.append(paragraph);
+    }
+    const manual = document.createElement('a');
+    manual.href = 'https://ambasas2.github.io/' + (ko ? 'ko' : 'en') + '/lore-manager.html';
+    manual.target = '_blank';
+    manual.rel = 'noopener noreferrer';
+    manual.textContent = ko ? '사용 설명서' : 'User guide';
+    panel.append(manual);
+    return new Popup(panel, POPUP_TYPE.TEXT, '', {
+        leftAlign: true, allowVerticalScrolling: true, okButton: ko ? '닫기' : 'Close',
+    }).show();
+}

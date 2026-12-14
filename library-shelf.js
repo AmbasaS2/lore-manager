@@ -297,6 +297,7 @@ export function createStandaloneLibrary({
     loadBook,
     saveContent,
     saveInjection,
+    openGuide,
     loadTranslations,
     probeTranslationFiles = null,
     translationFor,
@@ -1157,7 +1158,7 @@ export function createStandaloneLibrary({
             }
             return;
         }
-        if (event.key !== 'Escape') return;
+        if (event.key !== 'Escape' || event.target.closest?.('dialog')?.querySelector('[data-quick-guide]')) return;
         event.preventDefault();
         if (coverEditor) dismissCoverEditor();
         else if (coverContextBook) closeCoverMenu();
@@ -1430,6 +1431,13 @@ export function createStandaloneLibrary({
             uiText("현재 캐릭터에 연결된 로어북만 보기")));
         const linkedHint = element(doc, 'small', 'slb-library-linked-hint',
             uiText("연결된 로어북이 없으면 모든 책이 표시됩니다."));
+        if (openGuide) {
+            const guide = button(doc, '', '', 'quick-guide');
+            guide.title = uiText("빠른 안내");
+            guide.setAttribute('aria-label', guide.title);
+            guide.append(faIcon(doc, 'circle-question'));
+            settingsHeading.append(guide);
+        }
         settingsPanel.append(settingsHeading, launcherLevelRow, appearance, shelfRowsLabel, memoryViewLabel, linkedLabel, linkedHint);
         navigation.append(navTop, navTools);
         const body = element(doc, 'main', 'slb-library-body');
@@ -4247,6 +4255,7 @@ export function createStandaloneLibrary({
         const action = target.dataset.action, uid = target.dataset.uid;
         if (confirmation || (coverEditor && !coverEditor.backdrop.contains(target))) return;
         if (['edit', 'edit-translation', 'translate', 'advanced'].includes(action)) closeReaderTools();
+        if (action === 'quick-guide') { void openGuide(); return; }
         if (action === 'injection' || action === 'set-injection') {
             event.preventDefault();
             event.stopPropagation();

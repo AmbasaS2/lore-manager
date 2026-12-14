@@ -29,6 +29,8 @@ Reload SillyTavern.
 
 ## Quick start
 
+Open Quick guide in extension settings for translation and editing. In the library, open the gear menu and select the question mark.
+
 - **Read:** Extensions menu beside the chat input → Lorebook Manager → choose a book and entry.
 - **Configure:** Extension settings → Lorebook Manager. Keep the native editor for standalone reading, or choose the integrated editor for editing and bulk operations.
 - **Back up:** Use the Data tab. Original JSON exports do not include translations.
@@ -72,6 +74,8 @@ https://github.com/AmbasaS2/lore-manager
 > 원본 로어북 매니저와 동시에 실행하지 마세요. 기존 설정과 번역 기록을 백업한 뒤 확장 코드만 교체하세요. 기존 확장을 삭제하면 설정과 번역 기록이 삭제될 수 있습니다. 업데이트를 위해 데이터를 초기화하지 마세요.
 
 ## 간단 사용 설명
+
+확장 설정의 빠른 안내에서 번역과 편집 방법을 확인하세요. 서재에서는 톱니바퀴를 누른 뒤 물음표를 선택하세요.
 
 - **읽기:** 입력창 왼쪽 확장 메뉴 → 로어북 매니저 → 책과 항목 선택
 - **설정:** 확장 관리 → 로어북 매니저. 서재만 쓰려면 기본 편집 화면을 유지해도 됩니다.
