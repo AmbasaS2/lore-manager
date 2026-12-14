@@ -16,6 +16,7 @@ test('settings tabs preserve controls and user data; connected filter is managed
     const dom = makeDOM('<div id="extensions_settings2"></div>');
     const w = dom.window;
     const stubs = `
+        const getCurrentLocale = () => 'ko-kr';
         const settings = {
             translationPrompt:'Existing custom translation instructions',
             profileId:'stored-profile',translationProvider:'profile',
@@ -61,6 +62,10 @@ test('settings tabs preserve controls and user data; connected filter is managed
         w.makePanel();
         const root = w.document.getElementById('slb-ai-tools');
         assert.ok(root);
+        const guide = root.querySelector('.inline-drawer-header #slb-settings-guide');
+        assert.equal(guide.getAttribute('aria-label'), '사용 안내');
+        assert.ok(guide.nextElementSibling.matches('.inline-drawer-icon'));
+        assert.equal(root.querySelectorAll('#slb-settings-guide').length, 1);
         assert.equal(w.document.querySelectorAll('#slb-ai-tools').length,1);
         assert.equal(root.querySelectorAll('.slb-settings-card').length,3);
         const group=id=>root.querySelector('[data-settings-group="'+id+'"]');
