@@ -296,6 +296,7 @@ export function createStandaloneLibrary({
     linkedBooks,
     loadBook,
     saveContent,
+    saveInjection,
     loadTranslations,
     probeTranslationFiles = null,
     translationFor,
@@ -436,6 +437,8 @@ export function createStandaloneLibrary({
     let coverLongPressTimer = null;
     let coverLongPressPointer = null;
     let activeToolsUid = null;
+    let injectionPicker = null;
+    let injectionSaving = false;
     let readerToolsScroller = null;
     let confirmation = null;
     let appearanceSaving = false;
@@ -1121,6 +1124,17 @@ export function createStandaloneLibrary({
             }
             return;
         }
+        if (injectionPicker && event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            closeInjectionPicker(true);
+            return;
+        }
+        if (event.target.dataset?.action === 'injection' && (event.key === 'Enter' || event.key === ' ')) {
+            event.preventDefault();
+            if (!event.repeat) event.target.click();
+            return;
+        }
         if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229
             && overlay.contains(event.target)) {
             if (event.target.id === 'slb-library-shelf-search') {
@@ -1164,6 +1178,7 @@ export function createStandaloneLibrary({
     function onOutsideSearchClick(event) {
         if (!isOpen() || coverEditor || confirmation) return;
         const target = event.target;
+        if (injectionPicker && !injectionPicker.menu.contains(target) && !injectionPicker.trigger.contains(target)) closeInjectionPicker();
         if (readerSearchOpen && !target.closest?.('.slb-library-reader-search-anchor')) closeReaderSearch();
     }
     function cancelCoverLongPress() {
@@ -1224,6 +1239,7 @@ export function createStandaloneLibrary({
         if (coverLongPressPointer?.id === event.pointerId) cancelCoverLongPress();
     }
     function closeReaderTools() {
+        closeInjectionPicker();
         if (readerToolsScroller) {
             readerToolsScroller.removeEventListener('scroll', closeReaderTools);
             readerToolsScroller = null;
@@ -2724,22 +2740,22 @@ export function createStandaloneLibrary({
     let readerSnapshot = new Map();
     let readerSourceOrder = [];
     function readerMetadata(entry) {
-        return JSON.stringify([entry.comment, entry.key, entry.keysecondary, entry.order, entry.constant, entry.vectorized]);
+        return JSON.stringify([entry.comment, entry.key, entry.keysecondary, entry.order]);
     }
     function buildSearchIndex() {
         readerSnapshot = new Map(entries.map(entry => [String(entry.uid), {
-            content: entry.content, metadata: readerMetadata(entry),
+            content: entry.content, metadata: readerMetadata(entry), mode: activationMode(entry),
         }]));
         readerSourceOrder = Object.values(currentData?.entries || {})
             .filter(entry => entry && typeof entry.content === 'string').map(entry => String(entry.uid));
         searchIndex = new Map();
         searchIndexDirty = true;
         entryNumbers = new Map();
-        activationCounts = { constant: 0, normal: 0, vectorized: 0 };
+        activationCounts = { constant: 0, normal: 0, vectorized: 0, disabled: 0 };
         filteredCache = null;
         for (const [index, entry] of entries.entries()) {
             entryNumbers.set(String(entry.uid), index + 1);
-            activationCounts[entry.constant ? 'constant' : entry.vectorized ? 'vectorized' : 'normal']++;
+            activationCounts[activationMode(entry)]++;
         }
     }
     function searchableFields(entry, translation) {
@@ -2801,17 +2817,98 @@ export function createStandaloneLibrary({
         const translation = translationFor(currentBook, entry, { titleOnly: true });
         return translation?.title?.trim() || name || uiText("항목 #") + entry.uid;
     }
-    function activationMark(entry) {
-        const mode = entry.constant ? 'constant' : entry.vectorized ? 'vectorized' : 'normal';
-        const label = mode === 'constant' ? uiText("상시 주입 (파랑)")
-            : mode === 'vectorized' ? uiText("비슷한 내용 찾기로 사용 (링크)")
-                : uiText("키워드가 맞을 때 사용 (초록)");
+    function activationMode(entry) {
+        return entry.disable ? 'disabled' : entry.constant ? 'constant' : entry.vectorized ? 'vectorized' : 'normal';
+    }
+    const injectionLabels = { constant: '상시', normal: '키워드', vectorized: '벡터', disabled: '주입 안 함' };
+    function activationMark(entry, mode = activationMode(entry)) {
+        const label = uiText(injectionLabels[mode]);
         const mark = element(doc, 'span', 'slb-library-activation slb-library-activation-' + mode);
-        mark.setAttribute('role', 'img');
+        // Some titles are inside a native row button. Do not nest a button.
+        const changeable = saveInjection && entry?.uid != null && !entry.STMB_slothLegacyArchive &&
+            !entry.STMB_slothSceneMergedInto && !entry.STMB_slothSceneSplitArchive &&
+            !entry.STMB_slothWorkshopReplaced && !entry.STMB_slothRetconRemoved;
+        if (changeable) {
+            mark.dataset.action = 'injection';
+            mark.dataset.uid = String(entry.uid);
+            mark.tabIndex = 0;
+            mark.setAttribute('aria-expanded', 'false');
+        }
+        mark.setAttribute('role', changeable ? 'button' : 'img');
         mark.setAttribute('aria-label', label);
         mark.title = label;
-        mark.append(faIcon(doc, mode === 'vectorized' ? 'link' : 'circle'));
+        mark.append(faIcon(doc, mode === 'disabled' ? 'ban' : mode === 'vectorized' ? 'link' : 'circle'));
         return mark;
+    }
+    function closeInjectionPicker(restore = false) {
+        if (!injectionPicker) return;
+        const { menu, trigger, screen } = injectionPicker;
+        injectionPicker = null;
+        screen.removeEventListener('scroll', closeReaderTools);
+        menu.remove();
+        trigger.setAttribute('aria-expanded', 'false');
+        if (restore) trigger.focus({ preventScroll: true });
+    }
+    function toggleInjectionPicker(trigger, uid) {
+        if (injectionPicker) { closeInjectionPicker(true); return; }
+        if (saving || edit) {
+            notifyStatus(uiText("편집 또는 저장을 마친 후 주입 방식을 변경해 주세요."), 'warning');
+            return;
+        }
+        const entry = findBookEntry(currentData, uid);
+        const screen = trigger.closest('.slb-library-screen-scroll');
+        const shell = trigger.closest('.slb-library-shell');
+        if (!entry || !screen || !shell || !saveInjection) return;
+        closeReaderTools();
+        const menu = element(doc, 'div', 'slb-library-injection-picker');
+        menu.setAttribute('role', 'group');
+        menu.setAttribute('aria-label', uiText("주입 방식"));
+        for (const mode of Object.keys(injectionLabels)) {
+            const option = button(doc, '', '', 'set-injection', uid);
+            option.dataset.mode = mode;
+            option.title = uiText(injectionLabels[mode]);
+            option.setAttribute('aria-label', option.title);
+            option.setAttribute('aria-pressed', String(mode === activationMode(entry)));
+            option.append(activationMark(null, mode));
+            menu.append(option);
+        }
+        shell.append(menu);
+        const box = shell.getBoundingClientRect(), anchor = trigger.getBoundingClientRect();
+        const y = anchor.bottom - box.top + 3;
+        const height = menu.offsetHeight;
+        menu.style.left = Math.max(2, Math.min(anchor.left - box.left, shell.clientWidth - menu.offsetWidth - 2)) + 'px';
+        menu.style.top = Math.max(2, y + height <= shell.clientHeight ? y : anchor.top - box.top - height - 3) + 'px';
+        injectionPicker = { menu, trigger, screen, entry };
+        trigger.setAttribute('aria-expanded', 'true');
+        screen.addEventListener('scroll', closeReaderTools, { passive: true });
+        menu.querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
+    }
+    async function changeInjection(mode) {
+        if (!injectionPicker || saving) return;
+        const { entry, trigger } = injectionPicker;
+        closeInjectionPicker(true);
+        if (!trigger.isConnected || activationMode(entry) === mode) return;
+        const book = currentBook, version = loadVersion;
+        injectionSaving = saving = true;
+        try {
+            const data = await saveInjection(book, structuredClone(entry), mode);
+            if (currentReaderOperation(book, version)) pendingExternalWorldUpdate ??= { book, data };
+        } catch (error) {
+            if (currentReaderOperation(book, version)) {
+                // Native save can emit before readback. Never present an
+                // unverified mode as persisted if that readback failed.
+                const pending = pendingExternalWorldUpdate;
+                const updated = pending?.book === book && findBookEntry(pending.data, String(entry.uid));
+                if (updated && activationMode(updated) === mode) pendingExternalWorldUpdate = null;
+                notifyStatus(uiText("저장 실패: ") + uiText(String(error.message || error)), 'error');
+            }
+        } finally {
+            injectionSaving = false;
+            if (currentReaderOperation(book, version)) {
+                saving = false;
+                flushPendingExternalWorldUpdate();
+            }
+        }
     }
     // Keep activation state inside the existing title element so it follows
     // the first title line in every reader skin, without positional offsets.
@@ -2867,7 +2964,7 @@ export function createStandaloneLibrary({
         for (const [mode, count] of Object.entries(activationCounts)) {
             if (!count) continue;
             const badge = element(doc, 'span', 'slb-library-mode-count');
-            badge.append(activationMark({ constant: mode === 'constant', vectorized: mode === 'vectorized' }),
+            badge.append(activationMark(null, mode),
                 doc.createTextNode(String(count)));
             counts.append(badge);
         }
@@ -4150,6 +4247,13 @@ export function createStandaloneLibrary({
         const action = target.dataset.action, uid = target.dataset.uid;
         if (confirmation || (coverEditor && !coverEditor.backdrop.contains(target))) return;
         if (['edit', 'edit-translation', 'translate', 'advanced'].includes(action)) closeReaderTools();
+        if (action === 'injection' || action === 'set-injection') {
+            event.preventDefault();
+            event.stopPropagation();
+            if (action === 'injection') toggleInjectionPicker(target, uid);
+            else void changeInjection(target.dataset.mode);
+            return;
+        }
         if (action === 'page-jump') openPageJump(target);
         else if (action === 'minimize') setMinimized(true);
         else if (action === 'restore') {
@@ -4740,7 +4844,7 @@ export function createStandaloneLibrary({
             // Coalesce to the newest authoritative update, even during an edit.
             // Never replace the active draft or redraw the minimized reader.
             pendingExternalWorldUpdate = { book, data };
-            if (edit || saving) notifyStatus(uiText("다른 화면에서 로어북이 수정되었습니다. 현재 편집 내용을 확인하세요."), 'warning');
+            if (!injectionSaving && (edit || saving)) notifyStatus(uiText("다른 화면에서 로어북이 수정되었습니다. 현재 편집 내용을 확인하세요."), 'warning');
             return;
         }
         pendingExternalWorldUpdate = null;
@@ -4748,15 +4852,39 @@ export function createStandaloneLibrary({
         // Compare the fields the reader actually uses, not full lore JSON.
         // ST may mutate the same entry object, so retain immutable field snapshots.
         const changed = [];
+        const modes = [];
         const sameStructure = next.length === readerSnapshot.size && next.every((entry, index) => {
             const uid = String(entry.uid);
             const previous = readerSnapshot.get(uid);
             if (!previous || readerSourceOrder[index] !== uid || previous.metadata !== readerMetadata(entry)) return false;
             if (previous.content !== entry.content) changed.push(entry);
+            if (previous.mode !== activationMode(entry)) modes.push(entry);
             return true;
         });
         currentData = data;
         if (sameStructure) {
+            if (modes.length) {
+                closeInjectionPicker();
+                const updates = new Map();
+                for (const entry of modes) {
+                    const uid = String(entry.uid), previous = readerSnapshot.get(uid);
+                    activationCounts[previous.mode]--;
+                    previous.mode = activationMode(entry);
+                    activationCounts[previous.mode]++;
+                    entries[entryNumbers.get(uid) - 1] = entry;
+                    updates.set(uid, entry);
+                }
+                filteredCache = null;
+                for (const mark of overlay.querySelectorAll('[data-action="injection"]')) {
+                    const entry = updates.get(mark.dataset.uid);
+                    if (!entry) continue;
+                    const nextMark = activationMark(entry);
+                    const focused = doc.activeElement === mark;
+                    mark.replaceWith(nextMark);
+                    if (focused) nextMark.focus({ preventScroll: true });
+                }
+                overlay.querySelector('.slb-library-book-counts')?.replaceWith(bookCountLine());
+            }
             if (!changed.length) return;
             filteredCache = null;
             for (const entry of changed) {

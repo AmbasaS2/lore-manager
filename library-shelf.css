@@ -7936,8 +7936,57 @@
     line-height: 1;
     color: inherit;
 }
-#slb-library-overlay .slb-library-activation-constant { color: #428bfa; }
-#slb-library-overlay .slb-library-activation-normal { color: #29b765; }
+#slb-library-overlay .slb-library-activation-constant { color: #4285f4 !important; }
+#slb-library-overlay .slb-library-activation-normal { color: #2ca25f !important; }
+#slb-library-overlay :is(.slb-library-activation-constant,.slb-library-activation-normal) > i,
+#slb-library-overlay :is(.slb-library-activation-constant,.slb-library-activation-normal) > i::before { color: inherit !important; }
+#slb-library-overlay [data-action="injection"] { cursor: pointer; pointer-events: auto; }
+#slb-library-overlay [data-action="injection"]:focus-visible { outline: 1px solid currentColor; }
+@media (pointer: coarse) {
+    /* Extend the hit area into the gutter, keeping the 11px title slot. */
+    #slb-library-overlay [data-action="injection"] { grid-template: 100% / 100%; }
+    #slb-library-overlay [data-action="injection"] > i,
+    #slb-library-overlay [data-action="injection"]::after { grid-area: 1 / 1; }
+    #slb-library-overlay [data-action="injection"]::after {
+        content: "";
+        width: 24px;
+        height: 24px;
+        margin-inline-end: 6px;
+    }
+}
+#slb-library-overlay .slb-library-injection-picker {
+    position: absolute;
+    z-index: 35;
+    display: flex;
+    gap: 1px;
+    padding: 2px;
+    max-height: calc(100% - 4px);
+    overflow-y: auto;
+    background: var(--ll-paper-light);
+    border: 1px solid var(--ll-line);
+    border-radius: 6px;
+}
+#slb-library-overlay .slb-library-injection-picker > button {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    color: inherit;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    cursor: pointer;
+}
+@media (pointer: coarse) {
+    #slb-library-overlay .slb-library-injection-picker > button { width: 30px; height: 30px; }
+}
+#slb-library-overlay .slb-library-injection-picker > button:is(:hover,:focus-visible,[aria-pressed="true"]) {
+    border-color: var(--ll-line);
+    background: var(--ll-paper);
+}
 #slb-library-overlay :is(.slb-library-app-card,.slb-library-folder-card,.slb-library-cover-open) {
     position: relative;
 }
