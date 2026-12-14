@@ -47,7 +47,7 @@ function slothToastTitle(detail = '') {
 
 const EXTENSION_NAME = 'simple-lorebook';
 const translationFallbackLookup = createTranslationFallbackLookup();
-const VERSION = '1.4.85-ambasa.143';
+const VERSION = '1.4.85-ambasa.144';
 const verifiedWorldSaver = createVerifiedWorldSaver({
     read: readServerLorebookForSave,
     list: readServerLorebookNamesForSave,
@@ -11035,6 +11035,62 @@ async function writeLibraryOriginal(book, uid, original, nextContent, beforeComm
     });
 }
 
+// ST's editor sets these two defaults on open (noSave). Compare in the
+// cache -> disk direction only. Never write those defaults back to disk.
+function matchesInjectionEntry(view, disk) {
+    if (sameLorebook(view, disk)) return true;
+    if (!view || !disk) return false;
+    const expected = { ...disk };
+    if (disk.position !== world_info_position.atDepth && disk.role === 0 && view.role === null) expected.role = null;
+    if (disk.characterFilter == null && view.characterFilter) {
+        expected.characterFilter = { isExclude: false, names: [], tags: [] };
+    }
+    return sameLorebook(view, expected);
+}
+
+function matchesInjectionCache(view, disk) {
+    if (!view?.entries || !sameLorebook({ ...view, entries: disk.entries }, disk)) return false;
+    const keys = Object.keys(disk.entries);
+    return keys.length === Object.keys(view.entries).length &&
+        keys.every(key => Object.hasOwn(view.entries, key) && matchesInjectionEntry(view.entries[key], disk.entries[key]));
+}
+
+// An activation change is a native World Info edit, never a source edit.
+async function saveLibraryInjection(book, original, mode) {
+    const uid = String(original.uid);
+    return withLibraryEditSync(book, uid, () => withSlothLorebookWriteLane(book, async () => {
+        const baseline = await verifiedWorldSaver.prepare(book, { cacheMatches: matchesInjectionCache });
+        const matches = Object.values(baseline.entries).filter(item => item && String(item.uid) === uid);
+        if (matches.length !== 1 || !matchesInjectionEntry(original, matches[0]) ||
+            !['constant', 'normal', 'vectorized', 'disabled'].includes(mode)) {
+            throw new Error('다른 화면에서 로어북이 변경되었습니다. 저장하지 않았습니다. 변경 사항을 확인하고 다시 열어주세요.');
+        }
+        const next = structuredClone(baseline);
+        const entry = findLibraryEntry(next, uid);
+        if (String(entry?.uid) !== uid) throw new Error('항목이 삭제되었거나 UID가 변경되어 저장하지 않았습니다.');
+        entry.constant = mode === 'constant';
+        entry.vectorized = mode === 'vectorized';
+        entry.disable = mode === 'disabled';
+        // Preserve secondary-key logic. Only existing Memory Books records
+        // need the manual mode markers used by rotation and disabled Nexus.
+        if (entry.STMB_slothSceneRecallApplied || entry.STMB_slothSceneRecallOverride ||
+            (entry.stmemorybooks && entry.STMB_sourceRanges)) {
+            const recall = mode === 'normal' ? 'keyword' : mode === 'vectorized' ? 'vector' : mode;
+            entry.STMB_slothSceneRecallApplied = recall;
+            entry.STMB_slothSceneRecallOverride = recall;
+        } else if (entry.STMB_slothNexusKind || entry.STMB_slothRecallMode === 'disabled' ||
+            (entry.disable && /^(?:Core Memory$|Current Continuity$|(?:LT|Anchor|NPC)\s*\d*\s*[|:–—-])/i.test(entry.comment?.trim()) &&
+                globalThis.STMBSlothBudget?.getRoles?.()?.nexus === book)) {
+            if (entry.disable) entry.STMB_slothRecallMode = 'disabled';
+            else delete entry.STMB_slothRecallMode;
+        }
+        setWIOriginalDataValue(next, entry.uid, 'constant', entry.constant);
+        setWIOriginalDataValue(next, entry.uid, 'extensions.vectorized', entry.vectorized);
+        setWIOriginalDataValue(next, entry.uid, 'enabled', !entry.disable);
+        return verifiedWorldSaver.commit(book, next, baseline, matchesInjectionCache);
+    }));
+}
+
 async function saveLibraryOriginal(book, uid, original, nextContent) {
     return withLibraryEditSync(book, uid, async () => {
         const auto = original !== nextContent && nextContent.trim()
@@ -11506,6 +11562,7 @@ function initStandaloneLibrary({ createStandaloneLibrary, LIBRARY_BOOK_TYPES, ca
         searchTranslationFor: (book, entry) => translationFiles.memory.records[translationKey(book, entry.uid)],
         renderReadMarkdown: renderLibraryReadingMarkdown,
         saveContent: saveLibraryOriginal,
+        saveInjection: saveLibraryInjection,
         saveTranslation: saveLibraryTranslation,
         translateOne: (book, entry, options) => withLibraryEditSync(book, String(entry.uid),
             () => translateLibraryEntry(book, entry, options)),

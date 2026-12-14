@@ -1,5 +1,11 @@
 // Extension-authored library UI only. Variants: en, ja, zh-CN, zh-TW, es; missing variants fall back to English.
 export const LIBRARY_UI = Object.freeze({
+  "주입 방식": ["Injection mode", "挿入方式", "注入方式", "注入方式", "Modo de inserción"],
+  "상시": ["Always on", "常時", "始终启用", "永遠啟用", "Siempre activo"],
+  "키워드": ["Keywords", "キーワード", "关键词", "關鍵字", "Palabras clave"],
+  "벡터": ["Vector", "ベクトル", "向量", "向量", "Vector"],
+  "주입 안 함": ["No injection", "挿入しない", "不注入", "不注入", "Sin inserción"],
+  "편집 또는 저장을 마친 후 주입 방식을 변경해 주세요.": ["Finish editing or saving before changing the injection mode.", "編集または保存を終えてから挿入方式を変更してください。", "请先完成编辑或保存，再更改注入方式。", "請先完成編輯或儲存，再變更注入方式。", "Termina de editar o guardar antes de cambiar el modo de inserción."],
   "확인": ["Confirm", "確認", "确认", "確認", "Confirmar"],
   "번역문이 없습니다. 번역할까요?": ["No translation is saved. Translate now?", "翻訳文がありません。翻訳しますか？", "没有已保存的译文。现在翻译吗？", "沒有已儲存的譯文。現在翻譯嗎？", "No hay traducción guardada. ¿Traducir ahora?"],
   "번역문 직접 작성": ["Write translation manually", "翻訳文を手動で作成", "手动编写译文", "手動撰寫譯文", "Escribir traducción manualmente"],

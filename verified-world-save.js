@@ -15,7 +15,7 @@ export function createVerifiedWorldSaver({ read, list, load, save, cache, onComm
     const invalid = () => new Error('로어북을 불러오지 못했습니다.');
     const valid = data => data && typeof data.entries === 'object' && data.entries !== null && !Array.isArray(data.entries);
 
-    async function prepare(book, { create = false } = {}) {
+    async function prepare(book, { create = false, cacheMatches = sameLorebook } = {}) {
         if (!book) throw invalid();
         if (create) {
             if ((await list()).includes(book) || cache.has(book)) throw conflict();
@@ -26,23 +26,23 @@ export function createVerifiedWorldSaver({ read, list, load, save, cache, onComm
         const cached = await load(book);
         const fresh = await read(book);
         if (!valid(cached) || !valid(fresh)) throw invalid();
-        if (!sameLorebook(cached, fresh) || (cache.has(book) && !sameLorebook(cache.get(book), fresh))) throw conflict();
+        if (!cacheMatches(cached, fresh) || (cache.has(book) && !cacheMatches(cache.get(book), fresh))) throw conflict();
         return structuredClone(fresh);
     }
 
-    async function assertUnchanged(book, baseline) {
+    async function assertUnchanged(book, baseline, cacheMatches = sameLorebook) {
         if (baseline === null) {
             if ((await list()).includes(book) || cache.has(book)) throw conflict();
             return;
         }
         const current = await read(book);
         if (!valid(current) || !sameLorebook(current, baseline)
-            || (cache.has(book) && !sameLorebook(cache.get(book), baseline))) throw conflict();
+            || (cache.has(book) && !cacheMatches(cache.get(book), baseline))) throw conflict();
     }
 
-    async function commit(book, next, baseline) {
+    async function commit(book, next, baseline, cacheMatches = sameLorebook) {
         if (!valid(next)) throw invalid();
-        await assertUnchanged(book, baseline);
+        await assertUnchanged(book, baseline, cacheMatches);
         const expected = structuredClone(next);
         let persisted;
         try {

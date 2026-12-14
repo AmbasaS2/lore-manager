@@ -2,6 +2,10 @@
 
 Fork maintained by AmbasaS2, based on Lorebook Manager by foreverharibo-boop. See [NOTICE](NOTICE), [LICENSE](LICENSE), and [upstream README](docs/UPSTREAM_README.md).
 
+## 1.4.85-ambasa.144 (December 2026)
+
+- Choose an entry's injection mode from its icon in the standalone library.
+
 ## 1.4.85-ambasa.143 (December 2026)
 
 - Standalone library for browsing, searching, reading, translating and editing lorebooks.
