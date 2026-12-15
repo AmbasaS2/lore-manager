@@ -448,6 +448,7 @@ export function createStandaloneLibrary({
     let tagDraft = '';
     let tagInitial = '';
     let tagPanelExpanded = false;
+    let bookTagPanel = null;
     let tagManaging = false;
     let coverEditor = null;
     let coverContextBook = '';
@@ -458,6 +459,7 @@ export function createStandaloneLibrary({
     let coverLongPressTimer = null;
     let coverLongPressPointer = null;
     let activeToolsUid = null;
+    let activeReaderTool = null;
     let readerToolsLayers = [];
     let injectionPicker = null;
     let injectionSaving = false;
@@ -962,9 +964,9 @@ export function createStandaloneLibrary({
     }
     function previewFontScale(value) {
         const next = normalizeLibraryFontScale(value);
-        overlay?.style.setProperty('--slb-font-scale', String(next / 100));
-        const output = overlay?.querySelector('#slb-library-font-scale-value');
-        if (output) output.textContent = next + '%';
+        const factor = String(next / 100);
+        if (overlay && overlay.style.getPropertyValue('--slb-font-scale') !== factor)
+            overlay.style.setProperty('--slb-font-scale', factor);
         overlay?.querySelector('#slb-library-font-scale')?.setAttribute('aria-valuetext', next + '%');
         return next;
     }
@@ -1147,6 +1149,7 @@ export function createStandaloneLibrary({
         floatingSize = null;
         overlay.remove();
         overlay = null;
+        bookTagPanel = null;
         resetEdit();
         currentBook = '';
         currentData = null;
@@ -1225,7 +1228,7 @@ export function createStandaloneLibrary({
         else if (coverContextBook) closeCoverMenu();
         else if (activeToolsUid !== null) closeReaderTools();
         else if (settingsOpen) setSettingsOpen(false);
-        else if (tagPanelExpanded) closeBookTagPanel();
+        else if (bookTagPanel?.open) closeBookTagPanel();
         else if (globalSearchOpen) returnToShelf();
         else if (['slb-library-shelf-search','slb-library-search'].includes(event.target.id) || doc.activeElement?.id === 'slb-library-search') doc.activeElement?.blur();
         else close();
@@ -1233,17 +1236,19 @@ export function createStandaloneLibrary({
     function closeBookTagPanel() {
         tagPanelExpanded = false;
         tagManaging = false;
-        const panel = overlay?.querySelector('.slb-library-book-meta[open]');
-        if (panel) {
+        const panel = bookTagPanel;
+        if (panel?.isConnected && panel.open) {
             panel.open = false;
             if (panel.querySelector('.slb-library-tag-management')) panel.replaceWith(renderBookTagPanel());
         }
     }
-    function onOutsideSearchClick(event) {
-        if (!isOpen() || coverEditor || confirmation) return;
+    function onOutsidePanelClick(event) {
+        if (!isOpen() || minimized || coverEditor || confirmation) return;
         const target = event.target;
+        if (settingsOpen && !target.closest?.('.slb-library-settings-panel, [data-action="settings"]')) setSettingsOpen(false);
+        if (activeToolsUid !== null && !target.closest?.('.slb-library-tools-popover, [data-action="more-tools"]')) closeReaderTools();
         if (coverContextBook && !target.closest?.('.slb-library-cover-menu, [data-action="select-book"]')) closeCoverMenu();
-        if (currentBook && !target.closest?.('.slb-library-book-meta') && (tagPanelExpanded || overlay?.querySelector('.slb-library-book-meta[open]'))) closeBookTagPanel();
+        if (currentBook && bookTagPanel?.open && !bookTagPanel.contains(target)) closeBookTagPanel();
         if (injectionPicker && !injectionPicker.menu.contains(target) && !injectionPicker.trigger.contains(target)) closeInjectionPicker();
     }
     function cancelCoverLongPress() {
@@ -1358,12 +1363,13 @@ export function createStandaloneLibrary({
             readerToolsScroller.removeEventListener('scroll', closeReaderTools);
             readerToolsScroller = null;
         }
-        if (activeToolsUid === null) return;
         activeToolsUid = null;
-        if (!overlay) return;
-        for (const menu of overlay.querySelectorAll('.slb-library-tools-popover')) menu.hidden = true;
-        for (const trigger of overlay.querySelectorAll('[data-action="more-tools"]'))
-            trigger.setAttribute('aria-expanded', 'false');
+        const active = activeReaderTool;
+        activeReaderTool = null;
+        if (active) {
+            active.menu.hidden = true;
+            active.trigger.setAttribute('aria-expanded', 'false');
+        }
     }
     function fitReaderTools(article) {
         const menu = article?.querySelector('.slb-library-tools-popover');
@@ -1371,6 +1377,7 @@ export function createStandaloneLibrary({
         const trigger = row?.querySelector('[data-action="more-tools"]');
         const screen = overlay?.querySelector('.slb-library-screen-scroll');
         if (!menu || menu.hidden || !trigger || !screen) return;
+        activeReaderTool = { menu, trigger };
         // Raise this record only while its menu is open, so nearby diary
         // records/controls cannot paint over the popup's lower rows.
         for (const layer of readerToolsLayers) layer.classList.remove('is-reader-tools-open');
@@ -1401,13 +1408,12 @@ export function createStandaloneLibrary({
             screen.addEventListener('scroll', closeReaderTools, { passive: true });
         }
     }
-    function toggleReaderTools(uid) {
+    function toggleReaderTools(uid, trigger) {
         if (!isOpen()) return;
         const id = String(uid);
         if (activeToolsUid === id) { closeReaderTools(); return; }
         closeReaderTools();
-        const article = [...overlay.querySelectorAll('.slb-library-detail')]
-            .find(node => node.dataset.uid === id);
+        const article = trigger.closest('.slb-library-detail');
         const menu = article?.querySelector('.slb-library-tools-popover');
         if (!menu) return;
         activeToolsUid = id;
@@ -1521,10 +1527,7 @@ export function createStandaloneLibrary({
         fontScale.max = '125';
         fontScale.step = '5';
         fontScale.value = String(normalizeLibraryFontScale(getFontScale()));
-        const fontValue = element(doc, 'output', '', fontScale.value + '%');
-        fontValue.id = 'slb-library-font-scale-value';
-        fontValue.setAttribute('for', fontScale.id);
-        fontControl.append(fontScale, fontValue);
+        fontControl.append(fontScale);
         fontScaleRow.append(fontLabel, fontControl);
         const shelfRowsLabel = element(doc, 'label', 'slb-library-shelf-rows-setting');
         shelfRowsLabel.htmlFor = 'slb-library-shelf-rows';
@@ -1610,11 +1613,7 @@ export function createStandaloneLibrary({
         resizeGrip.addEventListener('pointerdown', beginResize);
         resizeGrip.addEventListener('keydown', onResizeKeyDown);
         overlay.addEventListener('click', event => {
-            if (confirmation) return;
-            if (settingsOpen && !event.target.closest('.slb-library-settings-panel, [data-action="settings"]')) setSettingsOpen(false);
-            if (activeToolsUid !== null && !event.target.closest('.slb-library-tools-popover, [data-action="more-tools"]')) closeReaderTools();
-            if (coverContextBook && !event.target.closest('.slb-library-cover-menu, [data-action="select-book"]')) closeCoverMenu();
-            if (event.target === overlay) close();
+            if (!confirmation && event.target === overlay) close();
         });
         overlay.addEventListener('contextmenu', onCoverContextMenu);
         overlay.addEventListener('pointerdown', onCoverPointerDown);
@@ -1752,8 +1751,7 @@ export function createStandaloneLibrary({
         const shell = overlay.querySelector('.slb-library-shell');
         const header = event.currentTarget;
         if (!shell) return;
-        closeReaderTools();
-        closeCoverMenu();
+        onOutsidePanelClick(event);
         dragCleanup?.();
         const rect = shell.getBoundingClientRect(), bounds = visibleLibraryViewport();
         const startX = event.clientX, startY = event.clientY;
@@ -1853,7 +1851,7 @@ export function createStandaloneLibrary({
     }
     function pauseLibraryInteraction() {
         doc.removeEventListener('keydown', onKeyDown);
-        doc.removeEventListener('click', onOutsideSearchClick, true);
+        doc.removeEventListener('click', onOutsidePanelClick, true);
         viewportCleanup?.();
         viewportCleanup = null;
         resizeCleanup?.();
@@ -1868,7 +1866,7 @@ export function createStandaloneLibrary({
     function resumeLibraryInteraction() {
         bindLibraryViewport();
         doc.addEventListener('keydown', onKeyDown);
-        doc.addEventListener('click', onOutsideSearchClick, true);
+        doc.addEventListener('click', onOutsidePanelClick, true);
     }
     // Save only an explicitly completed resize, never on initial layout,
     // mobile keyboard changes, viewport clamping, or minimize/restore.
@@ -2203,6 +2201,7 @@ export function createStandaloneLibrary({
         if (value === 'blackberry' && !device) {
             const bezel = element(doc, 'div', 'slb-library-device-bezel');
             bezel.setAttribute('aria-hidden', 'true');
+            bezel.addEventListener('pointerdown', beginHeaderDrag);
             const wordmark = element(doc, 'span', 'slb-library-device-wordmark');
             wordmark.append(blackBerryMark(), doc.createTextNode('BlackBerry'));
             bezel.append(wordmark);
@@ -2648,6 +2647,7 @@ export function createStandaloneLibrary({
         closeCoverMenu();
         currentBook = '';
         currentData = null;
+        bookTagPanel = null;
         selectedUid = null;
         const nav = overlay.querySelector('.slb-library-navigation');
         nav.classList.remove('slb-library-has-book', 'is-search-open');
@@ -2948,6 +2948,7 @@ export function createStandaloneLibrary({
         // Native details/summary provides a lightweight toggle without observers,
         // extra DOM reflow passes or a bespoke accordion state machine.
         const row = element(doc, 'details', 'slb-library-book-meta');
+        bookTagPanel = row;
         row.setAttribute('aria-label', uiText("현재 로어북 태그"));
         row.open = tagPanelExpanded;
         row.addEventListener('toggle', () => {
@@ -3107,6 +3108,7 @@ export function createStandaloneLibrary({
         pendingExternalWorldUpdate = null;
         pendingTranslationRefresh = null;
         currentBook = book;
+        bookTagPanel = null;
         tagPanelExpanded = false;
         tagManaging = false;
         tagInitial = bookTags(book).join(', ');
@@ -4873,7 +4875,7 @@ export function createStandaloneLibrary({
         }
         else if (action === 'shelf-search-toggle') void runGlobalSearch();
         else if (action === 'reader-search-toggle') void submitReaderSearch();
-        else if (action === 'more-tools') toggleReaderTools(uid);
+        else if (action === 'more-tools') toggleReaderTools(uid, target);
         else if (action === 'book-tag-suggest') toggleBookTagSuggestion(target.dataset.tag);
         else if (action === 'manage-tags' && !tagSaving) {
             tagManaging = !tagManaging;

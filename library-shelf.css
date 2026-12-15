@@ -4266,7 +4266,7 @@
     -webkit-user-select: none;
     touch-action: none;
 }
-#slb-library-overlay .slb-library-shell.slb-library-is-dragging .slb-library-top {
+#slb-library-overlay .slb-library-shell.slb-library-is-dragging :is(.slb-library-top,.slb-library-device-bezel) {
     cursor: grabbing;
 }
 #slb-library-overlay .slb-library-top .slb-library-header-actions,
@@ -8125,7 +8125,10 @@
     font: italic 700 13px/1 Arial,sans-serif;
     letter-spacing: -.4px;
     text-shadow: 0 1px #000;
-    pointer-events: none;
+    pointer-events: auto;
+    cursor: grab;
+    touch-action: none;
+    -webkit-user-select: none;
     user-select: none;
 }
 #slb-library-overlay .slb-library-device-bezel::before {
@@ -10041,19 +10044,6 @@
 #slb-library-overlay[data-library-theme] #slb-library-settings-panel .slb-library-linked-hint {
     font-size: var(--slb-meta-font) !important;
 }
-#slb-library-overlay #slb-library-settings-panel .slb-library-font-scale-control {
-    display: grid;
-    grid-template-columns: minmax(0,1fr) auto;
-    gap: 5px;
-}
-#slb-library-overlay #slb-library-font-scale-value {
-    font-size: var(--slb-meta-font);
-    line-height: 1.2;
-    min-width: 3.2em;
-    text-align: end;
-    font-variant-numeric: tabular-nums;
-}
-
 /* The same roles also cover the small labels and popover controls that were
    formerly given theme-specific fixed 8–11px sizes. */
 #slb-library-overlay[data-library-theme] .slb-library-reader-frame :is(.slb-library-toc-heading .slb-library-toc-label,.slb-library-book-counts,.slb-library-mode-count,.slb-library-nav-top .slb-library-breadcrumb,.slb-library-page-options small,.slb-library-index-initial,.slb-library-list-pages small,.slb-library-world-pages small,.slb-library-people-pages small) {

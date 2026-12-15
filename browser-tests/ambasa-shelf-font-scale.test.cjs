@@ -62,13 +62,16 @@ test('all skins scale shelf, title, controls and reader typography immediately; 
 
  await p.locator('[data-action="settings"]').click();
  assert.equal(await ctrl.getAttribute('min'),'90');assert.equal(await ctrl.getAttribute('max'),'125');
+ assert.equal(await p.locator('#slb-library-font-scale-value').count(),0);
+ const ranges=await p.locator('#slb-library-settings-panel input[type=range]').evaluateAll(es=>es.map(e=>e.getBoundingClientRect().width));
+ assert.ok(Math.abs(ranges[0]-ranges[1])<1,'sliders align');
  assert.equal(await ctrl.evaluate(e=>e.closest('.slb-library-font-scale-setting').previousElementSibling.className),'slb-library-launcher-level-setting');
  const handle=await filter.elementHandle();
  for(const n of [105,110,115,120,125]){
   await ctrl.evaluate((e,n)=>{e.value=n;e.dispatchEvent(new Event('input',{bubbles:true}));},n);
  }
  assert.equal(await font(label),15);
- assert.equal(await p.locator('#slb-library-font-scale-value').textContent(),'125%');
+ assert.equal(await ctrl.getAttribute('aria-valuetext'),'125%');
  assert.deepEqual(await p.evaluate(()=>[window.reads,window.saves]),[0,0]);
  assert.ok(await handle.evaluate(n=>n.isConnected));await checkFilter();
  await ctrl.dispatchEvent('change');await p.waitForFunction(()=>window.saves===1);
@@ -99,7 +102,7 @@ test('all skins scale shelf, title, controls and reader typography immediately; 
   await ctrl.evaluate(e=>{e.value=100;e.dispatchEvent(new Event('input',{bubbles:true}));});
   await ctrl.dispatchEvent('change');
   await p.waitForFunction(()=>document.getElementById('slb-library-font-scale').value==='90');
-  assert.equal(await p.locator('#slb-library-font-scale-value').textContent(),'90%');
+  assert.equal(await ctrl.getAttribute('aria-valuetext'),'90%');
   assert.ok(Math.abs(await font(label)-10.8)<.1);
  }
  }finally{await p.close()}
