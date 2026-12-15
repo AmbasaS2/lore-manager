@@ -1,0 +1,174 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const {readFileSync}=require('node:fs');
+const {join}=require('node:path');
+const css=readFileSync(join(__dirname,'../library-shelf.css'),'utf8');
+const library=require('./library-fixture-script.cjs').libraryFixtureScript();
+async function setup(page,theme,customBooks=null){
+ await page.setContent('<!doctype html><html><body></body></html>');
+ await page.addStyleTag({content:css});await page.addScriptTag({content:library});
+ await page.evaluate(({theme,customBooks})=>{
+  const books=customBooks||['First','Second','Untitled'];
+  let tags={First:['Alpha'],Second:['Beta','Alpha']},order=['Beta','Alpha'],favorites=['First'];
+  window.operations=[];
+  window.lib=window.createStandaloneLibrary({
+   document,listBooks:()=>books,linkedBooks:()=>new Set(books),getTheme:()=>theme,getType:()=> 'general',
+   loadBook:async b=>{window.operations.push(['read',b]);return {entries:{1:{uid:1,comment:'Entry',content:'Body'}}}},
+   loadTranslations:async()=>{},translationFor:()=>({}),saveTranslation:async()=>{},saveContent:async()=>{},translateOne:async()=>{},openAdvanced:()=>{},openGuide:()=>window.operations.push(["guide"]),
+   getLinkedOnly:()=>false,getTags:b=>tags[b]||[],getTagMap:()=>tags,getTagOrder:()=>order,setTagOrder:async v=>order=v,deleteGlobalTag:async()=>{},
+   getFavorites:()=>favorites,getRecent:()=>null,setFavorites:async f=>favorites=f,
+   renameBook:async (old,next)=>{window.operations.push(['rename',old,next]);books[books.indexOf(old)]=next;tags[next]=tags[old];delete tags[old];favorites=favorites.map(b=>b===old?next:b);window.lib.refreshShelfContext();if(window.holdBookChange)await new Promise(resolve=>window.finishBookChange=resolve)},
+   deleteBook:async b=>{window.operations.push(['delete',b]);books.splice(books.indexOf(b),1);delete tags[b];favorites=favorites.filter(x=>x!==b);window.lib.refreshShelfContext();if(window.holdBookChange)await new Promise(resolve=>window.finishBookChange=resolve)},
+   renameGlobalTag:async (old,next)=>{order=order.map(t=>t===old?next:t);tags=Object.fromEntries(Object.entries(tags).map(([b,ts])=>[b,ts.map(t=>t===old?next:t)]));window.operations.push(['tag',old,next])},
+   notify:()=>{}
+  });window.lib.open();
+ },{theme,customBooks})
+}
+test('each shelf theme supports context rename, confirmed delete, safe regular click and single dropdown',async()=>{
+ const b=await chromium.launch({headless:true});
+ try{
+  for(const theme of ['mac','blackberry','antique','ebook']){
+   const p=await b.newPage({viewport:{width:390,height:820}});
+   try{
+    await setup(p,theme);
+    const first=p.locator('[data-action="select-book"][data-book="First"]');
+    const picker=p.locator('#slb-library-shelf-tag-select');
+    const row=await p.locator('.slb-library-shelf-filter-row').evaluate(el=>{const controls=[...el.querySelectorAll('button, select')],r=el.getBoundingClientRect();return {labels:controls.map(x=>x.dataset.filter||'tag'),heights:controls.map(x=>x.getBoundingClientRect().height),tops:controls.map(x=>x.getBoundingClientRect().top),fits:controls.every(x=>{const b=x.getBoundingClientRect();return b.left>=r.left-1&&b.right<=r.right+1&&b.top>=r.top-1&&b.bottom<=r.bottom+1;})}});
+    assert.deepEqual(row.labels,['all','linked','favorites','tag']);assert.ok(row.fits);assert.equal(new Set(row.heights).size,1,'same height across buttons/select');assert.equal(new Set(row.tops).size,1,'same baseline across buttons/select');
+    assert.deepEqual(await picker.locator('option').evaluateAll(o=>o.map(x=>[x.value,x.textContent])),[['','태그 선택'],['untagged','미분류'],['tag:Beta','Beta'],['tag:Alpha','Alpha']]);
+    await picker.selectOption('untagged');assert.equal(await p.locator('[data-action="select-book"]').count(),1);
+    await picker.selectOption('');assert.equal(await p.locator('[data-action="select-book"]').count(),3);
+    await first.click({button:'right'});
+    const menu=p.locator('.slb-library-cover-menu:not([hidden])');
+    await menu.waitFor({state:'visible'});
+    assert.ok(await menu.evaluate(el=>{const r=el.getBoundingClientRect(),s=el.closest('.slb-library-shell').getBoundingClientRect();return r.left>=s.left&&r.right<=s.right&&r.top>=s.top&&r.bottom<=s.bottom}));
+    await menu.locator('[data-action="book-rename"]').click();
+    await p.locator('#slb-library-book-name').fill('Renamed');
+    await p.evaluate(()=>window.holdBookChange=true);
+    await p.locator('[data-action="book-rename-save"]').click();
+    const renamed=p.locator('[data-action="select-book"][data-book="Renamed"]');
+    await p.waitForFunction(()=>typeof window.finishBookChange==='function');
+    assert.equal(await renamed.count(),0,'intermediate native copy must stay hidden');
+    assert.equal(await first.count(),1);
+    await p.evaluate(()=>{window.finishBookChange();window.finishBookChange=null});
+    await renamed.waitFor();
+    assert.equal(await first.count(),0);assert.deepEqual(await p.evaluate(()=>window.operations),[['rename','First','Renamed']]);
+    await renamed.click({button:'right'});await menu.locator('[data-action="book-delete"]').click();
+    await p.locator('[data-action="confirm-cancel"]').click();assert.equal(await renamed.count(),1);
+    await renamed.click({button:'right'});await menu.locator('[data-action="book-delete"]').click();
+    await p.locator('[data-action="confirm-accept"]').click();
+    await p.waitForFunction(()=>typeof window.finishBookChange==='function');
+    assert.equal(await renamed.count(),1,'keep shelf stable during delete cleanup');
+    await p.evaluate(()=>{window.finishBookChange();window.finishBookChange=null;window.holdBookChange=false});
+    await renamed.waitFor({state:'detached'});
+    assert.deepEqual(await p.evaluate(()=>window.operations),[['rename','First','Renamed'],['delete','Renamed']]);
+    await p.locator('[data-action="select-book"][data-book="Second"]').click();
+    assert.equal(await p.locator('.slb-library-reader-frame').count(),1);
+    await p.locator('.slb-library-reader-book-tags summary').click();
+    await p.waitForFunction(()=>Boolean(document.querySelector('.slb-library-book-tag-picker')?.style.left));
+    assert.ok(await p.locator('.slb-library-book-tag-picker').evaluate(el=>{const r=el.getBoundingClientRect(),a=el.parentElement.querySelector('summary').getBoundingClientRect();return Math.abs(r.top-a.bottom-3)<2;}));
+    assert.equal(await p.locator('[data-action="favorite-book"]').count(),0);
+    await p.locator('[data-action="manage-tags"]').click();
+    await p.locator('.slb-library-tag-manage-row[data-tag="Alpha"] [data-action="tag-rename"]').click();
+    await p.locator('.slb-library-tag-rename-input').fill('Gamma');
+    await p.locator('[data-action="tag-rename-save"]').click();
+    await p.locator('.slb-library-tag-manage-row[data-tag="Gamma"]').waitFor();
+    assert.deepEqual((await p.evaluate(()=>window.operations)).at(-1),['tag','Alpha','Gamma']);
+   }finally{await p.close()}
+  }
+ }finally{await b.close()}
+});
+test('touch hold opens the same context actions without reading the book',async()=>{
+ const b=await chromium.launch({headless:true});
+ try{const p=await b.newPage({viewport:{width:390,height:800},hasTouch:true,isMobile:true});
+ try{
+  await setup(p,'ebook');const cover=p.locator('[data-action="select-book"][data-book="First"]');
+  const box=await cover.boundingBox();const client=await p.context().newCDPSession(p);
+  const point={x:Math.round(box.x+box.width/2),y:Math.round(box.y+box.height/2)};
+  await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
+  await p.waitForTimeout(650);await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await p.locator('.slb-library-cover-menu:not([hidden]) [data-action="book-rename"]').waitFor();
+  assert.deepEqual(await p.evaluate(()=>window.operations),[]);
+ }finally{await p.close()}
+ }finally{await b.close()}
+});
+test('floating header drag coalesces 100 samples into one frame without layout position writes or reader rebuild',async()=>{
+ const b=await chromium.launch({headless:true});
+ try{const p=await b.newPage({viewport:{width:1100,height:1000}});
+ try{
+  await setup(p,'mac');
+  await p.locator('[data-action="select-book"][data-book="First"]').click();
+  await p.waitForSelector('.slb-library-reader-frame');
+  const result=await p.evaluate(async()=>{
+   const s=document.querySelector('.slb-library-shell'), h=document.querySelector('.slb-library-top'),body=document.querySelector('.slb-library-reader-inner');
+   const rect=s.getBoundingClientRect(), orig=s.style.setProperty.bind(s.style),writes=[];
+   s.style.setProperty=(name,value,priority)=>{writes.push([name,value]);return orig(name,value,priority)};
+   const point=(type,x,y)=>new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:73,pointerType:'mouse',button:0,clientX:x,clientY:y});
+   const x=rect.left+80,y=rect.top+15;
+   h.dispatchEvent(point('pointerdown',x,y));
+   for(let i=1;i<=100;i++)window.dispatchEvent(point('pointermove',x+i/2,y+i/3));
+   await new Promise(requestAnimationFrame);
+   const before=window.structuredClone(writes),moved=s.getBoundingClientRect();
+   window.dispatchEvent(point('pointerup',x+50,y+100/3));
+   const final=s.getBoundingClientRect();
+   return {before,after:writes,dx:moved.x-rect.x,dy:moved.y-rect.y,finalX:final.x-moved.x,finalY:final.y-moved.y,stable:body===document.querySelector('.slb-library-reader-inner'),transform:s.style.transform,operations:window.operations};
+  });
+  assert.equal(result.before.filter(([n])=>n==='left'||n==='top').length,0);
+  assert.equal(result.before.filter(([n])=>n==='transform').length,1);
+  assert.equal(result.after.filter(([n])=>n==='left'||n==='top').length,2);
+  assert.ok(Math.abs(result.dx-50)<1&&Math.abs(result.dy-100/3)<1,JSON.stringify(result));
+  assert.ok(Math.abs(result.finalX)<1&&Math.abs(result.finalY)<1&&result.stable);
+  assert.equal(result.transform,'none');
+  assert.deepEqual(result.operations,[['read','First']]);
+ }finally{await p.close()}
+ }finally{await b.close()}
+});
+
+test('ebook shelf captions are centered under the actual cover footprint at all widths',async()=>{
+ const b=await chromium.launch({headless:true});
+ try{
+  for(const width of [280,390,820]){
+   const p=await b.newPage({viewport:{width,height:820}});
+   try{
+    await setup(p,'ebook',['💰 About 나이트폴','Chatcity','Cody - Basketball and Northpoint Bears','ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789']);
+    const layouts=await p.locator('.slb-library-cover-open').evaluateAll(items=>items.map(e=>{
+     const art=e.querySelector('.slb-library-cover-art').getBoundingClientRect();
+     const caption=e.querySelector('.slb-library-cover-caption'),r=caption.getBoundingClientRect();
+     return {artWidth:art.width,captionWidth:r.width,artLeft:art.left,captionLeft:r.left,top:r.top,bottom:art.bottom,align:getComputedStyle(caption).textAlign,overflow:caption.scrollWidth-caption.clientWidth};
+    }));
+    assert.equal(layouts.length,4);
+    for(const l of layouts){
+     assert.ok(Math.abs(l.artWidth-l.captionWidth)<0.5&&Math.abs(l.artLeft-l.captionLeft)<0.5,JSON.stringify(l));
+     assert.equal(l.align,'center');assert.ok(l.top>=l.bottom);assert.ok(l.overflow<=1,JSON.stringify(l));
+    }
+   }finally{await p.close()}
+  }
+ }finally{await b.close()}
+});
+
+test('the shelf settings guide stays an unframed inline icon and still opens on click',async()=>{
+ const b=await chromium.launch({headless:true});
+ try{
+  for(const width of [320,820])for(const theme of ['mac','blackberry','ebook','antique']){
+   const p=await b.newPage({viewport:{width,height:820}});
+   try{
+    await setup(p,theme);
+    // Simulate a host skin that assigns the same border & minimum size to every button.
+    await p.addStyleTag({content:'body button{border:2px solid red!important;background:#eee!important;min-height:34px!important;box-shadow:0 2px 4px red!important}'});
+    const guide=p.locator('[data-action="quick-guide"]');
+    assert.equal(await guide.isVisible(),false);
+    await p.locator('[data-action="settings"]').click();
+    const g=await guide.evaluate(e=>{
+     const style=getComputedStyle(e),r=e.getBoundingClientRect(),h=e.parentElement.getBoundingClientRect(),i=e.querySelector('i');
+     return {border:style.borderTopWidth,background:style.backgroundColor,shadow:style.boxShadow,width:r.width,height:r.height,offset:Math.abs((r.top+r.bottom-h.top-h.bottom)/2),inside:r.right<=h.right,iconSize:i?getComputedStyle(i).fontSize:null};
+    });
+    assert.equal(g.border,'0px');assert.equal(g.background,'rgba(0, 0, 0, 0)');assert.equal(g.shadow,'none');
+    assert.equal(g.width,26);assert.equal(g.height,26);assert.ok(g.inside&&g.offset<=1,JSON.stringify(g));
+    assert.ok(g.iconSize&&parseFloat(g.iconSize)<=14,JSON.stringify(g));
+    await guide.click();assert.deepEqual(await p.evaluate(()=>window.operations),[['guide']]);
+    await p.locator('[data-action="settings"]').click();assert.equal(await guide.isVisible(),false);
+   }finally{await p.close()}
+  }
+ }finally{await b.close()}
+});

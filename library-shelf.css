@@ -9656,3 +9656,196 @@
     position: relative;
     z-index: 6;
 }
+
+/* Book operations: a single shell-level menu is measured only on invocation. */
+#slb-library-overlay .slb-library-shell > .slb-library-cover-menu {
+    z-index: 90;
+    transform: none;
+    top: 0;
+    left: 0;
+    min-width: 112px;
+    max-width: calc(100% - 12px);
+    justify-items: stretch;
+}
+#slb-library-overlay .slb-library-cover-menu button.slb-library-cover-config {
+    width: 100%;
+    text-align: left;
+    white-space: normal;
+}
+#slb-library-overlay .slb-library-cover-menu button.slb-library-book-delete {
+    color: var(--ll-ink);
+    border-top: 1px solid var(--ll-line);
+}
+#slb-library-overlay .slb-library-book-rename-dialog .slb-library-book-name-input {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    padding: 5px 8px;
+    border: 1px solid var(--ll-line);
+    border-radius: 5px;
+    color: var(--ll-ink);
+    background: var(--ll-paper-light);
+}
+#slb-library-overlay .slb-library-reader-book-tags > details.slb-library-book-meta {
+    position: relative;
+}
+#slb-library-overlay .slb-library-reader-book-tags .slb-library-book-tag-picker {
+    top: calc(100% + 3px);
+    right: 0;
+    width: 300px;
+    max-width: none;
+    overflow-y: auto;
+}
+#slb-library-overlay .slb-library-tag-picker-header {
+    justify-content: flex-end;
+}
+#slb-library-overlay .slb-library-tag-manage-row > input {
+    flex: 1 1 50px;
+    width: 0;
+    min-width: 45px;
+    padding: 2px 4px;
+    border: 1px solid var(--ll-line);
+    border-radius: 4px;
+    color: var(--ll-ink);
+    background: var(--ll-paper-light);
+}
+#slb-library-overlay .slb-library-book-tag-picker button:is(.slb-library-tag-rename,.slb-library-tag-rename-save,.slb-library-tag-rename-cancel) {
+    box-sizing: border-box; min-height: 24px !important; height: 24px !important;
+    flex: 0 0 auto; padding: 0 6px !important;
+    color: var(--ll-ink); background: var(--ll-paper-light);
+    border: 1px solid var(--ll-line); border-radius: 5px; box-shadow: none;
+}
+
+/* Keep the reader on one compositor layer only while dragging its header. */
+#slb-library-overlay .slb-library-shell.slb-library-is-dragging {
+    will-change: transform;
+    transition: none !important;
+}
+
+/* One shelf filter row: all, current character, favorites, then tag.
+   The search field retains a separate full-width row. */
+#slb-library-overlay[data-library-theme] .slb-library-body[data-type="books"] .slb-library-shelf-toolbar {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+}
+#slb-library-overlay .slb-library-shelf-filter-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    width: 100%;
+    min-width: 0;
+    gap: 4px;
+    --slb-shelf-filter-height: 26px;
+}
+#slb-library-overlay[data-library-theme] .slb-library-shelf-filter-row .slb-library-shelf-scope {
+    display: flex;
+    flex: 0 1 auto;
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+    margin: 0;
+    gap: 3px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    flex-wrap: nowrap;
+}
+#slb-library-overlay[data-library-theme] .slb-library-shelf-filter-row .slb-library-scope-tab {
+    flex: 0 1 auto;
+    min-width: 0;
+    padding: 3px 5px;
+    font-size: 11px !important;
+    box-sizing: border-box;
+    height: var(--slb-shelf-filter-height) !important;
+    min-height: var(--slb-shelf-filter-height) !important;
+    max-height: var(--slb-shelf-filter-height) !important;
+    color: var(--slb-tag-select-ink) !important;
+    background: var(--slb-tag-select-bg) !important;
+    border: 1px solid var(--slb-tag-select-border) !important;
+    box-shadow: none !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#slb-library-overlay[data-library-theme] .slb-library-shelf-filter-row .slb-library-scope-tab[aria-pressed="true"] {
+    color: var(--slb-filter-active-ink) !important;
+    background: var(--slb-filter-active-bg) !important;
+    border-color: var(--slb-filter-active-border) !important;
+}
+#slb-library-overlay[data-library-theme] .slb-library-body[data-type="books"] .slb-library-shelf-filter-row .slb-library-tagbar {
+    flex: 0 1 80px;
+    min-width: 66px;
+    width: auto;
+}
+#slb-library-overlay[data-library-theme] .slb-library-body[data-type="books"] .slb-library-shelf-filter-row .slb-library-shelf-tag-select {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    height: var(--slb-shelf-filter-height) !important;
+    min-height: var(--slb-shelf-filter-height) !important;
+    max-height: var(--slb-shelf-filter-height) !important;
+    font-size: 11px !important;
+    padding-inline: 5px;
+}
+#slb-library-overlay[data-library-theme] .slb-library-body[data-type="books"] .slb-library-shelf-toolbar .slb-library-books-head {
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+}
+
+/* Printed covers and their captions share the same responsive footprint. */
+#slb-library-overlay[data-library-theme="ebook"] .slb-library-cover-open {
+    --slb-ebook-cover-width: 94px;
+    align-items: center;
+}
+#slb-library-overlay[data-library-theme="ebook"] .slb-library-cover-open :is(.slb-library-cover-art,.slb-library-cover-caption) {
+    box-sizing: border-box;
+    width: min(var(--slb-ebook-cover-width), 100%);
+    align-self: center;
+}
+#slb-library-overlay[data-library-theme="ebook"] .slb-library-cover-open .slb-library-cover-caption {
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+@container (max-width: 500px) {
+    #slb-library-overlay[data-library-theme="ebook"] .slb-library-cover-open {
+        --slb-ebook-cover-width: 78px;
+    }
+}
+
+/* The quick guide is an inline help icon, not a regular settings button. */
+#slb-library-overlay .slb-library-settings-panel .slb-library-settings-title {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+#slb-library-overlay[data-library-theme] .slb-library-settings-panel .slb-library-settings-title button[data-action="quick-guide"] {
+    display: inline-grid !important;
+    place-items: center;
+    box-sizing: border-box;
+    flex: 0 0 26px;
+    width: 26px !important;
+    min-width: 26px !important;
+    height: 26px !important;
+    min-height: 26px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    color: var(--ll-ink) !important;
+    font-size: 13px !important;
+    line-height: 1 !important;
+    cursor: pointer;
+}
+#slb-library-overlay[data-library-theme] .slb-library-settings-panel .slb-library-settings-title button[data-action="quick-guide"]:focus-visible {
+    outline: 1px solid currentColor !important;
+    outline-offset: -2px;
+}

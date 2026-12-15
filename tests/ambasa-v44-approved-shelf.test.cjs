@@ -37,7 +37,7 @@ async function fixture({theme='clean',count=36}={}){
     const resizeTo=(shellWidth,bodyWidth)=>{
         Object.defineProperty(q('.slb-library-shell'),'clientWidth',{configurable:true,value:shellWidth});
         Object.defineProperty(q('.slb-library-body'),'clientWidth',{configurable:true,value:bodyWidth});
-        q('[data-action="shelf-tag"][data-filter="all"]').click();
+        q('#slb-library-shelf-tag-select').dispatchEvent(new w.Event("change",{bubbles:true}));
     };
     return {dom,w,lib,q,qa,stats,tags,covers,state,resizeTo};
 }
@@ -91,16 +91,17 @@ test('custom saved tags live in compact dropdown; filters change only metadata, 
     try{
         const selects=f.qa('#slb-library-shelf-tag-select option').map(x=>({value:x.value,text:x.textContent}));
         assert.deepEqual(selects.slice(1),[
+            {value:'untagged',text:'미분류'},
             {value:'tag:기억',text:'기억'},
             {value:'tag:중요',text:'중요'},
             {value:'tag:설정',text:'설정'}
         ]);
-        assert.equal(f.qa('[data-action="shelf-tag"]').length,2);
+        assert.equal(f.qa('[data-action="shelf-tag"]').length,0);
         const control=f.q('#slb-library-shelf-tag-select');
         control.value='tag:중요';
         control.dispatchEvent(new f.w.Event('change',{bubbles:true}));
         assert.deepEqual(f.qa('.slb-library-book-spine').map(b=>b.dataset.book),['Book 1','Book 2']);
-        f.q('[data-action="shelf-tag"][data-filter="untagged"]').click();
+        { const picker=f.q("#slb-library-shelf-tag-select"); picker.value="untagged"; picker.dispatchEvent(new f.w.Event("change",{bubbles:true})); }
         assert.ok(f.qa('.slb-library-book-spine').every(e=>!['Book 1','Book 2','Book 3'].includes(e.dataset.book)));
         assert.deepEqual([f.stats.loads,f.stats.translateReads,f.stats.ai],[0,0,0]);
     }finally{f.dom.window.close();}

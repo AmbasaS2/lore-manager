@@ -181,23 +181,23 @@ test('when there are no registered tags, the picker shows only text input', asyn
     } finally { f.dom.window.close(); }
 });
 
-test('sequential tag filter selections use OR, show removable chips and reset with All', async () => {
+test('single dropdown selects one tag, unclassified, or all without removable chips', async () => {
     const f = await fixture({ theme: 'ebook' });
     try {
         const select = tag => {
             const input = f.q('#slb-library-shelf-tag-select');
-            input.value = 'tag:' + tag;
+            input.value = tag;
             input.dispatchEvent(new f.w.Event('change', { bubbles: true }));
         };
-        select('alpha');
+        select('tag:alpha');
         assert.equal(f.qa('.slb-library-cover-item').length, 2);
-        assert.equal(f.qa('.slb-library-active-tag').length, 1);
-        select('beta');
-        assert.equal(f.qa('.slb-library-cover-item').length, 3, 'OR includes all 3 books');
-        assert.equal(f.qa('.slb-library-active-tag').length, 2);
-        f.click('[data-action="shelf-tag-chip"][data-tag="alpha"]');
-        assert.equal(f.qa('.slb-library-cover-item').length, 2);
-        f.click('[data-action="shelf-tag"][data-filter="all"]');
+        assert.equal(f.qa('.slb-library-active-tag').length, 0);
+        select('tag:beta');
+        assert.equal(f.qa('.slb-library-cover-item').length, 2, 'only beta matches');
+        assert.equal(f.qa('.slb-library-active-tag').length, 0);
+        select('untagged');
+        assert.equal(f.qa('.slb-library-cover-item').length, 0);
+        select('');
         assert.equal(f.qa('.slb-library-active-tag').length, 0);
         assert.equal(f.qa('.slb-library-cover-item').length, 3);
         assert.equal(f.stats.loads, 0);

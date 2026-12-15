@@ -513,7 +513,7 @@ test('one book can belong to multiple tag shelves, filtering uses settings metad
         tagChoiceWorld.value='tag:마법 세계';
         tagChoiceWorld.dispatchEvent(new f.w.Event('change',{bubbles:true}));
         assert.deepEqual([...f.w.document.querySelectorAll('.slb-library-book-spine')].map(b=>b.dataset.book),['Memory Peter','Cody Core']);
-        f.click('[data-action="shelf-tag"][data-filter="untagged"]');
+        { const picker=f.w.document.querySelector("#slb-library-shelf-tag-select"); picker.value="untagged"; picker.dispatchEvent(new f.w.Event("change",{bubbles:true})); }
         assert.deepEqual([...f.w.document.querySelectorAll('.slb-library-book-spine')].map(b=>b.dataset.book),['Cody Locations']);
         assert.equal(f.calls.loaded.length,0);
         assert.equal(f.calls.translations.length,0);
@@ -610,7 +610,7 @@ test('shelf limits initial DOM to three physical rows even for 240 books and exp
         assert.equal(tagMapReads,2,'more view reuses a single metadata snapshot');
         assert.equal(loads,0);
         assert.equal(translations,0);
-        assert.equal(w.document.querySelectorAll('[data-action="shelf-tag"]').length,2);
+        assert.equal(w.document.querySelectorAll('[data-action="shelf-tag"]').length,0);
     }finally{dom.window.close()}
 });
 

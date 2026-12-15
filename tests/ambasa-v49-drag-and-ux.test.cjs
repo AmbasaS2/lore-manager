@@ -33,7 +33,8 @@ async function fixture({mode='antique',kind='world',nBooks=45,nEntries=25}={}){
  const load=async()=>{click('[data-action="select-book"]');await tick()};
  const shell=q('.slb-library-shell');
  shell.getBoundingClientRect=()=>{
-  const l=Number.parseFloat(shell.style.left),t=Number.parseFloat(shell.style.top);
+  const match=shell.style.transform.match(/translate3d\(([-.\d]+)px,\s*([-.\d]+)px/);
+  const l=Number.parseFloat(shell.style.left)+(match?Number(match[1]):0),t=Number.parseFloat(shell.style.top)+(match?Number(match[2]):0);
   const width=Number.parseFloat(shell.style.width),height=Number.parseFloat(shell.style.height);
   return {left:l,top:t,right:l+width,bottom:t+height,x:l,y:t,width,height};
  };
@@ -68,6 +69,8 @@ test('header drag follows pointer, keeps bounds, and excludes settings/close con
    assert.equal(f.shell.style.left,old.left+'px');
    assert.equal(f.shell.style.top,old.top+'px');
    f.w.dispatchEvent(f.point('pointermove',x+65,y+45));
+   await new Promise(f.w.requestAnimationFrame);
+   assert.equal(f.shell.style.left,old.left+'px','no layout position writes during drag');
    const moved=f.shell.getBoundingClientRect();
    assert.equal(moved.left,old.left+65);assert.equal(moved.top,old.top+45);
    f.w.dispatchEvent(f.point('pointerup',x+65,y+45));
@@ -85,9 +88,11 @@ test('header dragging clamps on all four viewport edges, even with large move',a
    const rect=f.shell.getBoundingClientRect();const header=f.q('.slb-library-top');
    header.dispatchEvent(f.point('pointerdown',rect.left+40,rect.top+20));
    f.w.dispatchEvent(f.point('pointermove',-12000,-12000));
+   await new Promise(f.w.requestAnimationFrame);
    let moved=f.shell.getBoundingClientRect();
    assert.equal(moved.left,0);assert.equal(moved.top,0);
    f.w.dispatchEvent(f.point('pointermove',12000,12000));
+   await new Promise(f.w.requestAnimationFrame);
    moved=f.shell.getBoundingClientRect();
    assert.equal(moved.right,f.w.innerWidth);assert.equal(moved.bottom,f.w.innerHeight);
    f.w.dispatchEvent(f.point('pointerup',12000,12000));

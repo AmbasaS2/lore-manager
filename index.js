@@ -11,6 +11,7 @@ import {
     getRequestHeaders,
     characters,
     this_chid,
+    chat_metadata, saveMetadata, getOneCharacter, select_selected_character,
     main_api,
     online_status,
 } from '../../../../script.js';
@@ -18,7 +19,7 @@ import { extension_settings } from '../../../extensions.js';
 import { getTokenCountAsync, getTokenizerBestMatch, getTokenizerModel, tokenizers } from '../../../tokenizers.js';
 import { power_user } from '../../../power-user.js';
 import { getTextGenModel } from '../../../textgen-settings.js';
-import { loadWorldInfo, splitKeywordsAndRegexes, saveWorldInfo, setWIOriginalDataValue, deleteWIOriginalDataValue, updateWorldInfoList, worldInfoFilter, sortWorldInfoEntries, world_names, world_info, world_info_position, worldInfoCache, showWorldEditor } from '../../../world-info.js';
+import { loadWorldInfo, splitKeywordsAndRegexes, saveWorldInfo, setWIOriginalDataValue, deleteWIOriginalDataValue, updateWorldInfoList, worldInfoFilter, sortWorldInfoEntries, world_names, world_info, world_info_position, worldInfoCache, showWorldEditor, deleteWorldInfo, selected_world_info, setWorldInfoButtonClass, METADATA_KEY } from '../../../world-info.js';
 import { Popup, POPUP_TYPE, POPUP_RESULT } from '../../../popup.js';
 import { showdown, DOMPurify } from '../../../../lib.js';
 import { isMobile } from '../../../RossAscends-mods.js';
@@ -47,7 +48,7 @@ function slothToastTitle(detail = '') {
 
 const EXTENSION_NAME = 'simple-lorebook';
 const translationFallbackLookup = createTranslationFallbackLookup();
-const VERSION = '1.4.85-ambasa.147';
+const VERSION = '1.4.85-ambasa.148';
 const verifiedWorldSaver = createVerifiedWorldSaver({
     read: readServerLorebookForSave,
     list: readServerLorebookNamesForSave,
@@ -10852,6 +10853,7 @@ function findLibraryEntry(data, uid) {
 
 async function withLibraryEditSync(book, uid, task) {
     const key = translationKey(book, uid);
+    if (state.libraryBookChange?.has(book)) throw new Error('로어북 이름 변경 또는 삭제가 진행 중입니다.');
     if (libraryEditSyncs.has(key)) throw new Error('이 항목을 이미 저장하거나 번역 중입니다.');
     libraryEditSyncs.add(key);
     try {
@@ -10895,7 +10897,7 @@ async function translateCollectedMemories(books) {
             for(const change of changes){
                 const uid=String(change.uid),key=translationKey(book,uid);
                 const prior=collectingTranslations.get(key);
-                if(!/^\d+$/.test(uid) || prior?.version===change.version || (!prior && libraryEditSyncs.has(key)))continue;
+                if(state.libraryBookChange?.has(book) || !/^\d+$/.test(uid) || prior?.version===change.version || (!prior && libraryEditSyncs.has(key)))continue;
                 const entry=collectedEntry(book,uid);
                 if(!entry)continue;
                 const sources=getEntryTranslationSources(entry);
@@ -11725,8 +11727,8 @@ function renderLibraryReadingMarkdown(target, content) {
 async function saveLibraryTagOrder(order) {
     const settings = getSettings();
     const previous = settings.libraryTagOrder;
-    const known = new Set(Object.values(settings.libraryBookTags).flatMap(value =>
-        Array.isArray(value) ? value.filter(tag => typeof tag === 'string').map(tag => tag.trim()).filter(Boolean) : []));
+    const known = new Set([...previous, ...Object.values(settings.libraryBookTags).flatMap(value =>
+        Array.isArray(value) ? value.filter(tag => typeof tag === 'string').map(tag => tag.trim()).filter(Boolean) : [])]);
     const next = [...new Set(order.filter(tag => known.delete(tag))), ...known];
     settings.libraryTagOrder = next;
     try { await saveSettings(); } catch (error) { settings.libraryTagOrder = previous; throw error; }
@@ -11739,6 +11741,235 @@ async function deleteLibraryTag(tag) {
     settings.libraryTagOrder = order.filter(value => value !== tag);
     try { await saveSettings(); }
     catch (error) { settings.libraryBookTags = previous; settings.libraryTagOrder = order; throw error; }
+}
+
+async function renameLibraryTag(tag, value) {
+    const nextName = String(value || '').trim(), settings = getSettings();
+    const previous = settings.libraryBookTags, order = settings.libraryTagOrder;
+    const tags = new Set([...order, ...Object.values(previous).flatMap(value => Array.isArray(value) ? value : [])]);
+    if (!nextName || nextName.length > 30 || nextName.includes(',') || !tags.has(tag) || tags.has(nextName))
+        throw new Error('이미 사용 중이거나 올바르지 않은 태그 이름입니다.');
+    settings.libraryBookTags = Object.fromEntries(Object.entries(previous).map(([book, values]) =>
+        [book, Array.isArray(values) ? values.map(item => typeof item === "string" && item.trim() === tag ? nextName : item) : values]));
+    // Keep the original catalogue order, including tags not assigned to a book.
+    settings.libraryTagOrder = [...tags].map(item => item === tag ? nextName : item);
+    try { await saveSettings(); }
+    catch (error) { settings.libraryBookTags = previous; settings.libraryTagOrder = order; throw error; }
+}
+// The ST rename UI is private; its public file APIs support a verified
+// copy followed by native deletion (which refreshes the host's selections).
+// Retain the old original until the new original and translation copy exist.
+function validLibraryBookName(value) {
+    const name = String(value ?? '').trim();
+    if (!name || name === '.' || name === '..' || /[<>:"/\\|?*\x00-\x1f\x7f]/.test(name)
+        || /[. ]$/.test(name) || /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)
+        || new TextEncoder().encode(name).length > 240)
+        throw new Error('로어북 이름에 사용할 수 없는 문자가 있습니다.');
+    return name;
+}
+function libraryBookMetadataKeys() {
+    return ['libraryBookTypes', 'libraryBookTags', 'libraryEntryImages', 'libraryBookCovers', 'libraryMemoryViews'];
+}
+function assertLibraryBookTarget(settings, name, names) {
+    const fold = value => value.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
+    if (names.some(existing => fold(existing) === fold(name))
+        || libraryBookMetadataKeys().some(key => Object.hasOwn(settings[key] || {}, name))
+        || settings.libraryFavorites.includes(name) || settings.libraryRecent?.book === name)
+        throw new Error('이미 사용 중인 로어북 이름입니다. 다른 이름을 사용하세요.');
+}
+function copyLibraryBookMetadata(settings, book, next) {
+    for (const key of libraryBookMetadataKeys()) {
+        const map = settings[key];
+        if (Object.hasOwn(map, book)) Object.defineProperty(map, next, {
+            value: structuredClone(map[book]), writable: true, enumerable: true, configurable: true,
+        });
+    }
+    if (settings.libraryFavorites.includes(book))
+        settings.libraryFavorites = [...new Set([...settings.libraryFavorites, next])];
+}
+async function verifyLibraryBookMetadataSaved(settings, book, next, staged = false) {
+    const response = await fetch('/api/settings/get', {method:'POST', headers:getRequestHeaders(), body:'{}', cache:'no-store'});
+    if (!response.ok) throw new Error('서재 정보 저장 결과를 확인하지 못했습니다.');
+    const result = await response.json();
+    const persisted = JSON.parse(result.settings)?.extension_settings?.[EXTENSION_NAME];
+    if (!persisted || libraryBookMetadataKeys().some(key =>
+        (next && !sameLorebook(persisted[key]?.[next], settings[key]?.[next]))
+        || (!staged && Object.hasOwn(persisted[key] || {}, book)))
+        || !sameLorebook(persisted.libraryFavorites, settings.libraryFavorites)
+        || (!staged && (!sameLorebook(persisted.libraryRecent, settings.libraryRecent) ||
+            !sameLorebook(persisted.libraryTagOrder, settings.libraryTagOrder))))
+        throw new Error('서재 정보 저장 결과가 일치하지 않습니다.');
+}
+function finishLibraryBookMetadata(settings, book, next) {
+    // A tag is a shared catalogue item, even if its last tagged book is deleted.
+    const tags = Object.hasOwn(settings.libraryBookTags, book) ? settings.libraryBookTags[book] : [];
+    settings.libraryTagOrder = [...new Set([...settings.libraryTagOrder, ...(Array.isArray(tags) ? tags : [])])];
+    const images = [
+        ...Object.values(Object.hasOwn(settings.libraryEntryImages, book) ? settings.libraryEntryImages[book] || {} : {}),
+        libraryBookCoverPath(book),
+    ];
+    for (const key of libraryBookMetadataKeys()) delete settings[key][book];
+    settings.libraryFavorites = [...new Set(settings.libraryFavorites.map(name => name === book ? next : name).filter(Boolean))];
+    if (settings.libraryRecent?.book === book)
+        settings.libraryRecent = next ? {...settings.libraryRecent, book: next} : null;
+    return images;
+}
+async function retargetLibraryNativeLinks(book, next, primaryAvatars, wasGlobal) {
+    // The native deletion handles the active character/persona; update its
+    // other named links using the same APIs as ST's native rename action.
+    for (const row of world_info.charLore || []) {
+        if (Array.isArray(row.extraBooks) && row.extraBooks.includes(book))
+            row.extraBooks = [...new Set(row.extraBooks.map(name => name === book ? next : name).filter(Boolean))];
+    }
+    for (const descriptor of Object.values(power_user.persona_descriptions || {}))
+        if (descriptor?.lorebook === book) descriptor.lorebook = next || '';
+    if (power_user.persona_description_lorebook === book) power_user.persona_description_lorebook = next || '';
+    if (chat_metadata?.[METADATA_KEY] === book) {
+        chat_metadata[METADATA_KEY] = next || '';
+        await saveMetadata();
+    }
+    for (const avatar of primaryAvatars) {
+        const response = await fetch('/api/characters/merge-attributes', {
+            method: 'POST', headers: getRequestHeaders(),
+            body: JSON.stringify({ avatar, data: { extensions: { world: next || '' } } }),
+        });
+        if (!response.ok) throw new Error('캐릭터의 로어북 연결을 변경하지 못했습니다.');
+        await getOneCharacter(avatar);
+    }
+    // update the active character UI only if its persisted link changed
+    if (primaryAvatars.includes(characters?.[this_chid]?.avatar)) {
+        select_selected_character(this_chid, { switchMenu: false });
+        setWorldInfoButtonClass(this_chid, Boolean(next));
+    }
+}
+async function changeLibraryBook(book, requestedName = null) {
+    const next = requestedName === null ? null : validLibraryBookName(requestedName);
+    if (next === book) return;
+    if (state.libraryBookChange || state.translationBlocked || state.extensionStopping || state.backupRestoreInProgress
+        || state.activeWorldDeletes || state.bulkTranslation?.book === book
+        || [...libraryEditSyncs].some(key => key.slice(0, key.lastIndexOf('␟')) === book)
+        || [state.sourceTimers, state.translationTimers].some(timers => [...timers.keys()].some(key => key.startsWith(book + ':'))))
+        throw new Error('로어북 저장 또는 번역 작업이 완료된 후 다시 시도하세요.');
+    const affected = currentBookName() === book ? renderedEntries().map(row => row.querySelector('.world_entry_edit')?.slbTranslationUI).filter(Boolean) : [];
+    if (affected.some(ui => ui.flags.translating || ui.flags.writingSource || ui.flags.writingTranslation || ui.flags.composingTranslation))
+        throw new Error('로어북 저장 또는 번역 작업이 완료된 후 다시 시도하세요.');
+    const names = await readServerLorebookNamesForSave();
+    if (!names.includes(book)) throw new Error('로어북을 찾지 못했습니다.');
+    if (state.libraryBookChange || state.translationBlocked || state.extensionStopping || state.activeWorldDeletes)
+        throw new Error("로어북 변경 작업이 진행 중입니다.");
+    const settings = getSettings();
+    if (next) assertLibraryBookTarget(settings, next, names);
+    state.libraryBookChange = new Set([book, ...(next ? [next] : [])]);
+    ++state.activeWorldDeletes;
+    affected.forEach(ui => { ui.flags.deleted = true; });
+    let originalRemoved = false;
+    let copiedOriginal = false;
+    let removedImages = [];
+    try {
+        const run = () => withSlothLorebookWriteLane(book, async () => {
+            const baseline = await verifiedWorldSaver.prepare(book);
+            // Remember links before native deletion changes the active selection.
+            const primaryAvatars = characters.filter(character => character?.data?.extensions?.world === book).map(character => character.avatar);
+            const wasGlobal = selected_world_info.includes(book);
+            const cleanupError = await translationFiles.changeBook(book, next, async assertPrepared => {
+                await verifiedWorldSaver.assertUnchanged(book, baseline);
+                if (next) {
+                    assertLibraryBookTarget(settings, next, await readServerLorebookNamesForSave());
+                    await verifiedWorldSaver.prepare(next, {create:true});
+                    const response = await fetch('/api/worldinfo/edit', {
+                        method: 'POST', headers: getRequestHeaders(),
+                        body: JSON.stringify({name:next, data:baseline}),
+                    });
+                    if (!response.ok || !sameLorebook(await readServerLorebookForSave(next), baseline))
+                        throw new Error('새 로어북 파일을 검증하지 못했습니다. 기존 파일은 유지됩니다.');
+                    copiedOriginal = true;
+                    await updateWorldInfoList();
+                    copyLibraryBookMetadata(settings, book, next);
+                    // Save the new metadata first. A failed save cannot orphan
+                    // the old book or lose its linked translations/images.
+                    await saveSettings();
+                    await verifyLibraryBookMetadataSaved(settings, book, next, true);
+                    // Retarget before native delete clears the current link.
+                    await retargetLibraryNativeLinks(book, next, primaryAvatars, wasGlobal);
+                }
+                await verifiedWorldSaver.assertUnchanged(book, baseline);
+                await assertPrepared();
+                // If this is the currently selected native book, drain its
+                // native debounce against the verified identical snapshot.
+                // Never cancel another book's pending native write.
+                if (currentBookName() === book) {
+                    await saveWorldInfo(book, structuredClone(baseline), true);
+                    await verifiedWorldSaver.assertUnchanged(book, baseline);
+                }
+                if (next && !sameLorebook(await readServerLorebookForSave(next), baseline))
+                    throw new Error("새 로어북 파일이 다른 화면에서 변경되었습니다.");
+                let nativeError;
+                try { if (!await deleteWorldInfo(book)) nativeError = new Error('로어북 삭제 요청 실패'); }
+                catch (error) { nativeError = error; }
+                const remaining = await readServerLorebookNamesForSave();
+                if (remaining.includes(book)) throw nativeError || new Error('기존 로어북 삭제 결과를 확인하지 못했습니다.');
+                originalRemoved = true;
+                worldInfoCache.delete(book);
+                if (nativeError) notify(uiText("로어북 파일은 삭제됐지만 실리태번 목록 갱신 중 오류가 발생했습니다."), 'warning', true);
+                if (next) worldInfoCache.set(next, structuredClone(baseline));
+            });
+            if (cleanupError) notify(uiText("로어북 파일은 변경됐지만 번역 기록 정리를 완료하지 못했습니다.") + ' ' + String(cleanupError.message || cleanupError), 'warning', true);
+            // Rename handled the links before deleting. For deletion, clear
+            // dangling links only after the host confirms the file is gone.
+            if (!next) {
+                try { await retargetLibraryNativeLinks(book, null, primaryAvatars, wasGlobal); }
+                catch (error) { notify(uiText("로어북은 삭제됐지만 일부 캐릭터 연결을 정리하지 못했습니다.") + ' ' + String(error.message || error), 'warning', true); }
+            }
+            removedImages = finishLibraryBookMetadata(settings, book, next);
+            translationFallbackLookup.invalidate(settings.translations);
+            state.tokenCache.delete(book);
+            state.tokenCacheTouched.delete(book);
+            try {
+                await saveSettings();
+                await verifyLibraryBookMetadataSaved(settings, book, next);
+                if (!next) for (const path of new Set(removedImages.map(safeLibraryUploadedPath).filter(Boolean))) {
+                    try { await deleteOwnedLibraryBookImage(path); }
+                    catch (error) { notify(uiText("이미지 삭제 실패: ") + String(error.message || error), 'warning', true); }
+                }
+            } catch (error) {
+                // Preserve the physical images if their settings cleanup could
+                // not be persisted; do not report a destructive success.
+                notify(uiText("로어북 파일은 변경됐지만 서재 정보 저장을 완료하지 못했습니다.") + ' ' + String(error.message || error), 'warning', true);
+            }
+            try {
+                await updateWorldInfoList();
+                if (next && wasGlobal) {
+                    const option = [...(document.getElementById('world_info')?.options || [])].find(item => item.textContent === next);
+                    if (option) {
+                        option.selected = true;
+                        jQuery('#world_info').trigger('change');
+                    }
+                }
+                syncConnectedWorldOptions();
+            }
+            catch (error) { notify(uiText("로어북 목록을 다시 불러와 주세요."), 'warning'); }
+        });
+        // Both old and new names are excluded from other Sloth write lanes.
+        if (next) await withSlothLorebookWriteLane(next, run);
+        else await run();
+    } catch (error) {
+        if (copiedOriginal && !originalRemoved)
+            throw new Error('이름 변경이 중단되었습니다. 기존 로어북과 새 복사본을 유지했습니다. ' + String(error?.message || error));
+        throw error;
+    } finally {
+        state.libraryBookChange = null;
+        --state.activeWorldDeletes;
+        if (!originalRemoved) affected.forEach(ui => { ui.flags.deleted = false; });
+    }
+}
+async function deleteOwnedLibraryBookImage(path) {
+    if (isOwnedLibraryEntryImage(path)) return deleteOwnedLibraryEntryImage(path);
+    if (!/^\/user\/images\/slb-cover-\d+-[a-z0-9]+\.(?:png|jpg|webp)$/i.test(path) || entryImageStillReferenced(path)) return false;
+    const response = await fetch('/api/images/delete', {
+        method: 'POST', headers: getRequestHeaders(), body: JSON.stringify({path:path.slice(1)}),
+    });
+    if (!response.ok && response.status !== 404) throw new Error('실리태번 이미지 파일을 삭제하지 못했습니다.');
+    return true;
 }
 
 function initStandaloneLibrary({ createStandaloneLibrary, LIBRARY_BOOK_TYPES, canonicalLibraryBookNames }) {
@@ -11783,6 +12014,8 @@ function initStandaloneLibrary({ createStandaloneLibrary, LIBRARY_BOOK_TYPES, ca
         saveTranslation: saveLibraryTranslation,
         saveTitle: saveLibraryTitle,
         deleteEntry: deleteLibraryEntry,
+        renameBook: (book, name) => changeLibraryBook(book, name),
+        deleteBook: book => changeLibraryBook(book),
         getEditSync: field => ({ toTranslation: getSettings().autoTranslateSource && (field === 'title' || getSettings().translateContent), toSource: getSettings().autoSyncToSource }),
         translateOne: (book, entry, options) => withLibraryEditSync(book, String(entry.uid),
             () => translateLibraryEntry(book, entry, options)),
@@ -11804,6 +12037,7 @@ function initStandaloneLibrary({ createStandaloneLibrary, LIBRARY_BOOK_TYPES, ca
         getTagOrder: () => getSettings().libraryTagOrder,
         setTagOrder: order => saveLibraryTagOrder(order),
         deleteGlobalTag: tag => deleteLibraryTag(tag),
+        renameGlobalTag: (tag, name) => renameLibraryTag(tag, name),
         getEntryImage: (book, entry) => libraryImagePath(book, entry.uid),
         getEntryImageMap: book => {
             const all = getSettings().libraryEntryImages;

@@ -128,18 +128,21 @@ test('hidden shelf and reader skip context scans; reappearing shelf refreshes ch
  const shelf=require('node:fs').readFileSync(require('node:path').join(__dirname,'../library-shelf.js'),'utf8');
  const functions=['isShelfVisible','updateShelfContext','refreshShelfContext'].map(n=>shelf.match(new RegExp('^    function '+n+'\\([^]*?^    }','m'))[0]);
  const api=new Function(`let characterName='',getCharacterName=()=>'',bookNames=['A'],linkedNames=new Set(['A']),shelfContextDirty=false,bookToneByName=new Map(),
-   deferredInitialShelf=false,minimized=true,currentBook='',renders=0,scans=0,names=['A'],links=new Set(['A']);
+   deferredInitialShelf=false,minimized=true,currentBook='',bookManagementSaving=false,renders=0,scans=0,names=['A'],links=new Set(['A']);
    const isOpen=()=>true,listBooks=()=>{scans++;return names;},linkedBooks=()=>links;
    function bookList(){renders++;shelfContextDirty=false;}
    `+functions.join('\n')+`
    return {refresh:refreshShelfContext,update(n,l){names=n;links=new Set(l);},
-     visible(v){minimized=!v;},reading(v){currentBook=v;},stats(){return [bookNames,[...linkedNames],renders,scans]}};`)();
+     visible(v){minimized=!v;},reading(v){currentBook=v;},changing(v){bookManagementSaving=v;},stats(){return [bookNames,[...linkedNames],renders,scans]}};`)();
  api.update(['A','B'],['B']);api.refresh();assert.deepEqual(api.stats(),[['A'],['A'],0,0]);
  api.visible(true);api.refresh();api.refresh();assert.deepEqual(api.stats(),[['A','B'],['B'],1,2]);
  api.reading('B');api.update(['A','B','C'],['C']);api.refresh();
  assert.deepEqual(api.stats(),[['A','B'],['B'],1,2]);
   api.reading('');api.refresh();api.refresh();
   assert.deepEqual(api.stats(),[['A','B','C'],['C'],2,4]);
+  api.changing(true);api.update(['A','C','D'],['C']);api.refresh();
+  assert.deepEqual(api.stats(),[['A','B','C'],['C'],2,4]);
+  api.changing(false);api.refresh();assert.deepEqual(api.stats(),[['A','C','D'],['C'],3,5]);
 });
 test('disable cancels work and flushes without invoking destructive reset',async()=>{
  const events=[],state={};

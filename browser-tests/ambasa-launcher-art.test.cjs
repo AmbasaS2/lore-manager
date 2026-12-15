@@ -49,7 +49,7 @@ test('Chromium: all four actual SVG launchers at phone and desktop widths, with 
       });
       window.libraryFixture.open();
       const picker=document.getElementById('slb-library-shelf-tag-select');
-      const option=picker.options[1];
+      const option=picker.options[2];
       const samples=['dark','light'].map(host=>{
         document.body.dataset.hostTheme=host;
         const style=getComputedStyle(picker),entry=getComputedStyle(option);
@@ -282,34 +282,32 @@ test('Chromium: shelf filter palettes, untagged/empty results, and reader classi
      async function checkShelf(active,expectedCount){
       const result=await page.evaluate(()=>{
        const q=s=>document.querySelector(s),body=q('.slb-library-body'),toolbar=q('.slb-library-shelf-toolbar');
-       const picker=q('#slb-library-shelf-tag-select'),all=q('[data-action="shelf-tag"][data-filter="all"]'),none=q('[data-action="shelf-tag"][data-filter="untagged"]');
-       const bounds=toolbar.getBoundingClientRect(),children=[all,none,picker,q('[data-action="shelf-search-toggle"]')];
-       return {samples:[all,none,picker,picker.options[1]].map(window.skinSample),active:[all,none].map(x=>x.classList.contains('is-active')),
+       const picker=q('#slb-library-shelf-tag-select');
+       const bounds=toolbar.getBoundingClientRect(),children=[picker,q('[data-action="shelf-search-toggle"]')];
+       return {samples:[picker,picker.options[1]].map(window.skinSample),active:picker.value,
         geometry:children.every(el=>{const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&r.left>=bounds.left-1&&r.right<=bounds.right+1&&r.bottom<=bounds.bottom+1;}),
         appearance:getComputedStyle(picker).appearance,bodyWidth:[body.scrollWidth,body.clientWidth],count:body.querySelectorAll('[data-action="select-book"]').length,scroll:body.scrollTop,
         empty:body.querySelector('.slb-library-shelf-empty')?.textContent,emptyInk:body.querySelector('.slb-library-shelf-empty')&&getComputedStyle(body.querySelector('.slb-library-shelf-empty')).color,
         bookReads:window.bookReads};
       });
-      assert.deepEqual(result.active,[active==='all',active==='untagged'],theme);
-      assert.deepEqual(result.samples[2], [...p.slice(0,3),scheme]);
-      assert.deepEqual(result.samples[3].slice(0,2),p.slice(0,2));
-      for(let i=0;i<2;i++)assert.deepEqual(result.samples[i].slice(0,2),result.active[i]?p.slice(3,5):p.slice(0,2),theme);
+      assert.equal(result.active,active==='all'?'':active==='tags'?'tag:Tag':active,theme);
+      assert.deepEqual(result.samples[0], [...p.slice(0,3),scheme]);
+      assert.deepEqual(result.samples[1].slice(0,2),p.slice(0,2));
       assert.ok(result.geometry,JSON.stringify({theme,width,result}));
       assert.equal(result.appearance,'auto');assert.ok(result.bodyWidth[0]<=result.bodyWidth[1]+1,JSON.stringify(result));
       assert.equal(result.count,expectedCount);assert.equal(result.scroll,0);assert.equal(result.bookReads,0);
       if(expectedCount===0){assert.ok(result.empty?.length>5);if(theme!=='antique')assert.equal(result.emptyInk,p[1]);}
      }
      await checkShelf('all',2);
-     await page.locator('[data-action="shelf-tag"][data-filter="untagged"]').click();
+     await pick.selectOption('untagged');
      await checkShelf('untagged',1);
      await pick.selectOption('tag:Tag');
      await checkShelf('tags',1);
-     const chip=await page.locator('[data-action="shelf-tag-chip"]').evaluate(el=>window.skinSample(el));
-     assert.deepEqual(chip.slice(0,2),p.slice(3,5));
+     assert.equal(await page.locator('[data-action="shelf-tag-chip"]').count(),0);
      await page.evaluate(()=>{window.tagMap.Untagged=['Tag'];});
-     await page.locator('[data-action="shelf-tag"][data-filter="untagged"]').click();
+     await pick.selectOption('untagged');
      await checkShelf('untagged',0);
-     await page.locator('[data-action="shelf-tag"][data-filter="all"]').click();
+     await pick.selectOption('');
      await checkShelf('all',2);
      await page.locator('[data-action="settings"]').click();
      const gearColors=await page.locator('#slb-library-settings-panel select').evaluateAll(els=>els.map(window.skinSample));
@@ -398,12 +396,13 @@ test('Chromium: book tag disclosure fits the whole reader header and remains cli
       });
       await summary.click();
       assert.ok(await panel.isVisible());
+      await page.waitForFunction(()=>Boolean(document.querySelector(".slb-library-book-tag-picker")?.style.left));
       const geometry=await page.evaluate(()=>{
        const q=s=>document.querySelector(s),picker=q('.slb-library-reader-book-tags .slb-library-book-tag-picker'),line=q('.slb-library-reader-bookline'),body=q('.slb-library-body'),frame=q('.slb-library-reader-frame'),shell=q('.slb-library-shell');
-       const r=picker.getBoundingClientRect(),lr=line.getBoundingClientRect(),br=body.getBoundingClientRect(),fr=frame.getBoundingClientRect(),sr=shell.getBoundingClientRect();
-       const buttons=[picker.querySelector('[data-action="favorite-book"]'),picker.querySelector('#slb-library-book-tag-input'),picker.querySelector('[data-action="book-tag-save"]'),...picker.querySelectorAll('[data-action="book-tag-suggest"]')];
+       const r=picker.getBoundingClientRect(),lr=line.getBoundingClientRect(),br=body.getBoundingClientRect(),fr=frame.getBoundingClientRect(),sr=shell.getBoundingClientRect(),trigger=picker.parentElement.querySelector('summary').getBoundingClientRect();
+       const buttons=[picker.querySelector('#slb-library-book-tag-input'),picker.querySelector('[data-action="book-tag-save"]'),...picker.querySelectorAll('[data-action="book-tag-suggest"]')];
        const controls=buttons.map(el=>{const b=el.getBoundingClientRect();const hit=document.elementFromPoint(b.left+b.width/2,b.top+b.height/2);return {action:el.dataset.action||el.id,fits:b.width>0&&b.left>=r.left-1&&b.right<=r.right+1&&b.top>=r.top-1&&b.bottom<=r.bottom+1,hit:hit===el||el.contains(hit)};});
-       return {width:r.width,withinHeader:r.left>=lr.left-1&&r.right<=lr.right+1&&r.top>=lr.bottom-1,withinFrame:r.left>=fr.left-1&&r.right<=fr.right+1,withinBody:r.left>=br.left-1&&r.right<=br.right+1&&r.bottom<=br.bottom+1,withinShell:r.left>=sr.left-1&&r.right<=sr.right+1&&r.bottom<=sr.bottom+1,controls,anchor:picker.offsetParent===line,stable:window.savedReader===q('.slb-library-reader-inner')&&window.savedTitleRect.height===lr.height,bookReads:window.bookReads};
+       return {width:r.width,withinHeader:r.left>=lr.left-1&&r.right<=lr.right+1&&Math.abs(r.top-trigger.bottom-3)<=2,withinFrame:r.left>=fr.left-1&&r.right<=fr.right+1,withinBody:r.left>=br.left-1&&r.right<=br.right+1&&r.bottom<=br.bottom+1,withinShell:r.left>=sr.left-1&&r.right<=sr.right+1&&r.bottom<=sr.bottom+1,controls,anchor:picker.offsetParent===picker.parentElement,stable:window.savedReader===q('.slb-library-reader-inner')&&window.savedTitleRect.height===lr.height,bookReads:window.bookReads};
       });
       assert.ok(geometry.anchor&&geometry.withinHeader&&geometry.withinFrame&&geometry.withinBody&&geometry.withinShell&&geometry.stable&&geometry.width>=100,JSON.stringify({theme,type,width,windowWidth,geometry}));
       assert.ok(geometry.controls.every(x=>x.fits&&x.hit),JSON.stringify({theme,type,width,windowWidth,geometry}));
@@ -420,7 +419,7 @@ test('Chromium: book tag disclosure fits the whole reader header and remains cli
      await page.waitForFunction(()=>window.tagWrites===1&&window.tagMap[window.bookName][0]==='Existing tag');
      const currentDetails=page.locator('.slb-library-reader-book-tags > details');
      if(!await currentDetails.evaluate(el=>el.open))await currentDetails.locator('summary').click();
-     await page.locator('[data-action="favorite-book"]').click();
+     await page.locator('[data-action="heading-favorite"]').click();
      await page.waitForFunction(()=>window.favoriteWrites===1&&window.favoriteBooks.length===1);
      assert.equal(await page.evaluate(()=>window.bookReads),1);
     }
