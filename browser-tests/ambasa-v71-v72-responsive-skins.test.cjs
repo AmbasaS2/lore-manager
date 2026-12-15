@@ -164,6 +164,7 @@ test('Chromium: current, all and favorite shelf tabs read metadata only and pres
             window.libraryFixture = window.createStandaloneLibrary({
                 document, listBooks:()=>['Linked','Only favorite','Other'],
                 linkedBooks:()=>new Set(['Linked']), getFavorites:()=>['Only favorite'],
+                getTagMap:()=>({Linked:['Shared'],'Only favorite':['Shared'],Other:['Other tag']}),
                 loadBook:async()=>{window.shelfCalls.loads++;}, loadTranslations:async()=>{window.shelfCalls.translations++;},
                 getTheme:()=> 'blackberry', getType:()=> 'general', getLinkedOnly:()=>true,
                 setLinkedOnly:async()=>{window.shelfCalls.saves++;}, notify:()=>{},
@@ -172,14 +173,33 @@ test('Chromium: current, all and favorite shelf tabs read metadata only and pres
         });
         const listed = () => page.locator('[data-action="select-book"]').evaluateAll(nodes => nodes.map(node => node.dataset.book));
         assert.deepEqual(await listed(),['Linked']);
-        for (const [scope, books] of [
-            ['all',['Only favorite','Linked','Other']], ['favorites',['Only favorite']], ['linked',['Linked']],
+        for (const [scope, books, active] of [
+            ['favorites',['Only favorite'],'favorites'],
+            ['favorites',['Linked'],'linked'],
+            ['all',['Only favorite','Linked','Other'],'all'],
+            ['favorites',['Only favorite'],'favorites'],
+            ['favorites',['Only favorite','Linked','Other'],'all'],
+            ['favorites',['Only favorite'],'favorites'],
+            ['linked',['Linked'],'linked'],
         ]) {
             const tab = page.locator('[data-action="shelf-scope"][data-filter="'+scope+'"]');
             await tab.click();
             assert.deepEqual(await listed(),books);
-            assert.equal(await tab.getAttribute('aria-pressed'),'true');
+            const activeTab = page.locator('[data-action="shelf-scope"][aria-pressed="true"]');
+            assert.equal(await activeTab.getAttribute('data-filter'),active);
+            assert.equal(await page.locator('[data-filter="favorites"] .fa-'+(active==='favorites'?'solid':'regular')+'.fa-star').count(),1);
         }
+        const tagSelect = page.locator('#slb-library-shelf-tag-select');
+        await tagSelect.selectOption('tag:Shared');
+        await page.locator('[data-filter="all"]').click();
+        assert.deepEqual(await listed(),['Only favorite','Linked']);
+        const star = page.locator('[data-action="shelf-scope"][data-filter="favorites"]');
+        await star.click();
+        assert.deepEqual(await listed(),['Only favorite']);
+        assert.equal(await tagSelect.inputValue(),'tag:Shared');
+        await star.click();
+        assert.deepEqual(await listed(),['Only favorite','Linked']);
+        assert.equal(await tagSelect.inputValue(),'tag:Shared');
         assert.deepEqual(await page.evaluate(()=>window.shelfCalls),{loads:0,translations:0,saves:0});
     } finally { await browser.close(); }
 });

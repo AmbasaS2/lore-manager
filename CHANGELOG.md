@@ -2,6 +2,12 @@
 
 Fork maintained by AmbasaS2, based on Lorebook Manager by foreverharibo-boop. See [NOTICE](NOTICE), [LICENSE](LICENSE), and [upstream README](docs/UPSTREAM_README.md).
 
+## 1.4.85-ambasa.151 (December 2026)
+
+- Group the shelf scope tabs, place the tag dropdown and compact Font Awesome favorite toggle next to them, and align the search field to the right (wrapping it only when space is limited).
+- Clicking the active favorite filter restores the previous shelf scope.
+- Keep the resize grip visually stable on hover.
+
 ## 1.4.85-ambasa.150 (December 2026)
 
 - Use a borderless empty or filled star for the shelf favorites filter.

@@ -36,12 +36,15 @@ test('each shelf theme supports context rename, confirmed delete, safe regular c
     const picker=p.locator('#slb-library-shelf-tag-select');
     const row=await p.locator('.slb-library-shelf-filter-row').evaluate(el=>{const controls=[...el.querySelectorAll('button, select')],r=el.getBoundingClientRect();return {labels:controls.map(x=>x.dataset.filter||'tag'),heights:controls.map(x=>x.getBoundingClientRect().height),tops:controls.map(x=>x.getBoundingClientRect().top),fits:controls.every(x=>{const b=x.getBoundingClientRect();return b.left>=r.left-1&&b.right<=r.right+1&&b.top>=r.top-1&&b.bottom<=r.bottom+1;})}});
     const favorite=p.locator('[data-action="shelf-scope"][data-filter="favorites"]');
-    assert.equal((await favorite.textContent()).trim(),'☆');assert.equal(await favorite.getAttribute('aria-label'),'즐겨찾기');
+    assert.equal(await favorite.locator('.fa-regular.fa-star').count(),1);assert.equal(await favorite.getAttribute('aria-label'),'즐겨찾기');
     assert.equal(await favorite.evaluate(e=>getComputedStyle(e).borderTopWidth),'0px');
-    await favorite.click();assert.equal((await favorite.textContent()).trim(),'★');
+    const starInk=await favorite.evaluate(e=>getComputedStyle(e).color);
+    await favorite.click();assert.equal(await favorite.locator('.fa-solid.fa-star').count(),1);
+    assert.equal(await favorite.evaluate(e=>getComputedStyle(e).color),starInk,'filled and empty stars retain the same readable ink');
+    assert.equal(await favorite.evaluate(e=>getComputedStyle(e).backgroundColor),'rgba(0, 0, 0, 0)');
     assert.equal(await p.locator('[data-action="select-book"]').count(),1);
     await p.locator('[data-action="shelf-scope"][data-filter="all"]').click();
-    assert.deepEqual(row.labels,['all','linked','favorites','tag']);assert.ok(row.fits);assert.equal(new Set(row.heights).size,1,'same height across buttons/select');assert.equal(new Set(row.tops).size,1,'same baseline across buttons/select');
+    assert.deepEqual(row.labels,['all','linked','tag','favorites']);assert.ok(row.fits);assert.equal(new Set(row.heights).size,1,'same height across buttons/select');assert.equal(new Set(row.tops).size,1,'same baseline across buttons/select');
     assert.deepEqual(await picker.locator('option').evaluateAll(o=>o.map(x=>[x.value,x.textContent])),[['','태그 선택'],['untagged','미분류'],['tag:Beta','Beta'],['tag:Alpha','Alpha']]);
     await picker.selectOption('untagged');assert.equal(await p.locator('[data-action="select-book"]').count(),1);
     await picker.selectOption('');assert.equal(await p.locator('[data-action="select-book"]').count(),3);
