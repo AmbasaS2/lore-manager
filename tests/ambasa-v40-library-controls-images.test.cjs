@@ -99,7 +99,7 @@ test('opened book tags are collapsed to saved names or 미분류; expanded input
    assert.equal(f.w.document.querySelector('[data-action="book-tag-save"]').disabled,false);
    f.click('[data-action="entry"][data-uid="10"]');
    assert.equal(f.w.document.querySelector('#slb-library-book-tag-input').value,'기억, 우정');
-   assert.equal(f.w.document.querySelector('details.slb-library-book-meta').open,true);
+   assert.equal(f.w.document.querySelector('details.slb-library-book-meta').open,false);
    assert.equal(f.stats().metadataSaves,0);
  }finally{f.dom.window.close()}
 });

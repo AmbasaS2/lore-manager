@@ -47,7 +47,7 @@ function slothToastTitle(detail = '') {
 
 const EXTENSION_NAME = 'simple-lorebook';
 const translationFallbackLookup = createTranslationFallbackLookup();
-const VERSION = '1.4.85-ambasa.146';
+const VERSION = '1.4.85-ambasa.147';
 const verifiedWorldSaver = createVerifiedWorldSaver({
     read: readServerLorebookForSave,
     list: readServerLorebookNamesForSave,
@@ -145,6 +145,7 @@ const DEFAULT_SETTINGS = Object.freeze({
     managerMode: MANAGER_MODE_STANDARD,
     libraryBookTypes: {},
     libraryBookTags: {},
+    libraryTagOrder: [],
     libraryEntryImages: {},
     libraryBookCovers: {},
     libraryTheme: 'mac',
@@ -429,6 +430,7 @@ function getSettings() {
         || Array.isArray(settings.libraryBookTypes)) settings.libraryBookTypes = {};
     if (!settings.libraryBookTags || typeof settings.libraryBookTags !== 'object'
         || Array.isArray(settings.libraryBookTags)) settings.libraryBookTags = {};
+    if (!Array.isArray(settings.libraryTagOrder)) settings.libraryTagOrder = [];
     if (!settings.libraryEntryImages || typeof settings.libraryEntryImages !== 'object'
         || Array.isArray(settings.libraryEntryImages)) settings.libraryEntryImages = {};
     if (!settings.libraryBookCovers || typeof settings.libraryBookCovers !== 'object'
@@ -11108,6 +11110,135 @@ async function saveLibraryInjection(book, original, mode) {
     }));
 }
 
+// Titles are metadata, not body text. Never replace the body translation or
+// its synchronization baseline when the user edits just the title.
+async function writeLibraryTitle(book, uid, original, nextTitle, beforeCommit = null) {
+    return withSlothLorebookWriteLane(book, async () => {
+        const baseline = await verifiedWorldSaver.prepare(book);
+        const fresh = structuredClone(baseline);
+        const entry = findLibraryEntry(fresh, uid);
+        if (!entry || String(entry.uid) !== String(uid) || String(entry.comment ?? '') !== original) {
+            throw new Error('다른 화면에서 원문 제목이 변경되었습니다. 최신 내용을 확인한 뒤 다시 수정하세요.');
+        }
+        if (beforeCommit) await beforeCommit();
+        if (entry.comment === nextTitle) return fresh;
+        entry.comment = nextTitle;
+        setWIOriginalDataValue(fresh, entry.uid, 'comment', nextTitle);
+        return verifiedWorldSaver.commit(book, fresh, baseline);
+    });
+}
+
+async function saveLibraryTitle(book, entry, kind, nextTitle, originalTitle) {
+    const uid = String(entry.uid);
+    return withLibraryEditSync(book, uid, async () => {
+        const source = String(entry.comment ?? '');
+        if (kind === 'source') {
+            const auto = getSettings().autoTranslateSource;
+            let context, preparationError;
+            if (auto) {
+                try { context = await prepareLibraryTranslation(book, uid); }
+                catch (error) { preparationError = error; }
+            }
+            const fresh = await writeLibraryTitle(book, uid, originalTitle, nextTitle);
+            if (auto && getSettings().autoTranslateSource) {
+                try {
+                    if (preparationError) throw preparationError;
+                    assertLibraryTranslationCurrent(book, uid, context, 'autoTranslateSource');
+                    const translated = nextTitle.trim()
+                        ? await translateText(nextTitle, context.pair.translationLanguage, null, {
+                            field: 'comment', reference: String(entry.content ?? ''), requireVerified: true,
+                        }) : '';
+                    if (nextTitle.trim() && !translated?.trim()) throw new Error('번역 결과가 비어 있어 기존 번역을 유지했습니다.');
+                    const live = findLibraryEntry(await loadWorldInfo(book), uid);
+                    const disk = findLibraryEntry(await readServerLorebookForSave(book), uid);
+                    if (!live || !disk || String(live.comment ?? '') !== nextTitle || String(disk.comment ?? '') !== nextTitle)
+                        throw new Error('번역 중 원문이 변경되어 새 결과를 저장하지 않았습니다.');
+                    assertLibraryTranslationCurrent(book, uid, context, 'autoTranslateSource');
+                    saveMetadataTranslations(book, uid, context.pair, { comment: nextTitle }, { comment: translated });
+                    await translationFiles.flushBook(book);
+                } catch (error) { warnLibrarySync(error); }
+            }
+            return fresh;
+        }
+
+        const context = await prepareLibraryTranslation(book, uid);
+        const old = context.record?.language === context.pair.translationLanguage
+            && context.record.fields?.comment?.source === source ? String(context.record.fields.comment.text ?? '') : '';
+        if (old !== originalTitle) throw new Error('다른 화면에서 번역 제목이 변경되어 덮어쓰지 않았습니다.');
+        const live = findLibraryEntry(await loadWorldInfo(book), uid);
+        const disk = findLibraryEntry(await readServerLorebookForSave(book), uid);
+        if (!live || !disk || String(live.comment ?? '') !== source || String(disk.comment ?? '') !== source)
+            throw new Error('원문이 변경되었습니다. 번역 편집을 다시 여세요.');
+        assertLibraryTranslationCurrent(book, uid, context);
+        saveMetadataTranslations(book, uid, context.pair, { comment: source }, { comment: nextTitle });
+        context.record = getSettings().translations[translationKey(book, uid)];
+        await translationFiles.flushBook(book);
+        if (!getSettings().autoSyncToSource) return;
+        try {
+            assertLibraryTranslationCurrent(book, uid, context, 'autoSyncToSource');
+            const revised = nextTitle.trim()
+                ? await translateText(nextTitle, context.pair.sourceLanguage, null, {
+                    field: 'comment', reference: String(entry.content ?? ''), requireVerified: true,
+                }) : '';
+            if (nextTitle.trim() && !revised?.trim()) throw new Error('번역 결과가 비어 있어 원문을 유지했습니다.');
+            const updated = await writeLibraryTitle(book, uid, source, revised,
+                () => assertLibraryTranslationCurrent(book, uid, context, 'autoSyncToSource'));
+            assertLibraryTranslationCurrent(book, uid, context);
+            saveMetadataTranslations(book, uid, context.pair, { comment: revised }, { comment: nextTitle });
+            await translationFiles.flushBook(book);
+            return revised !== source ? updated : undefined;
+        } catch (error) { warnLibrarySync(error); }
+    });
+}
+
+async function deleteLibraryEntry(book, original) {
+    const uid = String(original.uid);
+    if (state.bulkTranslation?.book === book) throw new Error('이 로어북의 일괄 번역이 완료된 후 다시 시도하세요.');
+    return withLibraryEditSync(book, uid, async () => {
+        const context = await prepareLibraryTranslation(book, uid);
+        state.activeWorldDeletes = (state.activeWorldDeletes || 0) + 1;
+        try {
+            const fresh = await withSlothLorebookWriteLane(book, async () => {
+                const baseline = await verifiedWorldSaver.prepare(book, { cacheMatches: matchesInjectionCache });
+                const matches = Object.entries(baseline.entries).filter(([, item]) => String(item?.uid) === uid);
+                if (matches.length !== 1 || !matchesInjectionEntry(original, matches[0][1]))
+                    throw new Error('다른 화면에서 로어북이 변경되었습니다. 저장하지 않았습니다. 변경 사항을 확인하고 다시 열어주세요.');
+                assertLibraryTranslationCurrent(book, uid, context);
+                if (state.bulkTranslation?.book === book) throw new Error('이 로어북의 일괄 번역이 완료된 후 다시 시도하세요.');
+                const data = structuredClone(baseline);
+                const affected = book === currentBookName() ? renderedEntries().filter(row => getUid(row) === uid)
+                    .map(row => row.querySelector('.world_entry_edit')?.slbTranslationUI).filter(Boolean) : [];
+                affected.forEach(ui => { ui.flags.deleted = true; });
+                const timerKey = book + ':' + uid;
+                for (const timers of [state.sourceTimers, state.translationTimers]) {
+                    clearTimeout(timers.get(timerKey));
+                    timers.delete(timerKey);
+                }
+                delete data.entries[matches[0][0]];
+                deleteWIOriginalDataValue(data, uid);
+                try { return await verifiedWorldSaver.commit(book, data, baseline, matchesInjectionCache); }
+                catch (error) { affected.forEach(ui => { ui.flags.deleted = false; }); throw error; }
+            });
+            // The verified original deletion is already committed: an auxiliary
+            // cleanup failure is reported without pretending the entry survived.
+            try {
+                const settings = getSettings(), key = translationKey(book, uid);
+                delete settings.translations[key];
+                delete settings.entryLanguagePairs[key];
+                translationFallbackLookup.invalidate(settings.translations);
+                saveBookTranslations(book);
+                await translationFiles.flushBook(book);
+            } catch (error) {
+                notify(uiText("원문 항목은 삭제되었지만 번역 기록 정리를 완료하지 못했습니다.") + ' ' + String(error?.message || error), 'warning', true);
+            }
+            // A deleted entry has no future UID mapping to its reference image.
+            try { if (libraryImagePath(book, uid)) await removeLibraryEntryImage(book, { uid }); }
+            catch (error) { notify(uiText("이미지 삭제 실패: ") + String(error?.message || error), 'warning', true); }
+            return fresh;
+        } finally { state.activeWorldDeletes--; }
+    });
+}
+
 async function saveLibraryOriginal(book, uid, original, nextContent) {
     return withLibraryEditSync(book, uid, async () => {
         const auto = original !== nextContent && nextContent.trim()
@@ -11485,10 +11616,59 @@ async function uploadLibraryImageFile(file, { cover = false } = {}) {
     return path;
 }
 
+// Only delete images generated by this extension for entry attachments.
+ // A manually restored/shared image or a book cover must not be destroyed.
+function isOwnedLibraryEntryImage(path) {
+    return /^\/user\/images\/slb-lore-\d+-[a-z0-9]+\.(?:png|jpg|webp|gif)$/i.test(path);
+}
+function entryImageStillReferenced(path) {
+    const settings = getSettings();
+    return Object.values(settings.libraryEntryImages || {}).some(group =>
+        group && Object.values(group).some(value => safeLibraryUploadedPath(value) === path))
+        || Object.values(settings.libraryBookCovers || {}).some(value => safeLibraryUploadedPath(value) === path);
+}
+async function deleteOwnedLibraryEntryImage(path) {
+    path = safeLibraryUploadedPath(path);
+    if (!isOwnedLibraryEntryImage(path) || entryImageStillReferenced(path)) return false;
+    const response = await fetch('/api/images/delete', {
+        method: 'POST', headers: getRequestHeaders(),
+        body: JSON.stringify({ path: path.slice(1) }),
+    });
+    if (!response.ok && response.status !== 404) throw new Error('실리태번 이미지 파일을 삭제하지 못했습니다.');
+    return true;
+}
 async function uploadLibraryEntryImage(book, entry, file) {
+    const old = safeLibraryUploadedPath(libraryImagePath(book, entry.uid));
     const path = await uploadLibraryImageFile(file);
-    await saveLibraryEntryImagePath(book, entry.uid, path);
+    try {
+        if (safeLibraryUploadedPath(libraryImagePath(book, entry.uid)) !== old)
+            throw new Error('다른 화면에서 이미지가 변경되었습니다.');
+        await saveLibraryEntryImagePath(book, entry.uid, path);
+    } catch (error) {
+        // Preserve the existing image if the replacement was not committed.
+        try { await deleteOwnedLibraryEntryImage(path); } catch { /* original error is decisive */ }
+        throw error;
+    }
+    if (old && old !== path) {
+        try {
+            if (!await deleteOwnedLibraryEntryImage(old))
+                notify(uiText("기존 이미지는 다른 곳에서 사용 중이거나 직접 업로드한 파일이 아니어서 유지했습니다."), 'warning', true);
+        } catch (error) { notify(uiText("새 이미지는 저장했지만 기존 이미지 파일은 삭제하지 못했습니다."), 'warning', true); }
+    }
     return path;
+}
+async function removeLibraryEntryImage(book, entry) {
+    const old = safeLibraryUploadedPath(libraryImagePath(book, entry.uid));
+    if (!old) return;
+    await saveLibraryEntryImagePath(book, entry.uid, '');
+    try {
+        if (!await deleteOwnedLibraryEntryImage(old))
+            notify(uiText("기존 이미지는 다른 곳에서 사용 중이거나 직접 업로드한 파일이 아니어서 유지했습니다."), 'warning', true);
+    } catch (error) {
+        // A failed delete must not falsely report a removed image or orphan it.
+        if (!libraryImagePath(book, entry.uid)) await saveLibraryEntryImagePath(book, entry.uid, old);
+        throw error;
+    }
 }
 
 // Book covers are shelf metadata only, unrelated to entry-image metadata,
@@ -11542,6 +11722,25 @@ function renderLibraryReadingMarkdown(target, content) {
     });
 }
 
+async function saveLibraryTagOrder(order) {
+    const settings = getSettings();
+    const previous = settings.libraryTagOrder;
+    const known = new Set(Object.values(settings.libraryBookTags).flatMap(value =>
+        Array.isArray(value) ? value.filter(tag => typeof tag === 'string').map(tag => tag.trim()).filter(Boolean) : []));
+    const next = [...new Set(order.filter(tag => known.delete(tag))), ...known];
+    settings.libraryTagOrder = next;
+    try { await saveSettings(); } catch (error) { settings.libraryTagOrder = previous; throw error; }
+}
+async function deleteLibraryTag(tag) {
+    const settings = getSettings(), previous = settings.libraryBookTags, order = settings.libraryTagOrder;
+    const next = Object.fromEntries(Object.entries(previous).map(([book, tags]) => [book,
+        Array.isArray(tags) ? tags.filter(value => typeof value !== 'string' || value.trim() !== tag) : tags]));
+    settings.libraryBookTags = next;
+    settings.libraryTagOrder = order.filter(value => value !== tag);
+    try { await saveSettings(); }
+    catch (error) { settings.libraryBookTags = previous; settings.libraryTagOrder = order; throw error; }
+}
+
 function initStandaloneLibrary({ createStandaloneLibrary, LIBRARY_BOOK_TYPES, canonicalLibraryBookNames }) {
     if (standaloneLibrary) return standaloneLibrary;
     const pendingBookReads = new Map();
@@ -11582,6 +11781,9 @@ function initStandaloneLibrary({ createStandaloneLibrary, LIBRARY_BOOK_TYPES, ca
         saveInjection: saveLibraryInjection,
         openGuide: () => openQuickGuide('shelf'),
         saveTranslation: saveLibraryTranslation,
+        saveTitle: saveLibraryTitle,
+        deleteEntry: deleteLibraryEntry,
+        getEditSync: field => ({ toTranslation: getSettings().autoTranslateSource && (field === 'title' || getSettings().translateContent), toSource: getSettings().autoSyncToSource }),
         translateOne: (book, entry, options) => withLibraryEditSync(book, String(entry.uid),
             () => translateLibraryEntry(book, entry, options)),
         autoTranslateOne: autoTranslateLibraryOpen,
@@ -11599,13 +11801,16 @@ function initStandaloneLibrary({ createStandaloneLibrary, LIBRARY_BOOK_TYPES, ca
             return Object.hasOwn(all, book) ? all[book] : [];
         },
         getTagMap: () => getSettings().libraryBookTags,
+        getTagOrder: () => getSettings().libraryTagOrder,
+        setTagOrder: order => saveLibraryTagOrder(order),
+        deleteGlobalTag: tag => deleteLibraryTag(tag),
         getEntryImage: (book, entry) => libraryImagePath(book, entry.uid),
         getEntryImageMap: book => {
             const all = getSettings().libraryEntryImages;
             return Object.hasOwn(all, book) ? all[book] : null;
         },
         uploadEntryImage: uploadLibraryEntryImage,
-        removeEntryImage: (book, entry) => saveLibraryEntryImagePath(book, entry.uid, ''),
+        removeEntryImage: removeLibraryEntryImage,
         getBookCover: libraryBookCoverPath,
         getBookCoverMap: () => getSettings().libraryBookCovers,
         uploadBookCover: uploadLibraryBookCover,

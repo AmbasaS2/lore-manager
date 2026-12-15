@@ -54,7 +54,7 @@ for (const type of ['memory', 'world', 'people']) {
                 const toggle = f.q('[data-action="' + type + '-toc-toggle"]');
                 const caption = f.q('.slb-library-toc-label');
                 assert.ok(toggle && caption, theme);
-                assert.equal(caption.textContent, 'CONTENTS · 목차');
+                assert.equal(caption.textContent, type === 'people' ? '인물 목록' : 'CONTENTS · 목차');
                 assert.equal(caption.parentElement, toggle, 'caption & chevron are one button');
                 assert.equal(f.win.document.querySelectorAll('.slb-library-toc-heading').length, 1,
                     'exactly one real TOC heading');
@@ -79,11 +79,11 @@ for (const type of ['memory', 'world', 'people']) {
         }
     });
 }
-test('person directory-only mode retains its one CONTENTS title without a hide button', async () => {
+test('person directory-only mode omits the redundant heading and hide button', async () => {
     const f = await fixture('mac', 'people');
     try {
         f.lib.open(); f.click('[data-action="select-book"]'); await tick();
-        assert.equal(f.q('.slb-library-toc-label').textContent, 'CONTENTS · 목차');
+        assert.equal(f.q('.slb-library-toc-label'), null);
         assert.equal(f.q('[data-action="people-toc-toggle"]'), null);
         assert.equal(f.q('#slb-library-people-contents').hidden, false);
         assert.equal(f.writes(), 0);

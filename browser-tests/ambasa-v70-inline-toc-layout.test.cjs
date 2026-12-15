@@ -70,7 +70,7 @@ test('Chromium 4 themes x 3 modes x 3 viewports: one inline TOC toggle survives 
      assert.ok(outcome.collapsed&&outcome.hidden&&outcome.sameArticle&&outcome.activeHeader&&outcome.inBounds,msg);
      assert.equal(outcome.count,1,msg);
      assert.equal(outcome.noBookToggle,true,msg);
-     assert.equal(outcome.caption,'CONTENTS · 목차',msg);
+     assert.equal(outcome.caption,type === 'people' ? '인물 목록' : 'CONTENTS · 목차',msg);
      count++;
     }
    }
