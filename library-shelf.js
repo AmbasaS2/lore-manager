@@ -3398,7 +3398,7 @@ export function createStandaloneLibrary({
             const actions = element(doc, 'span', 'slb-library-edit-actions');
             actions.append(button(doc, 'slb-library-save', uiText("저장"), 'save-edit', uid),
                 button(doc, '', uiText("취소"), 'cancel-edit', uid));
-            span.append(element(doc, 'small', 'slb-library-title-edit-hint', label + '\n' + editSyncHint(edit.kind, 'title')), input, actions);
+            span.append(input, actions);
             edit.textarea = input;
         } else {
             span.dataset.action = 'edit-title';

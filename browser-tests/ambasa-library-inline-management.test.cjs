@@ -77,6 +77,8 @@ test('four reader skins: compact edit buttons, legible save, title edit and corr
     const input=page.locator('.slb-library-editor-title');
     await input.fill('수정 제목');
     assert.equal(await input.getAttribute('aria-label'),'번역 제목 수정');
+    assert.deepEqual(await page.locator('.slb-library-title-edit').evaluate(node=>[...node.children].map(el=>el.tagName)),['INPUT','SPAN']);
+    assert.equal(await page.locator('.slb-library-title-edit').textContent(),'저장취소');
     await page.locator('.slb-library-title-edit [data-action="save-edit"]').click();
     await page.waitForFunction(()=>window.calls.length===1);
     await page.waitForSelector('h3 [data-action="edit-title"]');
@@ -84,6 +86,8 @@ test('four reader skins: compact edit buttons, legible save, title edit and corr
     await detail.locator('[data-action="toggle-view"]').click();
     await page.locator('h3 [data-action="edit-title"]').first().click();
     assert.equal(await input.getAttribute('aria-label'),'원문 제목 수정');
+    assert.deepEqual(await page.locator('.slb-library-title-edit').evaluate(node=>[...node.children].map(el=>el.tagName)),['INPUT','SPAN']);
+    assert.equal(await page.locator('.slb-library-title-edit').textContent(),'저장취소');
     await input.fill('Revised title');
     await input.press('Enter');
     await page.waitForFunction(()=>window.calls.length===2);
