@@ -9819,3 +9819,33 @@
         --slb-ebook-cover-width: 78px;
     }
 }
+
+/* The quick guide is an inline help icon, not a regular settings button. */
+#slb-library-overlay .slb-library-settings-panel .slb-library-settings-title {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+#slb-library-overlay[data-library-theme] .slb-library-settings-panel .slb-library-settings-title button[data-action="quick-guide"] {
+    display: inline-grid !important;
+    place-items: center;
+    box-sizing: border-box;
+    flex: 0 0 26px;
+    width: 26px !important;
+    min-width: 26px !important;
+    height: 26px !important;
+    min-height: 26px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    color: var(--ll-ink) !important;
+    font-size: 13px !important;
+    line-height: 1 !important;
+    cursor: pointer;
+}
+#slb-library-overlay[data-library-theme] .slb-library-settings-panel .slb-library-settings-title button[data-action="quick-guide"]:focus-visible {
+    outline: 1px solid currentColor !important;
+    outline-offset: -2px;
+}

@@ -15,7 +15,7 @@ async function setup(page,theme,customBooks=null){
   window.lib=window.createStandaloneLibrary({
    document,listBooks:()=>books,linkedBooks:()=>new Set(books),getTheme:()=>theme,getType:()=> 'general',
    loadBook:async b=>{window.operations.push(['read',b]);return {entries:{1:{uid:1,comment:'Entry',content:'Body'}}}},
-   loadTranslations:async()=>{},translationFor:()=>({}),saveTranslation:async()=>{},saveContent:async()=>{},translateOne:async()=>{},openAdvanced:()=>{},
+   loadTranslations:async()=>{},translationFor:()=>({}),saveTranslation:async()=>{},saveContent:async()=>{},translateOne:async()=>{},openAdvanced:()=>{},openGuide:()=>window.operations.push(["guide"]),
    getLinkedOnly:()=>false,getTags:b=>tags[b]||[],getTagMap:()=>tags,getTagOrder:()=>order,setTagOrder:async v=>order=v,deleteGlobalTag:async()=>{},
    getFavorites:()=>favorites,getRecent:()=>null,setFavorites:async f=>favorites=f,
    renameBook:async (old,next)=>{window.operations.push(['rename',old,next]);books[books.indexOf(old)]=next;tags[next]=tags[old];delete tags[old];favorites=favorites.map(b=>b===old?next:b);window.lib.refreshShelfContext();if(window.holdBookChange)await new Promise(resolve=>window.finishBookChange=resolve)},
@@ -142,6 +142,32 @@ test('ebook shelf captions are centered under the actual cover footprint at all 
      assert.ok(Math.abs(l.artWidth-l.captionWidth)<0.5&&Math.abs(l.artLeft-l.captionLeft)<0.5,JSON.stringify(l));
      assert.equal(l.align,'center');assert.ok(l.top>=l.bottom);assert.ok(l.overflow<=1,JSON.stringify(l));
     }
+   }finally{await p.close()}
+  }
+ }finally{await b.close()}
+});
+
+test('the shelf settings guide stays an unframed inline icon and still opens on click',async()=>{
+ const b=await chromium.launch({headless:true});
+ try{
+  for(const width of [320,820])for(const theme of ['mac','blackberry','ebook','antique']){
+   const p=await b.newPage({viewport:{width,height:820}});
+   try{
+    await setup(p,theme);
+    // Simulate a host skin that assigns the same border & minimum size to every button.
+    await p.addStyleTag({content:'body button{border:2px solid red!important;background:#eee!important;min-height:34px!important;box-shadow:0 2px 4px red!important}'});
+    const guide=p.locator('[data-action="quick-guide"]');
+    assert.equal(await guide.isVisible(),false);
+    await p.locator('[data-action="settings"]').click();
+    const g=await guide.evaluate(e=>{
+     const style=getComputedStyle(e),r=e.getBoundingClientRect(),h=e.parentElement.getBoundingClientRect(),i=e.querySelector('i');
+     return {border:style.borderTopWidth,background:style.backgroundColor,shadow:style.boxShadow,width:r.width,height:r.height,offset:Math.abs((r.top+r.bottom-h.top-h.bottom)/2),inside:r.right<=h.right,iconSize:i?getComputedStyle(i).fontSize:null};
+    });
+    assert.equal(g.border,'0px');assert.equal(g.background,'rgba(0, 0, 0, 0)');assert.equal(g.shadow,'none');
+    assert.equal(g.width,26);assert.equal(g.height,26);assert.ok(g.inside&&g.offset<=1,JSON.stringify(g));
+    assert.ok(g.iconSize&&parseFloat(g.iconSize)<=14,JSON.stringify(g));
+    await guide.click();assert.deepEqual(await p.evaluate(()=>window.operations),[['guide']]);
+    await p.locator('[data-action="settings"]').click();assert.equal(await guide.isVisible(),false);
    }finally{await p.close()}
   }
  }finally{await b.close()}
