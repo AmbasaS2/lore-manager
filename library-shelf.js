@@ -2055,6 +2055,7 @@ export function createStandaloneLibrary({
                 saving = editor.saving = bookManagementSaving = false;
                 input.disabled = cancel.disabled = false;
                 save.disabled = !input.value.trim() || input.value.trim() === book;
+                if (coverEditor === editor && shelfContextDirty) refreshShelfContext();
             }
         });
         backdrop.addEventListener('click', event => { if (event.target === backdrop) dismissCoverEditor(); });
@@ -5215,6 +5216,10 @@ export function createStandaloneLibrary({
     }
     function refreshShelfContext() {
         if (!isShelfVisible()) return;
+        // Native list changes also fire while a verified copy/delete is in
+        // progress. Do not expose intermediate shelf contents as a finished
+        // operation; refreshManagedShelf publishes them at completion.
+        if (bookManagementSaving) { shelfContextDirty = true; return; }
         updateShelfContext();
         if (shelfContextDirty) bookList();
     }

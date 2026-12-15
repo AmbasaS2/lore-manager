@@ -9760,7 +9760,7 @@
     text-overflow: ellipsis;
 }
 #slb-library-overlay[data-library-theme] .slb-library-body[data-type="books"] .slb-library-shelf-filter-row .slb-library-tagbar {
-    flex: 0 1 100px;
+    flex: 0 1 80px;
     min-width: 66px;
     width: auto;
 }

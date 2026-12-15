@@ -18,8 +18,8 @@ async function setup(page,theme){
    loadTranslations:async()=>{},translationFor:()=>({}),saveTranslation:async()=>{},saveContent:async()=>{},translateOne:async()=>{},openAdvanced:()=>{},
    getLinkedOnly:()=>false,getTags:b=>tags[b]||[],getTagMap:()=>tags,getTagOrder:()=>order,setTagOrder:async v=>order=v,deleteGlobalTag:async()=>{},
    getFavorites:()=>favorites,getRecent:()=>null,setFavorites:async f=>favorites=f,
-   renameBook:async (old,next)=>{window.operations.push(['rename',old,next]);books[books.indexOf(old)]=next;tags[next]=tags[old];delete tags[old];favorites=favorites.map(b=>b===old?next:b)},
-   deleteBook:async b=>{window.operations.push(['delete',b]);books.splice(books.indexOf(b),1);delete tags[b];favorites=favorites.filter(x=>x!==b)},
+   renameBook:async (old,next)=>{window.operations.push(['rename',old,next]);books[books.indexOf(old)]=next;tags[next]=tags[old];delete tags[old];favorites=favorites.map(b=>b===old?next:b);window.lib.refreshShelfContext();if(window.holdBookChange)await new Promise(resolve=>window.finishBookChange=resolve)},
+   deleteBook:async b=>{window.operations.push(['delete',b]);books.splice(books.indexOf(b),1);delete tags[b];favorites=favorites.filter(x=>x!==b);window.lib.refreshShelfContext();if(window.holdBookChange)await new Promise(resolve=>window.finishBookChange=resolve)},
    renameGlobalTag:async (old,next)=>{order=order.map(t=>t===old?next:t);tags=Object.fromEntries(Object.entries(tags).map(([b,ts])=>[b,ts.map(t=>t===old?next:t)]));window.operations.push(['tag',old,next])},
    notify:()=>{}
   });window.lib.open();
@@ -45,13 +45,23 @@ test('each shelf theme supports context rename, confirmed delete, safe regular c
     assert.ok(await menu.evaluate(el=>{const r=el.getBoundingClientRect(),s=el.closest('.slb-library-shell').getBoundingClientRect();return r.left>=s.left&&r.right<=s.right&&r.top>=s.top&&r.bottom<=s.bottom}));
     await menu.locator('[data-action="book-rename"]').click();
     await p.locator('#slb-library-book-name').fill('Renamed');
+    await p.evaluate(()=>window.holdBookChange=true);
     await p.locator('[data-action="book-rename-save"]').click();
-    const renamed=p.locator('[data-action="select-book"][data-book="Renamed"]');await renamed.waitFor();
+    const renamed=p.locator('[data-action="select-book"][data-book="Renamed"]');
+    await p.waitForFunction(()=>typeof window.finishBookChange==='function');
+    assert.equal(await renamed.count(),0,'intermediate native copy must stay hidden');
+    assert.equal(await first.count(),1);
+    await p.evaluate(()=>{window.finishBookChange();window.finishBookChange=null});
+    await renamed.waitFor();
     assert.equal(await first.count(),0);assert.deepEqual(await p.evaluate(()=>window.operations),[['rename','First','Renamed']]);
     await renamed.click({button:'right'});await menu.locator('[data-action="book-delete"]').click();
     await p.locator('[data-action="confirm-cancel"]').click();assert.equal(await renamed.count(),1);
     await renamed.click({button:'right'});await menu.locator('[data-action="book-delete"]').click();
-    await p.locator('[data-action="confirm-accept"]').click();await renamed.waitFor({state:'detached'});
+    await p.locator('[data-action="confirm-accept"]').click();
+    await p.waitForFunction(()=>typeof window.finishBookChange==='function');
+    assert.equal(await renamed.count(),1,'keep shelf stable during delete cleanup');
+    await p.evaluate(()=>{window.finishBookChange();window.finishBookChange=null;window.holdBookChange=false});
+    await renamed.waitFor({state:'detached'});
     assert.deepEqual(await p.evaluate(()=>window.operations),[['rename','First','Renamed'],['delete','Renamed']]);
     await p.locator('[data-action="select-book"][data-book="Second"]').click();
     assert.equal(await p.locator('.slb-library-reader-frame').count(),1);

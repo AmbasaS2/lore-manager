@@ -520,6 +520,9 @@ try{
      await page.locator('#slb-library-book-name').fill(renamedBook);
      await page.locator('[data-action="book-rename-save"]').click();
      const newCover=page.locator('[data-action="select-book"][data-book="'+renamedBook+'"]');
+     const renameDialog=page.locator('.slb-library-book-rename-dialog');
+     try { await renameDialog.waitFor({state:'detached',timeout:20000}); }
+     catch (error) { throw Error('Rename did not complete: '+await renameDialog.locator('[role="status"]').textContent(),{cause:error}); }
      await newCover.waitFor({state:'visible',timeout:20000});
      assert.deepEqual(readBook(renamedBook),originalShelf);
      assert.equal(fs.existsSync(bookPath(shelfBook)),false);
