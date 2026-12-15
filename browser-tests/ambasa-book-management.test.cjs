@@ -5,11 +5,11 @@ const {readFileSync}=require('node:fs');
 const {join}=require('node:path');
 const css=readFileSync(join(__dirname,'../library-shelf.css'),'utf8');
 const library=require('./library-fixture-script.cjs').libraryFixtureScript();
-async function setup(page,theme){
+async function setup(page,theme,customBooks=null){
  await page.setContent('<!doctype html><html><body></body></html>');
  await page.addStyleTag({content:css});await page.addScriptTag({content:library});
- await page.evaluate(theme=>{
-  const books=['First','Second','Untitled'];
+ await page.evaluate(({theme,customBooks})=>{
+  const books=customBooks||['First','Second','Untitled'];
   let tags={First:['Alpha'],Second:['Beta','Alpha']},order=['Beta','Alpha'],favorites=['First'];
   window.operations=[];
   window.lib=window.createStandaloneLibrary({
@@ -23,7 +23,7 @@ async function setup(page,theme){
    renameGlobalTag:async (old,next)=>{order=order.map(t=>t===old?next:t);tags=Object.fromEntries(Object.entries(tags).map(([b,ts])=>[b,ts.map(t=>t===old?next:t)]));window.operations.push(['tag',old,next])},
    notify:()=>{}
   });window.lib.open();
- },theme)
+ },{theme,customBooks})
 }
 test('each shelf theme supports context rename, confirmed delete, safe regular click and single dropdown',async()=>{
  const b=await chromium.launch({headless:true});
@@ -122,5 +122,27 @@ test('floating header drag coalesces 100 samples into one frame without layout p
   assert.equal(result.transform,'none');
   assert.deepEqual(result.operations,[['read','First']]);
  }finally{await p.close()}
+ }finally{await b.close()}
+});
+
+test('ebook shelf captions are centered under the actual cover footprint at all widths',async()=>{
+ const b=await chromium.launch({headless:true});
+ try{
+  for(const width of [280,390,820]){
+   const p=await b.newPage({viewport:{width,height:820}});
+   try{
+    await setup(p,'ebook',['💰 About 나이트폴','Chatcity','Cody - Basketball and Northpoint Bears','ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789']);
+    const layouts=await p.locator('.slb-library-cover-open').evaluateAll(items=>items.map(e=>{
+     const art=e.querySelector('.slb-library-cover-art').getBoundingClientRect();
+     const caption=e.querySelector('.slb-library-cover-caption'),r=caption.getBoundingClientRect();
+     return {artWidth:art.width,captionWidth:r.width,artLeft:art.left,captionLeft:r.left,top:r.top,bottom:art.bottom,align:getComputedStyle(caption).textAlign,overflow:caption.scrollWidth-caption.clientWidth};
+    }));
+    assert.equal(layouts.length,4);
+    for(const l of layouts){
+     assert.ok(Math.abs(l.artWidth-l.captionWidth)<0.5&&Math.abs(l.artLeft-l.captionLeft)<0.5,JSON.stringify(l));
+     assert.equal(l.align,'center');assert.ok(l.top>=l.bottom);assert.ok(l.overflow<=1,JSON.stringify(l));
+    }
+   }finally{await p.close()}
+  }
  }finally{await b.close()}
 });

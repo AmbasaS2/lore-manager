@@ -8,6 +8,7 @@ Fork maintained by AmbasaS2, based on Lorebook Manager by foreverharibo-boop. Se
 - Confirm whole-book deletion and safely remove its translation file and unshared extension-owned images.
 - Rename shared tags across all books, retain common tags, and use a single shelf tag dropdown in saved order.
 - Anchor the tag picker directly beneath its trigger and use only the reader header star for favorites.
+- Keep shelf filters at the same height in one row and center e-book shelf captions under their covers.
 - Coalesce floating window drag updates into compositor transforms and commit the position once on release.
 
 ## 1.4.85-ambasa.147 (December 2026)

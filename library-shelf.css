@@ -9798,3 +9798,24 @@
     max-width: 100%;
     margin: 0;
 }
+
+/* Printed covers and their captions share the same responsive footprint. */
+#slb-library-overlay[data-library-theme="ebook"] .slb-library-cover-open {
+    --slb-ebook-cover-width: 94px;
+    align-items: center;
+}
+#slb-library-overlay[data-library-theme="ebook"] .slb-library-cover-open :is(.slb-library-cover-art,.slb-library-cover-caption) {
+    box-sizing: border-box;
+    width: min(var(--slb-ebook-cover-width), 100%);
+    align-self: center;
+}
+#slb-library-overlay[data-library-theme="ebook"] .slb-library-cover-open .slb-library-cover-caption {
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+@container (max-width: 500px) {
+    #slb-library-overlay[data-library-theme="ebook"] .slb-library-cover-open {
+        --slb-ebook-cover-width: 78px;
+    }
+}
