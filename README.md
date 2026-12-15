@@ -6,7 +6,11 @@ Read, search, edit and translate lorebooks in a standalone library, or use the i
 
 Select the icon beside an entry title to choose Always on, Keywords, Vector or No injection. This saves the change to that entry immediately.
 
-Click the title in the reader to edit it. Original and translated title edits follow the configured synchronization options. The entry menu provides confirmed deletion and reference-image replacement or deletion. Open Manage tags in the tag picker to rename or reorder shared tags or remove a tag from all books. Use the single shelf dropdown to show all books, untagged books, or one selected tag. Right-click or hold a book on the shelf to rename or delete the entire lorebook, including its saved translations on deletion.
+Click the title in the reader to edit it. Original and translated title edits follow the configured synchronization options.
+
+The entry menu provides confirmed deletion and reference-image replacement or deletion. Select Manage beside Save in the tag picker to rename or reorder shared tags or remove a tag from all books. Use the tag dropdown to show all tags, untagged books, or one selected tag. Select the star beside the book title to mark it as a favorite.
+
+Right-click or hold a book on the shelf to rename or delete the entire lorebook, including its saved translations on deletion.
 
 Enable automatic translation in Memory Books to translate new and changed memories after saving. Your translation settings apply. AI charges may apply.
 
@@ -60,7 +64,12 @@ Licensed under **AGPL-3.0-only**. See [LICENSE](LICENSE), [NOTICE](NOTICE), the 
 
 항목 제목 옆 아이콘을 눌러 상시, 키워드, 벡터, 주입 안 함 중 하나를 선택하세요. 해당 항목에 바로 저장됩니다.
 
-독립 서재에서 제목을 클릭하면 원문 또는 번역 제목을 수정할 수 있습니다. 자동 번역 및 원문 반영 설정을 따릅니다. 더보기에서 항목이나 참고 이미지를 삭제할 수 있으며, 태그 관리에서 공용 태그의 이름과 순서를 변경하거나 모든 책에서 특정 태그를 삭제할 수 있습니다. 서재의 드롭다운으로 전체, 미분류 또는 원하는 태그를 선택하세요. 표지를 우클릭하거나 길게 누르면 로어북 이름을 변경하거나 로어북 전체를 삭제할 수 있습니다.
+독립 서재에서 제목을 클릭하면 원문 또는 번역 제목을 수정할 수 있습니다. 자동 번역 및 원문 반영 설정을 따릅니다.
+
+더보기에서 항목을 삭제하거나 참고 이미지를 교체·삭제할 수 있습니다. 태그 창의 저장 옆 관리에서 공용 태그의 이름과 순서를 변경하거나 모든 책에서 특정 태그를 삭제할 수 있습니다.
+서재의 태그 선택 메뉴에서 전체 태그, 미분류 또는 원하는 태그를 선택하세요. 책 제목 옆 별을 눌러 즐겨찾기를 지정하세요.
+
+표지를 우클릭하거나 길게 누르면 로어북 이름을 변경하거나 로어북 전체를 삭제할 수 있습니다.
 
 **[📖 한국어 사용 설명서](https://ambasas2.github.io/ko/lore-manager.html) | [📖 English user guide](https://ambasas2.github.io/en/lore-manager.html)**
 

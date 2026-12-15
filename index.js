@@ -12523,8 +12523,8 @@ function openQuickGuide(topic) {
             "Search and filters"
           ],
           "body": [
-            "제목, 키워드, 원문과 저장된 번역을 검색합니다. 연결 책, 즐겨찾기와 정렬로 원하는 책을 찾으세요.",
-            "Search titles, keys, source and saved translations. Use linked books, favorites and sorting."
+            "제목, 키워드, 원문과 저장된 번역을 검색합니다. 전체, 현재 캐릭터, 태그 선택 또는 별 버튼으로 책을 골라 보세요.",
+            "Search titles, keys, source and saved translations. Filter books by All, Current character, tag or the star button."
           ]
         },
         {
@@ -12556,8 +12556,8 @@ function openQuickGuide(topic) {
             "Library settings"
           ],
           "body": [
-            "톱니바퀴에서 표시 방식과 로꾸 옵션을 설정할 수 있습니다.",
-            "Use the gear menu for reading display and appearance options."
+            "톱니바퀴에서 테마, 글씨 크기와 표시 방식을 설정할 수 있습니다.",
+            "Use the gear menu for the theme, text size and reading display."
           ]
         }
       ],
@@ -12754,8 +12754,8 @@ function openQuickGuide(topic) {
             "Edit translation"
           ],
           "body": [
-            "읽기 좋은 표현만 바꿀 때 번역문을 수정합니다. 저장된 원문은 유지됩니다.",
-            "Edit the translation when you only want to improve reading. The saved source remains."
+            "읽기 좋은 표현만 바꿀 때 번역문을 수정합니다. 원문 자동 반영이 꺼져 있으면 저장된 원문은 유지됩니다.",
+            "Edit the translation to improve reading. With original sync off, the saved source remains unchanged."
           ]
         },
         {
