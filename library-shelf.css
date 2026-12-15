@@ -9974,6 +9974,13 @@
     font-size: 14px !important;
     line-height: 1;
 }
+/* SillyTavern ships Font Awesome Solid, but not its Regular font.
+   Outline the same loaded glyph instead of fetching another icon/font. */
+#slb-library-overlay[data-library-theme] .slb-library-shelf-filter-row .slb-library-scope-favorite[aria-pressed="false"] .fa-star {
+    -webkit-text-fill-color: transparent;
+    -webkit-text-stroke: 1px currentColor;
+}
+
 
 /* Modal copy uses real paragraphs. Keep the title bar draggable above it. */
 #slb-library-overlay .slb-library-confirm-message {

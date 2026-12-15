@@ -187,7 +187,7 @@ test('Chromium: current, all and favorite shelf tabs read metadata only and pres
             assert.deepEqual(await listed(),books);
             const activeTab = page.locator('[data-action="shelf-scope"][aria-pressed="true"]');
             assert.equal(await activeTab.getAttribute('data-filter'),active);
-            assert.equal(await page.locator('[data-filter="favorites"] .fa-'+(active==='favorites'?'solid':'regular')+'.fa-star').count(),1);
+            assert.equal(await page.locator('[data-filter="favorites"] .fa-solid.fa-star').evaluate(e=>getComputedStyle(e).webkitTextStrokeWidth),active==='favorites'?'0px':'1px');
         }
         const tagSelect = page.locator('#slb-library-shelf-tag-select');
         await tagSelect.selectOption('tag:Shared');

@@ -101,8 +101,8 @@ function button(doc, className, label, action, uid = null) {
     return node;
 }
 
-function faIcon(doc, icon, weight = 'solid') {
-    const node = element(doc, 'i', 'fa-' + weight + ' fa-' + icon);
+function faIcon(doc, icon) {
+    const node = element(doc, 'i', 'fa-solid fa-' + icon);
     node.setAttribute('aria-hidden', 'true');
     return node;
 }
@@ -2690,7 +2690,7 @@ export function createStandaloneLibrary({
         favoriteTab.setAttribute('aria-label', uiText("즐겨찾기"));
         favoriteTab.title = uiText("즐겨찾기");
         favoriteTab.setAttribute('aria-pressed', String(shelfFavorites));
-        favoriteTab.append(faIcon(doc, 'star', shelfFavorites ? 'solid' : 'regular'));
+        favoriteTab.append(faIcon(doc, 'star'));
         const knownTags = new Set(getTagOrder() || []);
         if (tagMap && typeof tagMap === 'object') {
             for (const value of Object.values(tagMap)) for (const tag of normalizeLibraryTags(value)) knownTags.add(tag);

@@ -36,10 +36,13 @@ test('each shelf theme supports context rename, confirmed delete, safe regular c
     const picker=p.locator('#slb-library-shelf-tag-select');
     const row=await p.locator('.slb-library-shelf-filter-row').evaluate(el=>{const controls=[...el.querySelectorAll('button, select')],r=el.getBoundingClientRect();return {labels:controls.map(x=>x.dataset.filter||'tag'),heights:controls.map(x=>x.getBoundingClientRect().height),tops:controls.map(x=>x.getBoundingClientRect().top),fits:controls.every(x=>{const b=x.getBoundingClientRect();return b.left>=r.left-1&&b.right<=r.right+1&&b.top>=r.top-1&&b.bottom<=r.bottom+1;})}});
     const favorite=p.locator('[data-action="shelf-scope"][data-filter="favorites"]');
-    assert.equal(await favorite.locator('.fa-regular.fa-star').count(),1);assert.equal(await favorite.getAttribute('aria-label'),'즐겨찾기');
+    assert.equal(await favorite.locator('.fa-solid.fa-star').count(),1);
+    assert.equal(await favorite.locator('.fa-star').evaluate(e=>getComputedStyle(e).webkitTextStrokeWidth),'1px');
+    assert.equal(await favorite.locator('.fa-star').evaluate(e=>getComputedStyle(e).webkitTextFillColor),'rgba(0, 0, 0, 0)');assert.equal(await favorite.getAttribute('aria-label'),'즐겨찾기');
     assert.equal(await favorite.evaluate(e=>getComputedStyle(e).borderTopWidth),'0px');
     const starInk=await favorite.evaluate(e=>getComputedStyle(e).color);
     await favorite.click();assert.equal(await favorite.locator('.fa-solid.fa-star').count(),1);
+    assert.equal(await favorite.locator('.fa-star').evaluate(e=>getComputedStyle(e).webkitTextStrokeWidth),'0px');
     assert.equal(await favorite.evaluate(e=>getComputedStyle(e).color),starInk,'filled and empty stars retain the same readable ink');
     assert.equal(await favorite.evaluate(e=>getComputedStyle(e).backgroundColor),'rgba(0, 0, 0, 0)');
     assert.equal(await p.locator('[data-action="select-book"]').count(),1);
