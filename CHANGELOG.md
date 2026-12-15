@@ -2,6 +2,14 @@
 
 Fork maintained by AmbasaS2, based on Lorebook Manager by foreverharibo-boop. See [NOTICE](NOTICE), [LICENSE](LICENSE), and [upstream README](docs/UPSTREAM_README.md).
 
+## 1.4.85-ambasa.148 (December 2026)
+
+- Right-click or hold on a shelf book to rename or delete the entire lorebook, keeping its linked translations and shelf information intact on rename.
+- Confirm whole-book deletion and safely remove its translation file and unshared extension-owned images.
+- Rename shared tags across all books, retain common tags, and use a single shelf tag dropdown in saved order.
+- Anchor the tag picker directly beneath its trigger and use only the reader header star for favorites.
+- Coalesce floating window drag updates into compositor transforms and commit the position once on release.
+
 ## 1.4.85-ambasa.147 (December 2026)
 
 - Edit entry titles directly in the standalone reader, respecting the forward and reverse translation-sync settings.

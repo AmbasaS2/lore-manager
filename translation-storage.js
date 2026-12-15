@@ -128,6 +128,7 @@ export function createLoreTranslationStorage({getRequestHeaders,saveSettings,rea
     const saving=new Map();
     const timers=new Map();
     const dirty=new Map();
+    const changingBooks=new Set();
     let settingsRef=null,index=null,initializing=null,started=false;
     let legacyArchive=null;
     let clearing=false;
@@ -438,6 +439,7 @@ export function createLoreTranslationStorage({getRequestHeaders,saveSettings,rea
     function incrementDirty(book) {dirty.set(book,(dirty.get(book)||0)+1)}
     function scheduleSave(book) {
         assertBookReady(book);
+        if(changingBooks.has(book))throw new Error("로어북 이름 변경 또는 삭제가 진행 중입니다.");
         incrementDirty(book);
         if(timers.has(book))clearTimeout(timers.get(book));
         timers.set(book,setTimeout(()=>{
@@ -495,6 +497,93 @@ export function createLoreTranslationStorage({getRequestHeaders,saveSettings,rea
     async function flushAll() {
         for(const book of new Set([...dirty.keys(),...saving.keys()]))await flushBook(book);
     }
+    // Book names are both the filename identity and every record/pair key.
+    // Copy and verify under the new identity BEFORE the caller removes the
+    // original world. Keep both copies on uncertain failures; never overwrite
+    // an existing destination or delete a changed translation snapshot.
+    async function changeBook(book, nextBook, changeOriginal) {
+        if (!book || book === nextBook || clearing || changingBooks.has(book)
+            || (nextBook && changingBooks.has(nextBook))) throw new Error('로어북 변경 작업이 진행 중입니다.');
+        changingBooks.add(book);
+        if (nextBook) changingBooks.add(nextBook);
+        try {
+            await ensureBook(book);
+            await flushBook(book);
+            if (nextBook) {
+                await ensureBook(nextBook);
+                await flushBook(nextBook);
+            }
+            const operation = async () => {
+                const old = await read(translationBookPath(book));
+                if (old) validateBook(book, old);
+                if ((old?.revision || 0) !== (revisions.get(book) || 0))
+                    throw new Error('다른 기기에서 로어북 번역이 변경됐습니다.');
+                const before = validateIndex(await read(TRANSLATION_INDEX_PATH) || emptyIndex());
+                if (before.books.includes(book) && !old) throw new Error("기존 번역 파일을 찾지 못했습니다.");
+                if (nextBook && (before.books.includes(nextBook) || await exists(translationBookPath(nextBook))))
+                    throw new Error('새 이름에 기존 번역 기록이 있습니다. 다른 이름을 사용하세요.');
+                const assertOld = async () => {
+                    if (!equal(await read(translationBookPath(book)), old) || dirty.has(book))
+                        throw new Error('다른 기기에서 로어북 번역이 변경됐습니다.');
+                };
+                const assertIndex = async expected => {
+                    if (!equal(validateIndex(await read(TRANSLATION_INDEX_PATH) || emptyIndex()), expected))
+                        throw new Error('다른 기기에서 번역 색인이 변경되었습니다.');
+                };
+                let copied = null;
+                if (nextBook && old) {
+                    const rekey = (map, record = false) => Object.fromEntries(Object.entries(map).map(([key, value]) => {
+                        if (bookOf(key, record ? value : old.records[key]) !== book)
+                            throw new Error('번역 레코드의 로어북 이름이 일치하지 않습니다.');
+                        return [nextBook + SEPARATOR + key.slice(key.lastIndexOf(SEPARATOR) + 1),
+                            record ? {...value, book: nextBook} : value];
+                    }));
+                    copied = {...old, book: nextBook, revision: 1, updatedAt: Date.now(),
+                        records: rekey(old.records, true), pairs: rekey(old.pairs)};
+                    await assertOld();
+                    if (await exists(translationBookPath(nextBook))) throw new Error('새 이름에 기존 번역 기록이 있습니다.');
+                    await write(translationBookPath(nextBook), copied);
+                    replaceMemoryBook(nextBook, memory, copied);
+                    revisions.set(nextBook, copied.revision);
+                    loaded.add(nextBook);
+                }
+                // The original is still present until this callback verifies
+                // the new world and explicitly deletes the old one.
+                await assertOld();
+                await assertIndex(before);
+                await changeOriginal(async () => {
+                    await assertOld();
+                    await assertIndex(before);
+                    if (copied && !equal(await read(translationBookPath(nextBook)), copied))
+                        throw new Error("새 이름의 번역 파일이 변경되었습니다.");
+                });
+                // After original deletion, any cleanup failure is partial
+                // success, never an excuse to overwrite a newer device's file.
+                try {
+                    await assertOld();
+                    await assertIndex(before);
+                    const hints = Object.fromEntries(Object.entries(before.hints).filter(([, owner]) => owner !== book));
+                    if (copied) Object.assign(hints, hintsForBook(nextBook, copied.records));
+                    const books = before.books.filter(name => name !== book);
+                    if (copied) books.push(nextBook);
+                    const next = {...before, books: [...new Set(books)].sort(), hints};
+                    if (!equal(before, next)) await writeIndex(next); else index = before;
+                    await assertOld();
+                    if (old) await remove(translationBookPath(book));
+                    replaceMemoryBook(book, memory, {records:{}, pairs:{}});
+                    revisions.delete(book);
+                    loaded.delete(book);
+                    return null;
+                } catch (error) { return error; }
+            };
+            const task = indexWrites.catch(()=>undefined).then(operation);
+            indexWrites = task;
+            return await task;
+        } finally {
+            changingBooks.delete(book);
+            if (nextBook) changingBooks.delete(nextBook);
+        }
+    }
     async function backupFullStore() {
         await start();
         await flushAll();
@@ -512,7 +601,7 @@ export function createLoreTranslationStorage({getRequestHeaders,saveSettings,rea
         return {books,path,snapshot,files};
     }
     async function clearAll({onlyTranslations=false}={}) {
-        if(clearing)throw new Error('번역 저장소 초기화가 이미 진행 중입니다.');
+        if(clearing || changingBooks.size)throw new Error('번역 저장소 초기화 또는 로어북 변경이 이미 진행 중입니다.');
         clearing=true;
         try {
             const {books,path,snapshot,files}=await backupFullStore();
@@ -582,6 +671,6 @@ export function createLoreTranslationStorage({getRequestHeaders,saveSettings,rea
         } finally { clearing=false; }
     }
     return {attach,start,probeBookFiles,ensureBook,isBookReady,assertBookReady,scheduleSave,flushBook,flushAll,
-        clearAll,hintFor,memory,hasPending:()=>dirty.size>0 || saving.size>0 || timers.size>0,
+        clearAll,changeBook,hintFor,memory,hasPending:()=>dirty.size>0 || saving.size>0 || timers.size>0,
         getIndex:()=>index};
 }

@@ -78,7 +78,7 @@ test('favorites survive close, recent resumes exact UID, global search is explic
         assert.deepEqual(f.reads,[]);
         f.click('[data-action="select-book"][data-book="C"]');
         await tick();await tick();
-        f.click('[data-action="favorite-book"]');await tick();
+        f.click('[data-action="heading-favorite"]');await tick();
         assert.deepEqual(f.stats().favorites,['C']);
         assert.equal(await f.lib.openEntry('C','4'),true);
         assert.equal(f.stats().recent.uid,'4');

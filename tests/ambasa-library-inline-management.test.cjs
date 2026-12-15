@@ -9,7 +9,7 @@ function make(){
  let book={entries:{1:entry,2:other}}, settings={translations:{'A:1':{book:'A',uid:'1',sourceLanguage:'en',language:'ko',text:'body translation',syncedText:'baseline',sourceHash:'body hash',fields:{comment:{source:'Original',text:'번역 제목'},key:{source:'keyword',text:'키워드'}}}},entryLanguagePairs:{'A:1':{sourceLanguage:'en',translationLanguage:'ko'}},libraryEntryImages:{},libraryBookTags:{A:['one','two'],B:['one','three']},libraryTagOrder:['one','two','three']};
  const calls=[],warnings=[],state={translationEpoch:0,translationBlocked:false,sourceTimers:new Map(),translationTimers:new Map()};
  const ctx=vm.createContext({structuredClone,clearTimeout,state,libraryEditSyncs:new Set(),getSettings:()=>settings,translationKey:(b,u)=>b+':'+u,getEntryLanguagePair:()=>({sourceLanguage:'en',translationLanguage:'ko'}),translationFiles:{ensureBook:async()=>{},assertBookReady(){},flushBook:async()=>calls.push('flush')},translationFallbackLookup:{invalidate(){}},saveBookTranslations:()=>calls.push('translation write'),scheduleAutomaticLorebookBackup(){},loadWorldInfo:async()=>structuredClone(book),readServerLorebookForSave:async()=>structuredClone(book),withSlothLorebookWriteLane:async(b,fn)=>fn(),verifiedWorldSaver:{prepare:async()=>structuredClone(book),commit:async(b,next)=>{calls.push('original write');book=structuredClone(next);return structuredClone(book)}},setWIOriginalDataValue(){},deleteWIOriginalDataValue(){},currentBookName:()=>'',renderedEntries:()=>[],matchesInjectionCache:()=>true,matchesInjectionEntry:(a,b)=>JSON.stringify(a)===JSON.stringify(b),translateText:async(t,l,_p,o)=>{calls.push(['translate',t,l,o.field]);return l==='en'?'Revised original':'수정된 번역'},uiText:s=>s,notify:(s,t)=>warnings.push([s,t]),libraryImagePath:()=>'',saveSettings:async()=>calls.push('settings write')});
- vm.runInContext(['findLibraryEntry','withLibraryEditSync','prepareLibraryTranslation','assertLibraryTranslationCurrent','warnLibrarySync','saveMetadataTranslations','writeLibraryTitle','saveLibraryTitle','deleteLibraryEntry','saveLibraryTagOrder','deleteLibraryTag'].map(prod).join('\n'),ctx);
+ vm.runInContext(['findLibraryEntry','withLibraryEditSync','prepareLibraryTranslation','assertLibraryTranslationCurrent','warnLibrarySync','saveMetadataTranslations','writeLibraryTitle','saveLibraryTitle','deleteLibraryEntry','saveLibraryTagOrder','deleteLibraryTag','renameLibraryTag'].map(prod).join('\n'),ctx);
  return {ctx,settings,calls,warnings,book:()=>book};
 }
 test('translation title-only save preserves body and keywords; reverse linkage updates only comment',async()=>{
@@ -64,4 +64,16 @@ test('entry image replacement commits new path before removing owned old file; s
  ctx.fetch=async()=>({ok:false,status:500});
  await assert.rejects(ctx.removeLibraryEntryImage('A',{uid:1}),/삭제/);
  assert.equal(settings.libraryEntryImages.A[1],initial);
+});
+
+test('renaming a shared tag updates every book and order; collision or failed save preserves previous values',async()=>{
+ const f=make();await f.ctx.renameLibraryTag('one','renamed');
+ assert.deepEqual(Array.from(f.settings.libraryBookTags.A),['renamed','two']);
+ assert.deepEqual(Array.from(f.settings.libraryBookTags.B),['renamed','three']);
+ assert.deepEqual(Array.from(f.settings.libraryTagOrder),['renamed','two','three']);
+ await assert.rejects(f.ctx.renameLibraryTag('renamed','two'),/이미 사용/);
+ f.ctx.saveSettings=async()=>{throw Error('offline')};
+ await assert.rejects(f.ctx.renameLibraryTag('renamed','different'),/offline/);
+ assert.deepEqual(Array.from(f.settings.libraryBookTags.A),['renamed','two']);
+ assert.equal(f.calls.includes('original write'),false);
 });

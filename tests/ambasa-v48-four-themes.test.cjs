@@ -55,7 +55,7 @@ async function fixture({theme='antique',variant='mac',books=names,viewport=800,
   const shell=q('.slb-library-shell'),body=q('.slb-library-body');
   Object.defineProperty(shell,'clientWidth',{configurable:true,value});
   Object.defineProperty(body,'clientWidth',{configurable:true,value:value-30});
-  click('[data-action="shelf-tag"][data-filter="all"]');
+  change('#slb-library-shelf-tag-select','');
  };
  resizeTo(viewport);
  return {dom,w,lib,q,qa,click,change,resizeTo,state,stats,covers,books,

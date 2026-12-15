@@ -110,7 +110,7 @@ test('three-row initial shelf adapts to narrow widths and more shows two more ro
    const desktopColumns=shelfColumns(grid());
    Object.defineProperty(f.w,'innerWidth',{configurable:true,value:390});
    Object.defineProperty(f.q('.slb-library-body'),'clientWidth',{configurable:true,value:380});
-   f.click('[data-action="shelf-tag"][data-filter="all"]');
+   f.q('#slb-library-shelf-tag-select').dispatchEvent(new f.w.Event("change",{bubbles:true}));
    assert.ok(shelfColumns(grid())<desktopColumns);
    assertShelfRows(grid(),'.slb-library-book-spine',3,40);
    f.click('[data-action="shelf-more"]');

@@ -187,7 +187,7 @@ test('original content save uses ST compatibility copy, preserves triggers, reje
         'const verifiedWorldSaver=createVerifiedWorldSaver({read:readServerLorebookForSave,list:async()=>["Example"],load:loadWorldInfo,save:saveWorldInfo,cache,onCommitted:rebind,onRecovered:rebind});',
         'window.failReadBack=()=>{failReadBack=true;};',
         'const setWIOriginalDataValue=(data,uid,key,value)=>{const item=data.originalData.entries.find(x=>x.uid===uid);item[key]=value;};',
-        'const libraryEditSyncs=new Set(); const translationKey=(book,uid)=>book+":"+uid; const getSettings=()=>({autoTranslateSource:false});',
+        'const state={}; const libraryEditSyncs=new Set(); const translationKey=(book,uid)=>book+":"+uid; const getSettings=()=>({autoTranslateSource:false});',
         ...['findLibraryEntry','withLibraryEditSync','writeLibraryOriginal','saveLibraryOriginal'].map(prod),
         'window.save=saveLibraryOriginal;',
         'window.stats=()=>({saves,refreshes,original:disk,cache:cache.get("Example"),nativeEditor});'

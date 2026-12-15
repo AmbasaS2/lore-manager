@@ -537,3 +537,42 @@ test('translation-only reset evicts cached translations for a book already remov
     assert.deepEqual(a.store.memory.pairs,{});
     assert.equal(a.store.isBookReady('A'),false);
 });
+
+test('rename copies the complete saved translation and pair before original deletion, rekeys index, then deletes old file', async()=>{
+    const f=host(); await f.store.start();
+    const name='Old', next='New', key=name+'␟3';
+    await f.store.ensureBook(name);
+    const record=fakeRecord(name,3,'Translated');
+    f.store.memory.records[key]=record; f.store.memory.pairs[key]=pair;f.store.scheduleSave(name);
+    let originalDeleted=false;
+    const outcome=await f.store.changeBook(name,next,async assertPrepared=>{
+        assert.equal(f.files.has(translationBookPath(name)),true);
+        assert.deepEqual(f.files.get(translationBookPath(next)).records[next+'␟3'],{...record,book:next});
+        await assertPrepared();originalDeleted=true;
+    });
+    assert.equal(outcome,null);assert.equal(originalDeleted,true);
+    assert.equal(f.files.has(translationBookPath(name)),false);
+    assert.deepEqual(f.store.memory.pairs[next+'␟3'],pair);
+    assert.equal(f.store.memory.records[key],undefined);
+    assert.deepEqual(f.files.get(TRANSLATION_INDEX_PATH).books,[next]);
+    assert.equal(f.store.hintFor(3,record.sourceHash,record.language),next);
+    const unrelated='Other';await f.store.ensureBook(unrelated);
+    f.store.memory.records[unrelated+'␟9']=fakeRecord(unrelated,9);f.store.scheduleSave(unrelated);await f.store.flushBook(unrelated);
+    assert.equal(await f.store.changeBook(next,null,async assertPrepared=>await assertPrepared()),null);
+    assert.equal(f.files.has(translationBookPath(next)),false);
+    assert.equal(f.files.has(translationBookPath(unrelated)),true);
+    assert.deepEqual(f.files.get(TRANSLATION_INDEX_PATH).books,[unrelated]);
+});
+test('book change refuses destination collisions, stale translated file and failed copy without deleting source',async()=>{
+    const f=host();await f.store.start();
+    for(const name of ['A','B']){await f.store.ensureBook(name);f.store.memory.records[name+'␟1']=fakeRecord(name,1);f.store.scheduleSave(name);await f.store.flushBook(name);}
+    let changes=0;const change=async()=>{changes++;};
+    await assert.rejects(f.store.changeBook('A','B',change),/기존 번역/);
+    f.failMatchingUpload('translation-C-');
+    await assert.rejects(f.store.changeBook('A','C',change),/요청 실패/);
+    f.clearUploadFailure();
+    assert.equal(changes,0);assert.equal(f.files.has(translationBookPath('A')),true);
+    f.files.get(translationBookPath('A')).revision+=1;
+    await assert.rejects(f.store.changeBook('A',null,change),/다른 기기/);
+    assert.equal(changes,0);assert.ok(f.files.get(translationBookPath('A')).records['A␟1']);
+});

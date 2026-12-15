@@ -61,14 +61,15 @@ test('current-character checkbox with requested hint, fallback to all books for 
  }
 });
 
-test('shelf tag tabs and more books have styled, accessible and functional UI',async()=>{
+test('single tag dropdown and more books have styled, accessible and functional UI',async()=>{
  const f=await mock(new Set(['기억']));
  try{
    const tabs=[...f.w.document.querySelectorAll('.slb-library-tag-tab')];
-   assert.equal(tabs.length,2);
-   assert.equal(tabs[0].textContent,'전체');
-   assert.equal(tabs[1].textContent,'미분류');
-   assert.equal(tabs[0].getAttribute('aria-pressed'),'true');
+   assert.equal(tabs.length,0);
+   const picker=f.w.document.querySelector('#slb-library-shelf-tag-select');
+   assert.equal(picker.options[0].textContent,'태그 선택');
+   assert.equal(picker.options[1].textContent,'미분류');
+   assert.equal(picker.value,'');
    assert.equal(f.w.document.querySelectorAll('.slb-library-book-spine').length,1);
    const checkbox=f.w.document.querySelector('#slb-library-linked-only');
    checkbox.checked=false;

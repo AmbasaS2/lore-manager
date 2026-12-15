@@ -97,7 +97,7 @@ test('changing shelf row preference persists through close/reopen, tag filter, s
         assert.equal(visibleShelf(f), columns(f));
         f.click('[data-action="shelf-more"]');
         assert.ok(visibleShelf(f) > columns(f), 'manual show-more still works');
-        f.click('[data-action="shelf-tag"]');
+        f.q('#slb-library-shelf-tag-select').dispatchEvent(new f.win.Event("change",{bubbles:true}));
         assert.equal(visibleShelf(f), columns(f), 'tag reset returns to the chosen number of rows');
         const search = f.q('#slb-library-shelf-search');
         search.value = 'Book';
