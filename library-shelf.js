@@ -2982,12 +2982,17 @@ export function createStandaloneLibrary({
         // Metadata-only suggestions: no lorebook file reads, writes, or content
         // scans. The popover is absolutely positioned, so TOC controls do not shift.
         const picker = element(doc, 'div', 'slb-library-book-tag-picker');
-        if (setTagOrder && deleteGlobalTag) {
-            const header = element(doc, 'div', 'slb-library-tag-picker-header');
-            const manage = button(doc, 'slb-library-tag-manage', uiText(tagManaging ? "완료" : "태그 관리"), 'manage-tags');
+        const manage = setTagOrder && deleteGlobalTag
+            ? button(doc, 'slb-library-tag-manage', uiText(tagManaging ? "완료" : "관리"), 'manage-tags')
+            : null;
+        if (manage) {
             manage.disabled = tagSaving;
-            header.append(manage);
-            picker.append(header);
+            if (!tagManaging) manage.setAttribute('aria-label', uiText("태그 관리"));
+            else {
+                const header = element(doc, 'div', 'slb-library-tag-picker-header');
+                header.append(manage);
+                picker.append(header);
+            }
         }
         if (tagManaging) {
             picker.append(renderTagManagement());
@@ -3021,9 +3026,10 @@ export function createStandaloneLibrary({
         input.setAttribute('aria-label', uiText("로어북 태그 입력"));
         input.value = tagDraft;
         input.disabled = tagSaving;
-        const save = button(doc, 'slb-library-book-tag-save', uiText("태그 저장"), 'book-tag-save');
+        const save = button(doc, 'slb-library-book-tag-save', uiText("저장"), 'book-tag-save');
         save.disabled = tagSaving || tagDraft === tagInitial;
         field.append(input, save);
+        if (manage) field.append(manage);
         picker.append(field);
         row.append(summary, picker);
         return row;

@@ -10,6 +10,8 @@ Fork maintained by AmbasaS2, based on Lorebook Manager by foreverharibo-boop. Se
 - Reuse the existing outside-click handler and update only the active reader menu, without extra polling or loading.
 - Keep the visible floating reader on a stable compositor layer so grabbing or releasing the title bar does not change text rasterization.
 - Capture book context-menu gestures before competing host handlers and keep the rename dialog compact.
+- Use compact translation markers, restore ordinary formatting locally, and retain completed named fields from truncated responses.
+- Place Save and Manage side by side in the tag picker.
 
 ## 1.4.85-ambasa.152 (December 2026)
 

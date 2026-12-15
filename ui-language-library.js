@@ -40,6 +40,7 @@ export const LIBRARY_UI = Object.freeze({
   "기존 이미지는 다른 곳에서 사용 중이거나 직접 업로드한 파일이 아니어서 유지했습니다.": ["The old image was retained because it is shared or was not uploaded by this extension.", "既存の画像は共有中、またはこの拡張機能からアップロードされていないため保持しました。", "旧图片正在其他位置使用，或并非由此扩展上传，因此已保留。", "舊圖片正在其他位置使用，或並非由此擴充功能上傳，因此已保留。", "Se conservó la imagen anterior porque está compartida o no fue subida por esta extensión."],
   "새 이미지는 저장했지만 기존 이미지 파일은 삭제하지 못했습니다.": ["The new image was saved, but the old file could not be deleted.", "新しい画像は保存されましたが、以前の画像ファイルを削除できませんでした。", "新图片已保存，但无法删除旧图片文件。", "新圖片已儲存，但無法刪除舊圖片檔案。", "Se guardó la imagen nueva, pero no se pudo eliminar el archivo anterior."],
   "원문 항목은 삭제되었지만 번역 기록 정리를 완료하지 못했습니다.": ["The original entry was deleted, but translation cleanup failed.", "原文項目は削除されましたが、翻訳記録の整理に失敗しました。", "原文条目已删除，但未能清理翻译记录。", "原文項目已刪除，但未能清理翻譯記錄。", "Se eliminó la entrada original, pero no se pudo limpiar su traducción."],
+  "관리": ["Manage", "管理", "管理", "管理", "Gestionar"],
   "태그 관리": ["Manage tags", "タグを管理", "管理标签", "管理標籤", "Gestionar etiquetas"],
   "순서 변경: {0}": ["Reorder: {0}", "並び替え：{0}", "调整顺序：{0}", "調整順序：{0}", "Reordenar: {0}"],
   "{0} 태그 삭제": ["Delete tag {0}", "タグ {0} を削除", "删除标签 {0}", "刪除標籤 {0}", "Eliminar etiqueta {0}"],

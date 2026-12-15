@@ -1,12 +1,12 @@
 import { loreLanguageName } from './lore-language.js';
-import { prepareLoreTranslation, finalizeLoreTranslation, LORE_ANCHOR_RULE, loreReadingIssues, needsLoreBatchRecovery } from './lore-translation.js';
+import { prepareLoreTranslation, finalizeLoreTranslation, LORE_ANCHOR_RULE, loreReadingIssues, needsLoreBatchRecovery, readLoreResponseObject } from './lore-translation.js';
 
 const FIELDS = ['content', 'comment', 'key', 'keysecondary'];
 const FIELD_GUIDANCE = {
-    content: 'Complete lorebook body: preserve all facts, rules, names, habits, chronology, roles, emotion and tone. Natural native prose, no creative additions or omission.',
+    content: 'Translate the entire body, including rules, dialogue, labels and headings.',
     comment: 'Lorebook title: preserve entry numbers, dates, proper names and the exact count of separators; idiomatic concise descriptive phrase.',
-    key: 'Primary display keywords: preserve list size and separator counts/order. Short names/search phrases only, no extra synonyms.',
-    keysecondary: 'Secondary display keywords: preserve list size and separator counts/order. Short names/search phrases only, no extra synonyms.',
+    key: 'Primary display keywords: preserve list size and separator order; no extra synonyms.',
+    keysecondary: 'Secondary display keywords: preserve list size and separator order; no extra synonyms.',
 };
 const cleanFields=(fields,sources)=>FIELDS.filter(name=>
     Array.isArray(fields) && fields.includes(name) && typeof sources?.[name]==='string' && sources[name].trim());
@@ -22,9 +22,7 @@ export function buildLoreFieldBatchPrompt({sources,fields,targetLanguage='ko',in
     const target=loreLanguageName(targetLanguage);
     return [
         'Translate the selected fields of ONE lorebook entry into natural '+target+'.',
-        'All fields belong to the same item. Use the full body as shared context when selected; otherwise use the read-only reference, if present, to keep character names, tone, timeline, terminology, and interpretation consistent.',
-        'The source defines facts. Preserve each person\'s personality, habits, relationships, negation, qualifications, frequency, intent and chronological order.',
-        'Use fluent native grammar without summaries, embellishment, softened/invented motives, missing details or translated code syntax.',
+        'Use the full body as shared context (or its read-only reference) for consistent names, tone and terminology. Preserve all facts, character traits, relationships, negation, qualifications, intent and chronology without omission or embellishment.',
         'Keep every macro, HTML/Markdown tag, number, date, time, inline code, list marker, line and paragraph break, separators and meaningful ellipses.',
         'If a field already uses the target language, do not unnecessarily rewrite it.',
         'These are display translations only. NEVER change the native lorebook title, keywords, or activation settings.',
@@ -42,80 +40,17 @@ export function buildLoreFieldBatchPrompt({sources,fields,targetLanguage='ko',in
     ].join('\n');
 }
 
-// Read only complete, named fields. An example or a second possible answer
-// must never silently replace another translation of the same field.
-function readNamedFields(value) {
-    const text=String(value??'').trim();
-    const start=/<(think|analysis|reasoning)\b[^>]*>|[{[]/gi;
-    let answer;
-    for(let match;(match=start.exec(text));){
-        if(match[1]){
-            const close=new RegExp('</'+match[1]+'>','ig');
-            close.lastIndex=start.lastIndex;
-            if(!close.exec(text))return null;
-            start.lastIndex=close.lastIndex;
-            continue;
-        }
-        const begin=match.index;
-        let depth=1,quoted=false,i=begin+1;
-        const duplicates=new Set(),seen=new Set();
-        for(;i<text.length&&depth;i++){
-            const ch=text[i];
-            if(quoted){
-                if(ch==='\\')i++;
-                else if(ch==='"')quoted=false;
-            }else if(ch==='"'){
-                if(depth===1){
-                    const name=/\"(content|comment|key|keysecondary)\"\s*:/iy;
-                    name.lastIndex=i;
-                    const field=name.exec(text)?.[1].toLowerCase();
-                    if(field){if(seen.has(field))duplicates.add(field);seen.add(field);}
-                }
-                quoted=true;
-            }else if(ch==='{'||ch==='[')depth++;
-            else if(ch==='}'||ch===']')depth--;
-        }
-        if(depth)return null;
-        start.lastIndex=i;
-        if(match[0]!=='{')continue;
-        const parsed=parseJSONCandidate(text.slice(begin,i));
-        if(!parsed)continue;
-        const fields=Object.create(null);
-        for(const [raw,v] of Object.entries(parsed)){
-            const key=raw.trim().toLowerCase();
-            if(!FIELDS.includes(key))continue;
-            if(Object.hasOwn(fields,key)||duplicates.has(key))fields[key]=null;
-            else fields[key]=v;
-        }
-        if(!Object.keys(fields).length)continue;
-        if(answer)return null;
-        answer=fields;
+// Preserve complete named fields even if the enclosing JSON response was cut.
+function readNamedFields(answer) {
+    const parsed=readLoreResponseObject(answer,record=>Object.keys(record).some(key=>FIELDS.includes(key.trim().toLowerCase())));
+    if(!parsed)return null;
+    const fields=Object.create(null);
+    for(const [raw,value] of Object.entries(parsed)){
+        const key=raw.trim().toLowerCase();
+        if(!FIELDS.includes(key))continue;
+        fields[key]=Object.hasOwn(fields,key)?null:value;
     }
-    return answer;
-}
-
-function parseJSONCandidate(value) {
-    const text=String(value??'').trim();
-    let stripped = text;
-    if (stripped.startsWith('\x60\x60\x60')) {
-        stripped = stripped.replace(/^\x60\x60\x60(?:json)?\s*\n?/i, '');
-        // The terminal delimiter check replaces the quadratic trailing \s* scan.
-        if (stripped.endsWith('\x60\x60\x60')) stripped = stripped.slice(0, -3);
-        stripped = stripped.trim();
-    }
-    // If the response wraps the JSON in prose, find a balanced object only
-    // when there is exactly one JSON object. Never parse positional chunks.
-    let parsed;
-    try { parsed=JSON.parse(stripped); }
-    catch {
-        const first=stripped.indexOf('{');
-        const last=stripped.lastIndexOf('}');
-        if(first<0||last<=first)return null;
-        try { parsed=JSON.parse(stripped.slice(first,last+1)); }
-        catch{return null;}
-    }
-    if(!parsed || typeof parsed!=='object' || Array.isArray(parsed))return null;
-    return parsed;
+    return fields;
 }
 
 export function parseLoreFieldBatchResponse(answer, sources, fields, plans=null, onReview=null) {
@@ -172,8 +107,7 @@ export async function translateLoreFieldsBatch({
         return results;
     };
     guard();
-    const totalChars=active.reduce((sum,field)=>sum+sources[field].length,0)
-        + (active.includes('content') ? 0 : Math.min(850,String(sources?.content ?? '').length));
+    const totalChars=active.reduce((sum,field)=>sum+sources[field].length,0); // the read-only reference is input only, not output budget
     // Long lorebook bodies already use paragraph-aware chunking; do not force
     // them into one huge JSON request that exceeds the model's output budget.
     if(active.length===1 || totalChars>maxCombinedChars){
@@ -181,17 +115,6 @@ export async function translateLoreFieldsBatch({
         return finish();
     }
     const plans=Object.fromEntries(active.map(field=>[field,prepareLoreTranslation(sources[field],field)]));
-    // Preserve the existing batch size ceiling. If anchors expand a near-limit
-    // request, keep the raw source for the biggest expansions rather than
-    // splitting it into another paid request.
-    let encodedChars=totalChars+active.reduce((sum,field)=>sum+plans[field].promptSource.length-sources[field].length,0);
-    for(const field of [...active].sort((a,b)=>(plans[b].promptSource.length-sources[b].length)-(plans[a].promptSource.length-sources[a].length))){
-        if(encodedChars<=maxCombinedChars)break;
-        const delta=plans[field].promptSource.length-sources[field].length;
-        if(delta<=0)continue;
-        plans[field]={source:sources[field],promptSource:sources[field],anchors:[]};
-        encodedChars-=delta;
-    }
     const batchPrompt=buildLoreFieldBatchPrompt({sources,fields:active,targetLanguage,instructions,plans});
     let parsed={results:{},invalid:[...active],reason:'request-failed'};
     try {

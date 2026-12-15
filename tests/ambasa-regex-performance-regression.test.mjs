@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { performance } from 'node:perf_hooks';
+import { readLoreResponseObject } from '../lore-translation.js';
 
 // Evaluate only the real functions under test, without booting SillyTavern.
 const main = readFileSync(new URL('../index.js', import.meta.url), 'utf8');
-const batch = readFileSync(new URL('../lore-translation-batch.js', import.meta.url), 'utf8');
 const sliceFunction = (src, start, end) => {
     const a = src.indexOf(start);
     const b = src.indexOf(end, a);
@@ -21,9 +21,7 @@ const helperEnd = main.indexOf('function getStructureLineDescriptor(', helperSta
 assert.ok(helperEnd > helperStart);
 const matchSymbolWrapper = vm.runInNewContext(main.slice(helperStart, helperEnd) +
     '\nmatchStructureSymbolicWrapper');
-const parseJSONCandidate = vm.runInNewContext('(' +
-    sliceFunction(batch, 'function parseJSONCandidate(value) {',
-        '\nexport function parseLoreFieldBatchResponse(') + ')');
+const parseJSONCandidate = value => readLoreResponseObject(value, record => Object.keys(record).length > 0);
 
 const triple = String.fromCharCode(96).repeat(3);
 
@@ -105,7 +103,7 @@ test('structure symbol matcher preserves exact group captures, including Unicode
     }
 });
 
-test('all three parsers match legacy output on 100k deterministic varied strings', () => {
+test('text and symbol parsers match legacy output; valid JSON remains compatible on 100k varied strings', () => {
     const chars = [' ', '\t', '\n', '\r', 'A', 'Z', '1', '_', '?', '!', '(', ')',
         '。', '📍', '한', '💛', 'x', '{', '}', ':', '<', '>', '\u00A0'];
     let seed = 20261123;
@@ -122,8 +120,8 @@ test('all three parsers match legacy output on 100k deterministic varied strings
         assert.deepEqual(captures(matchSymbolWrapper(text)),
             captures(legacyWrapper.exec(text)), 'structure sample ' + i);
         if (i % 10 === 0) {
-            assert.equal(JSON.stringify(parseJSONCandidate(input)),
-                JSON.stringify(legacyBatch(input)), 'batch sample ' + i);
+            const legacy = legacyBatch(input);
+            if (legacy && Object.keys(legacy).length) assert.equal(JSON.stringify(parseJSONCandidate(input)), JSON.stringify(legacy), 'batch sample ' + i);
         }
     }
 });
@@ -132,7 +130,9 @@ test('malformed large responses no longer cause catastrophic matching', () => {
     const examples = [
         ['code fence', () => cleanAIText(triple + ' '.repeat(20_000) + 'X')],
         ['symbol wrapper', () => matchSymbolWrapper('!'.repeat(20_000) + 'X')],
-        ['JSON fence', () => parseJSONCandidate(triple + 'json\n{' + ' '.repeat(30_000) + 'X')]
+        ['JSON fence', () => parseJSONCandidate(triple + 'json\n{' + ' '.repeat(30_000) + 'X')],
+        ['truncated JSON', () => parseJSONCandidate('{"content":"완료","comment":"'+'x'.repeat(120_000))],
+        ['many malformed objects', () => parseJSONCandidate('{???}'.repeat(10_000))]
     ];
     for (const [label, run] of examples) {
         const started = performance.now();

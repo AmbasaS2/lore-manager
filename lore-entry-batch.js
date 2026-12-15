@@ -1,13 +1,8 @@
 import { loreLanguageName } from './lore-language.js';
-import { prepareLoreTranslation, finalizeLoreTranslation, LORE_ANCHOR_RULE, loreReadingIssues, needsLoreBatchRecovery } from './lore-translation.js';
+import { prepareLoreTranslation, finalizeLoreTranslation, LORE_ANCHOR_RULE, loreReadingIssues, needsLoreBatchRecovery, readLoreResponseObject } from './lore-translation.js';
 
 const FIELDS = Object.freeze(['content', 'comment', 'key', 'keysecondary']);
-const FIELD_RULES = Object.freeze({
-    content: 'Preserve all facts, continuity, rules, personality, speech, relationships, emotional intensity, formatting, names, macros, and paragraph breaks. Do not summarize or add content.',
-    comment: 'Translate title only. Preserve numerals, timestamps, separators, and proper nouns.',
-    key: 'Translate primary display keywords; preserve the same number/order of comma-separated keywords.',
-    keysecondary: 'Translate secondary display keywords; preserve the same number/order of comma-separated keywords.',
-});
+
 
 function activeFields(item) {
     return FIELDS.filter(field => Array.isArray(item?.fields) && item.fields.includes(field)
@@ -86,7 +81,7 @@ export function buildLoreEntryGroupPrompt(items, { targetLanguage = 'Korean', in
         'Each entry is distinct. NEVER combine, merge, reorder, summarize or mix their text, chronology, relationships or facts.',
         'Keep exactly the same entry IDs and sourceTag values. Every field must remain attached to its original ID and field name.',
         'An optional bodyReference belongs only to its own entry and is read-only context for names and referents. Translate only the requested fields; never return bodyReference.',
-        'Translate every provided field in full. Preserve names, behaviors, humor, characterization, emotional intensity, negation, and exact chronology.',
+        'Translate all requested fields in full, preserving facts, names, characterization, tone, negation and chronology.',
         'Keep every protected {{macro}}, tag, Markdown marker, date, number, code token, line/paragraph break, list delimiter, and meaningful ellipsis.',
         'Keyword fields preserve the number and order of comma-separated terms. Title fields preserve dates and separators.',
         'If a field already uses the target language, preserve it without unnecessary rewriting.',
@@ -95,7 +90,6 @@ export function buildLoreEntryGroupPrompt(items, { targetLanguage = 'Korean', in
         'Return only one valid JSON object with this EXACT structure:',
         '{"entries":{"<entry ID>":{"sourceTag":"<identical sourceTag>","content":"<translated content>","comment":"<translated title>","key":"<translated primary keywords>","keysecondary":"<translated secondary keywords>"}}}',
         'Include ONLY field names present for each ID, and include every requested field. JSON-escape all quotes and newlines.',
-        ...Object.entries(FIELD_RULES).map(([name, desc]) => '- ' + name + ': ' + desc),
         ...(/^(ko(?:-|$)|korean$)/i.test(String(targetLanguage))?["For Korean output, default factual profiles, worldbuilding, memory summaries and event records to neutral written plain style (한다/이다/했다), not reader-directed polite 합니다/입니다 or 해요. Keep labels and fragments concise; do not turn them into sentences. Preserve literary narration, speaker-specific banmal/jondaetmal, quoted speech, letters, OOC and deliberate formality when supported by the source. Preserve instruction strength and scope. Do not invent gender, kinship, dialect or abuse. Explicit user style preferences may override the default, but never source meaning."]:[]),
         ...(instructions?.trim() ? ['Additional terminology/style preferences (source facts and protected markers take priority):', instructions.trim()] : []),
         '=== SOURCE ENTRY JSON ===',
@@ -103,22 +97,8 @@ export function buildLoreEntryGroupPrompt(items, { targetLanguage = 'Korean', in
     ].join('\n');
 }
 
-function extractJson(text) {
-    const raw = String(text ?? '').trim();
-    try {
-        const direct = JSON.parse(raw);
-        return direct && typeof direct === 'object' && !Array.isArray(direct) ? direct : null;
-    } catch {}
-    const start = raw.indexOf('{'), end = raw.lastIndexOf('}');
-    if (start < 0 || end <= start) return null;
-    try {
-        const value = JSON.parse(raw.slice(start, end + 1));
-        return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
-    } catch { return null; }
-}
-
 export function parseLoreEntryGroupResponse(answer, items, plans = null, onReview = null) {
-    const parsed = extractJson(answer)?.entries;
+    const parsed = readLoreResponseObject(answer,record=>Object.hasOwn(record,'entries'))?.entries;
     const mapped = {};
     const failed = {};
     for (const item of items) {
@@ -168,15 +148,7 @@ export async function translateLoreEntryGroup({
     let parsed = { results: Object.fromEntries(ids.map(id => [id, {}])),
         invalid: Object.fromEntries(items.map(item => [String(item.id), activeFields(item)])) };
     try {
-        const plans = Object.fromEntries(items.map(item => [String(item.id), Object.fromEntries(activeFields(item).map(field => [field,prepareLoreTranslation(item.sources[field],field)]))]));
-        const expansions = items.flatMap(item=>activeFields(item).map(field=>({id:String(item.id),field,source:item.sources[field],delta:plans[String(item.id)][field].promptSource.length-item.sources[field].length})));
-        let encodedChars=items.reduce((sum,item)=>sum+itemLength(item),0)+expansions.reduce((sum,x)=>sum+x.delta,0);
-        for(const x of expansions.sort((a,b)=>b.delta-a.delta)){
-            if(encodedChars<=maxCombinedChars)break;
-            if(x.delta<=0)continue;
-            plans[x.id][x.field]={source:x.source,promptSource:x.source,anchors:[]};
-            encodedChars-=x.delta;
-        }
+        const plans = Object.fromEntries(items.map((item,index) => [String(item.id), Object.fromEntries(activeFields(item).map(field => [field,prepareLoreTranslation(item.sources[field],field,String(index))]))]));
         const prompt = buildLoreEntryGroupPrompt(items, { targetLanguage, instructions, plans });
         const answer = await request(prompt);
         guard();
@@ -184,6 +156,7 @@ export async function translateLoreEntryGroup({
     } catch (error) {
         guard();
         onWarning({ type: 'group-response', error: String(error?.message || error) });
+        throw error; // no response exists to recover; do not fan out a failed transport
     }
     const output = {};
     for (const item of items) {

@@ -47,6 +47,8 @@ test('profile transport rejects explicit token-limit finish reasons without furt
  vm.runInContext(request,ctx);
  await assert.rejects(ctx.requestWithProfile('prompt'),/토큰 한도/);
  assert.equal(calls,1);
+ assert.equal(await ctx.requestWithProfile('structured prompt',null,null,true),'unfinished');
+ assert.equal(calls,2);
  ctx.ConnectionManagerRequestService.sendRequest=async()=>({content:'complete',finish_reason:'stop'});
  assert.equal(await ctx.requestWithProfile('prompt'),'complete');
 });
