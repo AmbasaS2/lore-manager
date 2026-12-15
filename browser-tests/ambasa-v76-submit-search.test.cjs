@@ -5,7 +5,7 @@ const {readFileSync}=require('node:fs');
 const {join}=require('node:path');
 const css=readFileSync(join(__dirname,'..','library-shelf.css'),'utf8');
 const js = require('./library-fixture-script.cjs').libraryFixtureScript();
-test('Chromium: full-width shelf search, in-flow reader search and explicit bilingual submit on 4 themes × 3 widths',async()=>{
+test('Chromium: compact shelf search, in-flow reader search and explicit bilingual submit on 4 themes × 3 widths',async()=>{
     const browser=await chromium.launch({headless:true});let checked=0;
     try{
         for(const width of [360,460,820]){
@@ -46,8 +46,15 @@ test('Chromium: full-width shelf search, in-flow reader search and explicit bili
                         assert.ok(b.x-a.x-a.width<=8&&a.x>=shell.x&&b.x+b.width<=shell.x+shell.width+1,msg);
                         if(original)assert.ok(Math.abs(b.x-original.x)<1&&Math.abs(b.y-original.y)<1,msg+' button moved '+JSON.stringify({original,b}));
                     };
-                    await assertField(field,action,originalBox);
-                    assert.ok((await field.boundingBox()).width >= barBefore.width - 48,msg+' shelf search spans the row');
+                    const assertCompactShelf=async()=>{
+                        const a=await field.boundingBox(),b=await action.boundingBox(),wrap=await field.locator('..').boundingBox();
+                        assert.ok(wrap.width<=124.5&&wrap.width>=100,msg+' compact width '+JSON.stringify(wrap));
+                        assert.ok(b.x>=wrap.x&&b.x+b.width<=a.x+1&&a.x+a.width<=wrap.x+wrap.width&&Math.abs((a.y+a.height/2)-(b.y+b.height/2))<=1,msg+JSON.stringify({a,b,wrap}));
+                        assert.equal(await field.evaluate(e=>getComputedStyle(e).borderTopWidth),'0px',msg);
+                        assert.equal(await action.evaluate(e=>getComputedStyle(e).borderTopWidth),'0px',msg);
+                        assert.ok(Math.abs(b.x-originalBox.x)<1&&Math.abs(b.y-originalBox.y)<1,msg);
+                    };
+                    await assertCompactShelf();
                     assert.equal(await originalButton.evaluate(node=>node.isConnected),true,msg);
                     const after=await shelf.boundingBox(),barAfter=await toolbar.boundingBox();
                     assert.ok(Math.abs(after.y-before.y)<1&&Math.abs(barAfter.height-barBefore.height)<1,msg);
@@ -60,7 +67,7 @@ test('Chromium: full-width shelf search, in-flow reader search and explicit bili
                     assert.equal(await result.count(),1,msg);
                     assert.equal(await result.getAttribute('data-book'),'Second',msg);
                     assert.equal(await field.isVisible(),true,msg+' submit must not dismiss');
-                    await assertField(field,action,originalBox);
+                    await assertCompactShelf();
                     assert.equal(await shelf.isVisible(),false,msg);
                     assert.equal(await toolbar.isVisible(),true,msg);
                     assert.ok(await page.evaluate(()=>{const b=document.querySelector('.slb-library-body');return b.scrollWidth-b.clientWidth<=4;}),msg);

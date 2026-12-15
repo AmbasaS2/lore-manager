@@ -521,12 +521,25 @@ try{
      await cover.waitFor();await cover.click({button:'right'});
      await page.locator('.slb-library-cover-menu:not([hidden]) [data-action="book-rename"]').click();
      await page.locator('#slb-library-book-name').fill(renamedBook);
-     await page.locator('[data-action="book-rename-save"]').click();
      const newCover=page.locator('[data-action="select-book"][data-book="'+renamedBook+'"]');
      const renameDialog=page.locator('.slb-library-book-rename-dialog');
-     try { await renameDialog.waitFor({state:'detached',timeout:20000}); }
-     catch (error) { throw Error('Rename did not complete: '+await renameDialog.locator('[role="status"]').textContent(),{cause:error}); }
+     let unblockRename;
+     const renameGate=new Promise(resolve=>unblockRename=resolve);
+     const holdRename=async route=>{
+       if(route.request().postDataJSON()?.name===renamedBook) await renameGate;
+       await route.continue();
+     };
+     await page.route('**/api/worldinfo/edit',holdRename);
+     try {
+       await page.locator('[data-action="book-rename-save"]').click();
+       await renameDialog.waitFor({state:'detached',timeout:2000});
+       assert.equal(await newCover.count(),0,'do not present an unverified rename as complete');
+       assert.equal(await cover.count(),1);
+     } finally {
+       unblockRename();
+     }
      await newCover.waitFor({state:'visible',timeout:20000});
+     await page.unroute('**/api/worldinfo/edit',holdRename);
      assert.deepEqual(readBook(renamedBook),originalShelf);
      assert.equal(fs.existsSync(bookPath(shelfBook)),false);
      assert.equal(fs.existsSync(diskTranslation(shelfBook)),false);
