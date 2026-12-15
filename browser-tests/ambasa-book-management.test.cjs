@@ -52,7 +52,7 @@ test('each shelf theme supports context rename, confirmed delete, safe regular c
     await picker.selectOption('untagged');assert.equal(await p.locator('[data-action="select-book"]').count(),1);
     await picker.selectOption('');assert.equal(await p.locator('[data-action="select-book"]').count(),3);
     assert.equal(await p.locator('.slb-library-shelf-name,.slb-library-finder-titlebar').count(),0);
-    await p.evaluate(()=>document.addEventListener('contextmenu',e=>window.clickedPoint={x:e.clientX,y:e.clientY},{once:true,capture:true}));
+    await p.evaluate(()=>window.addEventListener('contextmenu',e=>window.clickedPoint={x:e.clientX,y:e.clientY},{once:true,capture:true}));
     await first.click({button:'right',position:{x:8,y:12}});
     const menu=p.locator('.slb-library-cover-menu:not([hidden])');
     await menu.waitFor({state:'visible'});
@@ -216,4 +216,44 @@ test('the shelf settings guide stays an unframed inline icon and still opens on 
    }finally{await p.close()}
   }
  }finally{await b.close()}
+});
+test('first right click owns book menu even with a host context handler; rename stays compact',async()=>{
+ const b=await chromium.launch({headless:true});
+ try{for(const theme of ['ebook','mac','antique','blackberry']){
+  const p=await b.newPage({viewport:{width:theme==='blackberry'?390:820,height:820}});
+  try{
+   await setup(p,theme);
+   await p.evaluate(()=>{
+    window.hostContexts=0;window.lastContext=null;
+    const host=document.createElement('button');host.id='host-context';host.textContent='Host';
+    host.style.cssText='position:fixed;top:2px;left:2px';document.body.append(host);
+    // Imitate a host/global context menu handler that prevents bubbling but
+    // does not cancel the browser default action.
+    document.addEventListener('contextmenu',e=>{window.hostContexts++;e.stopPropagation()},{capture:true});
+    window.addEventListener('contextmenu',e=>{window.lastContext=e},{capture:true});
+   });
+   const first=p.locator('[data-action="select-book"][data-book="First"]');
+   await first.click({button:'right',position:{x:8,y:12}});
+   assert.deepEqual(await p.evaluate(()=>[window.lastContext.defaultPrevented,window.hostContexts]),[true,0],theme+' first right click handled before host');
+   const menu=p.locator('.slb-library-cover-menu:not([hidden])');
+   assert.equal(await menu.isVisible(),true,theme+' own menu immediately visible');
+   assert.deepEqual(await p.evaluate(()=>window.operations),[]);
+   await menu.locator('[data-action="book-rename"]').click();
+   const dialog=p.locator('.slb-library-book-rename-dialog');
+   const geometry=await dialog.evaluate(el=>{
+    const r=el.getBoundingClientRect(),h=el.querySelector('h3').getBoundingClientRect(),l=el.querySelector('label').getBoundingClientRect(),i=el.querySelector('input').getBoundingClientRect(),a=el.querySelector('.slb-library-cover-dialog-actions').getBoundingClientRect();
+    return {w:r.width,h:r.height,headerGap:h.top-r.top,labelGap:l.top-h.bottom,inputGap:i.top-l.bottom,actionsGap:a.top-i.bottom,emptyStatus:!!el.querySelector('.slb-library-cover-file-status')};
+   });
+   assert.ok(geometry.w<=320&&geometry.h<=150&&geometry.headerGap<=15&&geometry.labelGap<=8&&geometry.inputGap<=8&&geometry.actionsGap<=10&&!geometry.emptyStatus,JSON.stringify({theme,geometry}));
+   await dialog.locator('[data-action="cover-cancel"]').click();
+   await p.locator('#host-context').click({button:'right'});
+   assert.deepEqual(await p.evaluate(()=>[window.lastContext.defaultPrevented,window.hostContexts]),[false,1],theme+' host context unaffected');
+   await first.click({button:'right'});await menu.waitFor();
+   await p.locator('[data-action="minimize"]').click();
+   // Listener is scoped to the visible library and must not take over the host.
+   await p.locator('#host-context').click({button:'right'});
+   assert.deepEqual(await p.evaluate(()=>[window.lastContext.defaultPrevented,window.hostContexts]),[false,2]);
+   assert.deepEqual(await p.evaluate(()=>window.operations),[]);
+  }finally{await p.close()}
+ }}finally{await b.close()}
 });

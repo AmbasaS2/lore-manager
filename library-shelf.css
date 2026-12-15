@@ -9644,6 +9644,33 @@
     color: var(--ll-ink);
     border-top: 1px solid var(--ll-line);
 }
+/* The name dialog has just one field, not a cover editor's full form. */
+#slb-library-overlay .slb-library-book-rename-dialog {
+    width: min(320px, 100%);
+    display: grid;
+    align-content: start;
+    gap: 5px;
+    padding: 12px 14px;
+    border-radius: 8px;
+}
+#slb-library-overlay .slb-library-book-rename-dialog h3 {
+    margin: 0 0 2px;
+    font-size: var(--slb-list-font, 14px);
+    line-height: 1.35;
+}
+#slb-library-overlay .slb-library-book-rename-dialog label {
+    margin: 0;
+}
+#slb-library-overlay .slb-library-book-rename-dialog .slb-library-cover-dialog-actions {
+    margin-top: 2px;
+    padding-top: 7px;
+    gap: 5px;
+}
+#slb-library-overlay .slb-library-book-rename-dialog .slb-library-cover-dialog-actions button {
+    min-height: 28px !important;
+    padding: 4px 9px !important;
+    border-radius: 6px;
+}
 #slb-library-overlay .slb-library-book-rename-dialog .slb-library-book-name-input {
     box-sizing: border-box;
     width: 100%;
@@ -9684,9 +9711,12 @@
     border: 1px solid var(--ll-line); border-radius: 5px; box-shadow: none;
 }
 
-/* Keep the reader on one compositor layer only while dragging its header. */
-#slb-library-overlay .slb-library-shell.slb-library-is-dragging {
+/* Keep the visible reader on the same compositor layer before, during and
+   after a drag. Promoting/demoting it on pointerdown/up changes text rasterization. */
+#slb-library-overlay .slb-library-shell:not([hidden]) {
     will-change: transform;
+}
+#slb-library-overlay .slb-library-shell.slb-library-is-dragging {
     transition: none !important;
 }
 

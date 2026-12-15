@@ -1214,10 +1214,10 @@ export function createStandaloneLibrary({
             }
         }
         if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
-            const opener = event.target.closest?.('[data-action="select-book"]');
+            const opener = coverOpener(event.target);
             if (opener) {
                 event.preventDefault();
-                openCoverMenu(opener.dataset.book);
+                openCoverMenu(opener);
                 overlay.querySelector('.slb-library-cover-menu:not([hidden]) button')?.focus();
             }
             return;
@@ -1280,11 +1280,17 @@ export function createStandaloneLibrary({
             menu.append(control);
         }
     }
-    function openCoverMenu(book, point = null) {
-        if (!isOpen() || currentBook || coverEditor || bookManagementSaving || !bookNames.includes(book)) return;
-        const opener = [...overlay.querySelectorAll('[data-action="select-book"]')]
-            .find(node => node.dataset.book === book);
-        if (!opener) return;
+    function coverOpener(target) {
+        const opener = target.closest?.('[data-action="select-book"]')
+            || target.closest?.('.slb-library-cover-item')?.querySelector('[data-action="select-book"]');
+        if (!opener || !overlay?.contains(opener) || !bookNames.includes(opener.dataset.book)
+            || (!opener.classList.contains('slb-library-cover-open') && !renameBook && !deleteBook)) return null;
+        return opener;
+    }
+    function openCoverMenu(opener, point = null) {
+        const book = opener?.dataset.book;
+        if (!isShelfVisible() || coverEditor || confirmation || bookManagementSaving
+            || !overlay.contains(opener) || !bookNames.includes(book)) return;
         closeCoverMenu();
         let menu = opener.closest('.slb-library-cover-item')?.querySelector('.slb-library-cover-menu');
         const parent = menu?.parentElement;
@@ -1319,11 +1325,18 @@ export function createStandaloneLibrary({
         activeCoverMenu = {menu, parent, opener, scroller};
     }
     function onCoverContextMenu(event) {
-        const opener = event.target.closest?.('[data-action="select-book"]');
-        if (!opener || !overlay?.contains(opener) || coverEditor || bookManagementSaving || (!opener.classList.contains('slb-library-cover-open') && !renameBook && !deleteBook)) return;
+        if (!isShelfVisible() || coverEditor || confirmation) return;
+        const opener = coverOpener(event.target);
+        if (!opener) return;
+        // Capture before host/descendant context handlers can stop bubbling.
+        // Leave the native menu and host interactions alone everywhere else.
         event.preventDefault();
+        event.stopPropagation();
+        if (coverLongPressPointer || event.pointerType === 'touch' || event.pointerType === 'pen')
+            suppressCoverClick = opener.dataset.book;
         cancelCoverLongPress();
-        openCoverMenu(opener.dataset.book, {x:event.clientX,y:event.clientY});
+        onOutsidePanelClick(event);
+        openCoverMenu(opener, {x:event.clientX,y:event.clientY});
     }
     function onCoverPointerDown(event) {
         suppressCoverClick = '';
@@ -1333,8 +1346,8 @@ export function createStandaloneLibrary({
         }
         if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return;
         cancelCoverLongPress();
-        const opener = event.target.closest?.('[data-action="select-book"]');
-        if (!opener || !overlay?.contains(opener) || coverEditor || currentBook || bookManagementSaving || (!opener.classList.contains('slb-library-cover-open') && !renameBook && !deleteBook)) return;
+        const opener = coverOpener(event.target);
+        if (!opener || !isShelfVisible() || coverEditor || confirmation || bookManagementSaving) return;
         const book = opener.dataset.book;
         suppressCoverClick = '';
         const point = {x:event.clientX,y:event.clientY};
@@ -1343,7 +1356,7 @@ export function createStandaloneLibrary({
         coverLongPressTimer = doc.defaultView.setTimeout(() => {
             coverLongPressTimer = null;
             coverLongPressPointer = null;
-            if (opener.isConnected && isOpen()) { suppressCoverClick = book; openCoverMenu(book, point); }
+            if (opener.isConnected && isOpen()) { suppressCoverClick = book; openCoverMenu(opener, point); }
         }, 520);
     }
     function onCoverPointerMove(event) {
@@ -1615,7 +1628,6 @@ export function createStandaloneLibrary({
         overlay.addEventListener('click', event => {
             if (!confirmation && event.target === overlay) close();
         });
-        overlay.addEventListener('contextmenu', onCoverContextMenu);
         overlay.addEventListener('pointerdown', onCoverPointerDown);
         overlay.addEventListener('pointermove', onCoverPointerMove);
         overlay.addEventListener('pointerup', onCoverPointerEnd);
@@ -1852,6 +1864,7 @@ export function createStandaloneLibrary({
     function pauseLibraryInteraction() {
         doc.removeEventListener('keydown', onKeyDown);
         doc.removeEventListener('click', onOutsidePanelClick, true);
+        doc.defaultView.removeEventListener('contextmenu', onCoverContextMenu, true);
         viewportCleanup?.();
         viewportCleanup = null;
         resizeCleanup?.();
@@ -1867,6 +1880,7 @@ export function createStandaloneLibrary({
         bindLibraryViewport();
         doc.addEventListener('keydown', onKeyDown);
         doc.addEventListener('click', onOutsidePanelClick, true);
+        doc.defaultView.addEventListener('contextmenu', onCoverContextMenu, true);
     }
     // Save only an explicitly completed resize, never on initial layout,
     // mobile keyboard changes, viewport clamping, or minimize/restore.
@@ -2070,15 +2084,13 @@ export function createStandaloneLibrary({
         input.type = 'text';
         input.value = book;
         input.required = true;
-        const status = element(doc, 'p', 'slb-library-cover-file-status', '');
-        status.setAttribute('role', 'status');
         const actions = element(doc, 'div', 'slb-library-cover-dialog-actions');
         const cancel = button(doc, '', uiText("취소"), 'cover-cancel');
         const save = button(doc, 'slb-library-cover-save', uiText("저장"), 'book-rename-save');
         save.type = 'submit';
         save.disabled = true;
         actions.append(cancel, save);
-        dialog.append(title, label, input, status, actions);
+        dialog.append(title, label, input, actions);
         backdrop.append(dialog);
         const editor = {book, backdrop, focus, saving:false};
         coverEditor = editor;

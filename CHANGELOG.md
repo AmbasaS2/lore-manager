@@ -8,6 +8,8 @@ Fork maintained by AmbasaS2, based on Lorebook Manager by foreverharibo-boop. Se
 - Dismiss nonmodal settings and reader popovers on outside clicks, including clicks in SillyTavern, without discarding edits.
 - Keep only the text size slider, retaining its accessible value and one-save-per-change behavior.
 - Reuse the existing outside-click handler and update only the active reader menu, without extra polling or loading.
+- Keep the visible floating reader on a stable compositor layer so grabbing or releasing the title bar does not change text rasterization.
+- Capture book context-menu gestures before competing host handlers and keep the rename dialog compact.
 
 ## 1.4.85-ambasa.152 (December 2026)
 
