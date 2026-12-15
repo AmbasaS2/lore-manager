@@ -69,7 +69,7 @@ test('unclassified book displays as cardfile in all four shelves without modifyi
     }
 });
 
-test('shelf search stays available and in-book search dismisses on outside clicks', async () => {
+test('both compact search fields stay available on outside clicks', async () => {
     for (const theme of ['antique', 'mac', 'blackberry', 'ebook']) {
         const f = await fixture(theme);
         try {
@@ -85,12 +85,10 @@ test('shelf search stays available and in-book search dismisses on outside click
 
             f.click('[data-action="select-book"]');
             await tick();
-            f.click('[data-action="reader-search-toggle"]');
-            assert.ok(f.q('.slb-library-navigation.is-search-open'));
+            const readerField=f.q('#slb-library-search');
             f.click('#slb-library-search');
-            assert.ok(f.q('.slb-library-navigation.is-search-open'));
             f.click('#outside');
-            assert.equal(f.q('.slb-library-navigation.is-search-open'), null);
+            assert.equal(f.q('#slb-library-search'),readerField);
             assert.ok(f.q('.slb-library-shell'));
             assert.equal(f.stats.reads, 1);
             assert.deepEqual([f.stats.writes, f.stats.translations, f.stats.covers], [0, 0, 0]);

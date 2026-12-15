@@ -251,18 +251,18 @@ test('four book types retain their own actual type-based folder, app and ebook i
  }
 });
 
-test('narrow reader content-search toggle is functional and Escape hides it without closing library',async()=>{
+test('narrow reader compact search stays visible and Escape blurs it without closing library',async()=>{
  const f=await fixture({theme:'mac',viewport:390});
  try{
   f.click('[data-action="select-book"][data-book="General Book"]');await tick();
   assert.ok(f.q('.slb-library-navigation.slb-library-has-book'));
-  assert.equal(f.q('[data-action="reader-search-toggle"]').getAttribute('aria-expanded'),'false');
-  f.click('[data-action="reader-search-toggle"]');
-  assert.ok(f.q('.slb-library-navigation.is-search-open'));
-  assert.equal(f.q('[data-action="reader-search-toggle"]').getAttribute('aria-expanded'),'true');
-  assert.equal(f.w.document.activeElement.id,'slb-library-search');
-  f.w.document.dispatchEvent(new f.w.KeyboardEvent('keydown',{bubbles:true,key:'Escape'}));
-  assert.equal(f.q('.slb-library-navigation.is-search-open'),null);
+  const field=f.q('#slb-library-search');
+  assert.equal(f.q('[data-action="reader-search-toggle"]').textContent.trim(),'');
+  field.focus();
+  assert.equal(f.w.document.activeElement,field);
+  field.dispatchEvent(new f.w.KeyboardEvent('keydown',{bubbles:true,key:'Escape'}));
+  assert.equal(f.q('#slb-library-search'),field);
+  assert.notEqual(f.w.document.activeElement,field);
   assert.equal(f.q('#slb-library-overlay')!==null,true);
   assert.equal(f.stats.ai,0);
  }finally{f.dom.window.close()}

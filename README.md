@@ -33,7 +33,7 @@ Reload SillyTavern.
 
 Open Quick guide in extension settings for translation and editing. In the library, open the gear menu and select the question mark.
 
-- **Read:** Extensions menu beside the chat input → Lorebook Manager → choose a book and entry.
+- **Read:** Extensions menu beside the chat input → Lorebook Manager → choose a book and entry. Adjust text size in the library gear menu. Search the shelf or current book by entering a query and pressing Enter or the in-field magnifier.
 - **Configure:** Extension settings → Lorebook Manager. Keep the native editor for standalone reading, or choose the integrated editor for editing and bulk operations.
 - **Back up:** Use the Data tab. Original JSON exports do not include translations.
 - **Report bugs:** Copy the Debug logs from the bottom of the Data tab.

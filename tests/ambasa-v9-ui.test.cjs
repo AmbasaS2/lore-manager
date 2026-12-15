@@ -122,6 +122,6 @@ test('state buttons use ST blue green link and small EN KO controls',()=>{
     assert.match(source,/비슷한 내용 찾기로 사용 \(링크\)/);
     assert.match(css,/data-state="constant"[\s\S]*?color: #428bfa/);
     assert.match(css,/data-state="normal"[\s\S]*?color: #29b765/);
-    assert.match(css,/#WorldInfo\.slb-active button\.slb-lang-badge\s*\{[^}]*font-size:\s*0\.75em/s);
+    assert.match(css,/#WorldInfo\.slb-active button\.slb-lang-badge\s*\{[^}]*font-size:\s*max\(11px, 0\.82em\)/s);
     assert.match(css,/#slb-ai-tools \.slb-settings-card-body,[\s\S]*?gap:\s*6px/s);
 });

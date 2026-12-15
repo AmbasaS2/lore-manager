@@ -360,7 +360,7 @@
     background: transparent;
     color: var(--SmartThemeBodyColor, inherit);
     font-family: inherit;
-    font-size: 0.75em;
+    font-size: max(11px, 0.82em);
     font-weight: 600;
     line-height: 1.2;
     white-space: nowrap;
@@ -2472,7 +2472,7 @@
     align-self: center !important;
     gap: 4px !important;
     background: transparent !important;
-    font-size: 0.8em !important;
+    font-size: max(11px, 0.8em) !important;
     line-height: 1.25 !important;
     white-space: nowrap !important;
 }
@@ -2685,7 +2685,7 @@
     justify-content: center !important;
     gap: 3px !important;
     background: transparent !important;
-    font-size: clamp(9px, 2.35vw, 11px) !important;
+    font-size: max(11px, 0.8em) !important;
     line-height: 1 !important;
     white-space: nowrap !important;
     transform: none !important;
@@ -2849,7 +2849,7 @@
         justify-content: center !important;
         gap: 3px !important;
         background: var(--SmartThemeBlurTintColor, var(--slb-surface)) !important;
-        font-size: 0.8em !important;
+        font-size: max(11px, 0.8em) !important;
         line-height: 1 !important;
         white-space: nowrap !important;
         transform: translateX(-50%) !important;
@@ -3013,7 +3013,7 @@
     justify-content: center !important;
     gap: 4px !important;
     background: transparent !important;
-    font-size: 0.8em !important;
+    font-size: max(11px, 0.8em) !important;
     line-height: 1 !important;
     white-space: nowrap !important;
     transform: none !important;
