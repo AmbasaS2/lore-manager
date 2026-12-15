@@ -79,7 +79,7 @@ test('mac shelf renders accessible Finder folders with working sidebar type filt
  const f=await fixture({theme:'mac'});
  try{
   assert.ok(f.q('.slb-library-finder'));
-  assert.ok(f.q('.slb-library-finder-titlebar'));
+  assert.equal(f.q('.slb-library-finder-titlebar'),null);
    const grid=()=>f.q('.slb-library-folder-grid');
    const shown=assertShelfRows(grid(),'.slb-library-folder-card',3,f.books.length);
   assert.equal(f.qa('.slb-library-book-spine,.slb-library-cover-art,.slb-library-app-card').length,0);

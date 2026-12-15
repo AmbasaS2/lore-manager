@@ -2668,7 +2668,6 @@ export function createStandaloneLibrary({
             ? normalizeLibraryTags(Object.hasOwn(tagMap, book) ? tagMap[book] : []) : bookTags(book);
         let head, tagbar, scopeTabs, favoriteTab;
         if (!partial) {
-        if (!['mac','ebook'].includes(libraryTheme())) body.append(element(doc, 'h3', 'slb-library-shelf-name', uiText("내 서재")));
         if (characterName) {
             const context = element(doc, 'div', 'slb-library-character');
             const initial = element(doc, 'span', '', Array.from(characterName)[0]);
@@ -2876,12 +2875,6 @@ export function createStandaloneLibrary({
         scroll.append(spines);
         if (mode === 'mac') {
             const finder = element(doc, 'section', 'slb-library-finder');
-            const titlebar = element(doc, 'div', 'slb-library-finder-titlebar');
-            const traffic = element(doc, 'span', 'slb-library-finder-traffic');
-            traffic.setAttribute('aria-hidden', 'true');
-            for (let i = 0; i < 3; i++) traffic.append(element(doc, 'i'));
-            titlebar.append(traffic, element(doc, 'strong', '', uiText("내 서재")),
-                element(doc, 'span', 'slb-library-finder-caption', 'FINDER'));
             const workspace = element(doc, 'div', 'slb-library-finder-workspace');
             const sidebar = element(doc, 'nav', 'slb-library-finder-sidebar');
             sidebar.setAttribute('aria-label', uiText("폴더 분류"));
@@ -2899,7 +2892,7 @@ export function createStandaloneLibrary({
                 sidebar.append(tab);
             }
             workspace.append(sidebar, scroll);
-            finder.append(titlebar, workspace);
+            finder.append(workspace);
             shelf.append(finder);
         } else if (mode === 'blackberry') {
             const device = element(doc, 'section', 'slb-library-app-device');
@@ -3441,7 +3434,8 @@ export function createStandaloneLibrary({
         const title = element(doc, 'strong', 'slb-library-reader-book-title', currentBook);
         title.title = currentBook;
         const tags = element(doc, 'div', 'slb-library-reader-book-tags');
-        const star = button(doc, 'slb-library-heading-star', favorites.has(currentBook) ? '★' : '☆', 'heading-favorite');
+        const star = button(doc, 'slb-library-heading-star', '', 'heading-favorite');
+        star.append(faIcon(doc, 'star'));
         star.setAttribute('aria-label', uiText("즐겨찾기"));
         star.setAttribute('aria-pressed', String(favorites.has(currentBook)));
         line.append(title, tags, star, bookCountLine());
@@ -4836,7 +4830,6 @@ export function createStandaloneLibrary({
                 favorites = next;
                 if (!isOpen() || currentBook !== book) return;
                 const star = overlay.querySelector('[data-action="heading-favorite"]');
-                star.textContent = favorites.has(book) ? '★' : '☆';
                 star.setAttribute('aria-pressed', String(favorites.has(book)));
             } catch (error) { notifyStatus(uiText("즐겨찾기 저장 실패: ") + uiText(String(error?.message || error)), 'error'); }
             finally { saving = false; queuePendingExternalWorldUpdate(); }

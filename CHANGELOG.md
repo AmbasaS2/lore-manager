@@ -2,6 +2,13 @@
 
 Fork maintained by AmbasaS2, based on Lorebook Manager by foreverharibo-boop. See [NOTICE](NOTICE), [LICENSE](LICENSE), and [upstream README](docs/UPSTREAM_README.md).
 
+## 1.4.85-ambasa.152 (December 2026)
+
+- Remove redundant shelf headings in all four themes, including the inner Finder title bar.
+- Refine classic archive card-file and unclassified book spines with muted cloth bindings and readable labels.
+- Use the same compact Font Awesome favorite icon in the shelf and reader.
+- Keep pagination, counts, reading metadata, keyword labels and shelf controls legible across theme palettes.
+
 ## 1.4.85-ambasa.151 (December 2026)
 
 - Group the shelf scope tabs, place the tag dropdown and compact Font Awesome favorite toggle next to them, and align the search field to the right (wrapping it only when space is limited).

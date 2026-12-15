@@ -51,7 +51,7 @@ test('each shelf theme supports context rename, confirmed delete, safe regular c
     assert.deepEqual(await picker.locator('option').evaluateAll(o=>o.map(x=>[x.value,x.textContent])),[['','태그 선택'],['untagged','미분류'],['tag:Beta','Beta'],['tag:Alpha','Alpha']]);
     await picker.selectOption('untagged');assert.equal(await p.locator('[data-action="select-book"]').count(),1);
     await picker.selectOption('');assert.equal(await p.locator('[data-action="select-book"]').count(),3);
-    assert.equal(await p.locator('.slb-library-shelf-name').count(),['mac','ebook'].includes(theme)?0:1);
+    assert.equal(await p.locator('.slb-library-shelf-name,.slb-library-finder-titlebar').count(),0);
     await p.evaluate(()=>document.addEventListener('contextmenu',e=>window.clickedPoint={x:e.clientX,y:e.clientY},{once:true,capture:true}));
     await first.click({button:'right',position:{x:8,y:12}});
     const menu=p.locator('.slb-library-cover-menu:not([hidden])');
