@@ -9849,3 +9849,80 @@
     outline: 1px solid currentColor !important;
     outline-offset: -2px;
 }
+
+/* One compact search field with its submit icon inside the left edge. */
+#slb-library-overlay[data-library-theme] .slb-library-body[data-type="books"] .slb-library-shelf-toolbar .slb-library-books-head {
+    box-sizing: border-box;
+    align-self: flex-start;
+    flex: 0 0 auto !important;
+    width: min(124px, 100%) !important;
+    max-width: 100%;
+    height: 26px;
+    min-height: 26px;
+    gap: 0;
+    align-items: center;
+    padding: 0 3px;
+    border: 1px solid var(--slb-tag-select-border);
+    border-radius: 7px;
+    background: var(--slb-tag-select-bg);
+    color: var(--slb-tag-select-ink);
+}
+#slb-library-overlay[data-library-theme] .slb-library-body[data-type="books"] .slb-library-shelf-toolbar .slb-library-books-head #slb-library-shelf-search {
+    box-sizing: border-box;
+    flex: 1 1 0;
+    width: 0 !important;
+    height: 24px !important;
+    min-height: 0 !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 0 3px !important;
+    border: 0 !important;
+    background: transparent !important;
+    color: inherit !important;
+    box-shadow: none !important;
+    font-size: 11px !important;
+    outline: none;
+}
+#slb-library-overlay[data-library-theme] .slb-library-body[data-type="books"] .slb-library-shelf-toolbar .slb-library-books-head:focus-within {
+    outline: 1px solid var(--slb-filter-active-border);
+    outline-offset: -1px;
+}
+#slb-library-overlay[data-library-theme] .slb-library-body[data-type="books"] .slb-library-shelf-toolbar .slb-library-books-head .slb-library-shelf-search-toggle {
+    box-sizing: border-box;
+    display: inline-grid !important;
+    place-items: center;
+    order: -1;
+    flex: 0 0 20px !important;
+    width: 20px !important;
+    min-width: 20px !important;
+    height: 22px !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: inherit !important;
+    font-size: 12px !important;
+}
+
+/* Tag rows: equal icon hit targets, with a bare drag handle. */
+#slb-library-overlay[data-library-theme] .slb-library-book-tag-picker .slb-library-tag-manage-row button:is(.slb-library-tag-grip,.slb-library-tag-delete,.slb-library-tag-rename,.slb-library-tag-rename-save,.slb-library-tag-rename-cancel) {
+    box-sizing: border-box;
+    display: inline-grid !important;
+    place-items: center;
+    flex: 0 0 24px !important;
+    width: 24px !important;
+    min-width: 24px !important;
+    height: 24px !important;
+    min-height: 24px !important;
+    padding: 0 !important;
+    font-size: 12px !important;
+    line-height: 1 !important;
+    box-shadow: none !important;
+}
+#slb-library-overlay[data-library-theme] .slb-library-book-tag-picker .slb-library-tag-manage-row button.slb-library-tag-grip {
+    border: 0 !important;
+    background: transparent !important;
+    color: var(--ll-muted) !important;
+}

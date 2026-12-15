@@ -48,7 +48,7 @@ function slothToastTitle(detail = '') {
 
 const EXTENSION_NAME = 'simple-lorebook';
 const translationFallbackLookup = createTranslationFallbackLookup();
-const VERSION = '1.4.85-ambasa.148';
+const VERSION = '1.4.85-ambasa.149';
 const verifiedWorldSaver = createVerifiedWorldSaver({
     read: readServerLorebookForSave,
     list: readServerLorebookNamesForSave,
@@ -11864,6 +11864,7 @@ async function changeLibraryBook(book, requestedName = null) {
     affected.forEach(ui => { ui.flags.deleted = true; });
     let originalRemoved = false;
     let copiedOriginal = false;
+    let nativeListRefreshed = false;
     let removedImages = [];
     try {
         const run = () => withSlothLorebookWriteLane(book, async () => {
@@ -11872,10 +11873,11 @@ async function changeLibraryBook(book, requestedName = null) {
             const primaryAvatars = characters.filter(character => character?.data?.extensions?.world === book).map(character => character.avatar);
             const wasGlobal = selected_world_info.includes(book);
             const cleanupError = await translationFiles.changeBook(book, next, async assertPrepared => {
-                await verifiedWorldSaver.assertUnchanged(book, baseline);
                 if (next) {
-                    assertLibraryBookTarget(settings, next, await readServerLorebookNamesForSave());
-                    await verifiedWorldSaver.prepare(next, {create:true});
+                    // A single fresh names check covers the destination.
+                    const [,freshNames]=await Promise.all([verifiedWorldSaver.assertUnchanged(book, baseline),readServerLorebookNamesForSave()]);
+                    assertLibraryBookTarget(settings, next, freshNames);
+                    if (worldInfoCache.has(next)) throw new Error('새 이름의 로어북이 이미 열려 있습니다.');
                     const response = await fetch('/api/worldinfo/edit', {
                         method: 'POST', headers: getRequestHeaders(),
                         body: JSON.stringify({name:next, data:baseline}),
@@ -11883,28 +11885,36 @@ async function changeLibraryBook(book, requestedName = null) {
                     if (!response.ok || !sameLorebook(await readServerLorebookForSave(next), baseline))
                         throw new Error('새 로어북 파일을 검증하지 못했습니다. 기존 파일은 유지됩니다.');
                     copiedOriginal = true;
-                    await updateWorldInfoList();
-                    copyLibraryBookMetadata(settings, book, next);
-                    // Save the new metadata first. A failed save cannot orphan
-                    // the old book or lose its linked translations/images.
-                    await saveSettings();
-                    await verifyLibraryBookMetadataSaved(settings, book, next, true);
+                    const hasMetadata=libraryBookMetadataKeys().some(key=>Object.hasOwn(settings[key]||{},book))
+                        || settings.libraryFavorites.includes(book);
+                    if (hasMetadata) {
+                        copyLibraryBookMetadata(settings, book, next);
+                        // Retain old and new metadata until original deletion.
+                        await saveSettings();
+                        await verifyLibraryBookMetadataSaved(settings, book, next, true);
+                    }
                     // Retarget before native delete clears the current link.
                     await retargetLibraryNativeLinks(book, next, primaryAvatars, wasGlobal);
                 }
-                await verifiedWorldSaver.assertUnchanged(book, baseline);
-                await assertPrepared();
-                // If this is the currently selected native book, drain its
-                // native debounce against the verified identical snapshot.
-                // Never cancel another book's pending native write.
+                // Drain a pending native save only for the selected source.
+                // Independent world/translation checks run together once
+                // at the destructive boundary, not in serial rounds.
                 if (currentBookName() === book) {
-                    await saveWorldInfo(book, structuredClone(baseline), true);
                     await verifiedWorldSaver.assertUnchanged(book, baseline);
+                    await saveWorldInfo(book, structuredClone(baseline), true);
                 }
-                if (next && !sameLorebook(await readServerLorebookForSave(next), baseline))
-                    throw new Error("새 로어북 파일이 다른 화면에서 변경되었습니다.");
+                await Promise.all([
+                    verifiedWorldSaver.assertUnchanged(book, baseline),
+                    assertPrepared(),
+                    ...(next ? [readServerLorebookForSave(next).then(data=>{
+                        if (!sameLorebook(data,baseline)) throw new Error("새 로어북 파일이 다른 화면에서 변경되었습니다.");
+                    })] : []),
+                ]);
                 let nativeError;
-                try { if (!await deleteWorldInfo(book)) nativeError = new Error('로어북 삭제 요청 실패'); }
+                try {
+                    nativeListRefreshed=await deleteWorldInfo(book);
+                    if (!nativeListRefreshed) nativeError = new Error('로어북 삭제 요청 실패');
+                }
                 catch (error) { nativeError = error; }
                 const remaining = await readServerLorebookNamesForSave();
                 if (remaining.includes(book)) throw nativeError || new Error('기존 로어북 삭제 결과를 확인하지 못했습니다.');
@@ -11937,7 +11947,8 @@ async function changeLibraryBook(book, requestedName = null) {
                 notify(uiText("로어북 파일은 변경됐지만 서재 정보 저장을 완료하지 못했습니다.") + ' ' + String(error.message || error), 'warning', true);
             }
             try {
-                await updateWorldInfoList();
+                // Native delete already refreshes both native lists.
+                if (!nativeListRefreshed) await updateWorldInfoList();
                 if (next && wasGlobal) {
                     const option = [...(document.getElementById('world_info')?.options || [])].find(item => item.textContent === next);
                     if (option) {

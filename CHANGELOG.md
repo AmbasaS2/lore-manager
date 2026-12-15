@@ -2,6 +2,13 @@
 
 Fork maintained by AmbasaS2, based on Lorebook Manager by foreverharibo-boop. See [NOTICE](NOTICE), [LICENSE](LICENSE), and [upstream README](docs/UPSTREAM_README.md).
 
+## 1.4.85-ambasa.149 (December 2026)
+
+- Use an in-field search icon and compact shelf search across themes; remove the redundant e-book shelf heading.
+- Open cover actions at the pointer or touch location and keep them inside the library.
+- Close the rename dialog on submit, keep other books usable, and reduce redundant server reads while retaining source and translation conflict checks.
+- Match tag action button dimensions and remove the drag handle border.
+
 ## 1.4.85-ambasa.148 (December 2026)
 
 - Right-click or hold on a shelf book to rename or delete the entire lorebook, keeping its linked translations and shelf information intact on rename.

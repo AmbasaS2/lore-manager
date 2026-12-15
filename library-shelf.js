@@ -447,6 +447,7 @@ export function createStandaloneLibrary({
     let activeCoverMenu = null;
     let suppressCoverClick = '';
     let bookManagementSaving = false;
+    let pendingBookRename = null;
     let coverLongPressTimer = null;
     let coverLongPressPointer = null;
     let activeToolsUid = null;
@@ -1243,7 +1244,7 @@ export function createStandaloneLibrary({
             menu.append(control);
         }
     }
-    function openCoverMenu(book) {
+    function openCoverMenu(book, point = null) {
         if (!isOpen() || currentBook || coverEditor || bookManagementSaving || !bookNames.includes(book)) return;
         const opener = [...overlay.querySelectorAll('[data-action="select-book"]')]
             .find(node => node.dataset.book === book);
@@ -1268,10 +1269,13 @@ export function createStandaloneLibrary({
         // mount outside the scrolling shelf so edge cards cannot clip it.
         const anchor = opener.getBoundingClientRect(), bounds = shell.getBoundingClientRect();
         const rect = menu.getBoundingClientRect();
-        const x = Math.max(6, Math.min(anchor.left - bounds.left, bounds.width - rect.width - 6));
-        const below = anchor.bottom - bounds.top + 4;
-        const y = Math.max(6, below + rect.height <= bounds.height - 6 ? below
-            : Math.min(anchor.top - bounds.top - rect.height - 4, bounds.height - rect.height - 6));
+        const originX = bounds.left + shell.clientLeft, originY = bounds.top + shell.clientTop;
+        const cursorX = point ? point.x : anchor.left;
+        const cursorY = point ? point.y : anchor.bottom;
+        const px = cursorX-originX, py = cursorY-originY;
+        const x = Math.max(4, Math.min(px + 3, shell.clientWidth - rect.width - 4));
+        const y = Math.max(4, Math.min(py + 4 + rect.height <= shell.clientHeight - 4 ? py + 4
+            : py - rect.height - 4, shell.clientHeight - rect.height - 4));
         menu.style.left = x + 'px';
         menu.style.top = y + 'px';
         const scroller = overlay.querySelector('.slb-library-screen-scroll');
@@ -1283,7 +1287,7 @@ export function createStandaloneLibrary({
         if (!opener || !overlay?.contains(opener) || coverEditor || bookManagementSaving || (!opener.classList.contains('slb-library-cover-open') && !renameBook && !deleteBook)) return;
         event.preventDefault();
         cancelCoverLongPress();
-        openCoverMenu(opener.dataset.book);
+        openCoverMenu(opener.dataset.book, {x:event.clientX,y:event.clientY});
     }
     function onCoverPointerDown(event) {
         suppressCoverClick = '';
@@ -1297,12 +1301,13 @@ export function createStandaloneLibrary({
         if (!opener || !overlay?.contains(opener) || coverEditor || currentBook || bookManagementSaving || (!opener.classList.contains('slb-library-cover-open') && !renameBook && !deleteBook)) return;
         const book = opener.dataset.book;
         suppressCoverClick = '';
-        coverLongPressPointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
+        const point = {x:event.clientX,y:event.clientY};
+        coverLongPressPointer = { id: event.pointerId, ...point };
         // A single short-lived hold timer per user gesture, never a scan/observer.
         coverLongPressTimer = doc.defaultView.setTimeout(() => {
             coverLongPressTimer = null;
             coverLongPressPointer = null;
-            if (opener.isConnected && isOpen()) { suppressCoverClick = book; openCoverMenu(book); }
+            if (opener.isConnected && isOpen()) { suppressCoverClick = book; openCoverMenu(book, point); }
         }, 520);
     }
     function onCoverPointerMove(event) {
@@ -1700,7 +1705,7 @@ export function createStandaloneLibrary({
         if (event.target.closest('button, input, select, textarea, a, [contenteditable="true"], [data-no-drag]')) return;
         const shell = overlay.querySelector('.slb-library-shell');
         const header = event.currentTarget;
-        if (!shell || coverEditor || confirmation || bookManagementSaving) return;
+        if (!shell || coverEditor || confirmation || (bookManagementSaving && !pendingBookRename)) return;
         closeReaderTools();
         closeCoverMenu();
         dragCleanup?.();
@@ -2002,10 +2007,10 @@ export function createStandaloneLibrary({
             writeLibrarySession(doc, session);
         }
         shelfContextDirty = true;
-        bookList();
+        if (isShelfVisible() && !globalSearchOpen) bookList();
     }
     function openBookRename(book) {
-        if (!renameBook || coverEditor || saving || confirmation || currentBook || !bookNames.includes(book)) return;
+        if (!renameBook || coverEditor || saving || bookManagementSaving || confirmation || currentBook || !bookNames.includes(book)) return;
         const focus = activeCoverMenu?.opener || doc.activeElement;
         closeCoverMenu();
         const backdrop = element(doc, 'div', 'slb-library-cover-backdrop');
@@ -2039,23 +2044,24 @@ export function createStandaloneLibrary({
         dialog.addEventListener('submit', async event => {
             event.preventDefault();
             if (save.disabled || editor.saving || coverEditor !== editor) return;
-            saving = editor.saving = bookManagementSaving = true;
-            input.disabled = save.disabled = cancel.disabled = true;
-            status.textContent = uiText("저장 중…");
+            const next=input.value.trim();
+            pendingBookRename={book,next};
+            bookManagementSaving=true;
+            // Saving is background work on this pair of books, not a modal
+            // lock on the entire library. Never present the new name before
+            // the operation actually succeeds.
+            dismissCoverEditor(true);
+            notifyStatus(uiText("저장 중…"), 'progress');
             try {
-                await renameBook(book, input.value.trim());
-                if (coverEditor === editor) {
-                    dismissCoverEditor(true);
-                    refreshManagedShelf(book);
-                    notifyStatus(uiText("로어북 이름을 변경했습니다."), 'success');
-                }
+                await renameBook(book, next);
+                refreshManagedShelf(book);
+                notify?.(uiText("로어북 이름을 변경했습니다."),'success',true);
             } catch (error) {
-                status.textContent = uiText(String(error?.message || error));
+                refreshManagedShelf(book);
+                notifyStatus(uiText(String(error?.message || error)), 'error');
             } finally {
-                saving = editor.saving = bookManagementSaving = false;
-                input.disabled = cancel.disabled = false;
-                save.disabled = !input.value.trim() || input.value.trim() === book;
-                if (coverEditor === editor && shelfContextDirty) refreshShelfContext();
+                pendingBookRename=null;
+                bookManagementSaving=false;
             }
         });
         backdrop.addEventListener('click', event => { if (event.target === backdrop) dismissCoverEditor(); });
@@ -2064,7 +2070,7 @@ export function createStandaloneLibrary({
         input.select();
     }
     async function removeBookFromShelf(book) {
-        if (!deleteBook || saving || coverEditor || currentBook || !bookNames.includes(book)) return;
+        if (!deleteBook || saving || bookManagementSaving || coverEditor || currentBook || !bookNames.includes(book)) return;
         closeCoverMenu();
         const accepted = confirmInside(uiText("'{0}' 로어북 전체와 연결된 번역 기록을 영구 삭제하시겠습니까? 공유 중인 이미지와 공용 태그는 유지됩니다.", book), uiText("로어북 삭제"));
         if (accepted === false || !await accepted) return;
@@ -2552,7 +2558,7 @@ export function createStandaloneLibrary({
         ++externalOpenSerial;
         clearGlobalSearch();
         const body = overlay?.querySelector('.slb-library-body');
-        if (currentBook) { bookList(); return; }
+        if (currentBook || shelfContextDirty) { bookList(); return; }
         if (body?.dataset.type === 'books' && shelfColumns(body, libraryTheme()) !== shelfColumnCount)
             bookList({ resultsOnly: true });
     }
@@ -2612,7 +2618,7 @@ export function createStandaloneLibrary({
             ? normalizeLibraryTags(Object.hasOwn(tagMap, book) ? tagMap[book] : []) : bookTags(book);
         let head, tagbar, scopeTabs;
         if (!partial) {
-        if (libraryTheme() !== 'mac') body.append(element(doc, 'h3', 'slb-library-shelf-name', uiText("내 서재")));
+        if (!['mac','ebook'].includes(libraryTheme())) body.append(element(doc, 'h3', 'slb-library-shelf-name', uiText("내 서재")));
         if (characterName) {
             const context = element(doc, 'div', 'slb-library-character');
             const initial = element(doc, 'span', '', Array.from(characterName)[0]);
@@ -3035,6 +3041,10 @@ export function createStandaloneLibrary({
     }
     async function selectBook(book, preloadedData = null, readTarget = null, { signal } = {}) {
         if (signal?.aborted || !bookNames.includes(book)) return false;
+        if (pendingBookRename && (book===pendingBookRename.book || book===pendingBookRename.next)) {
+            notifyStatus(uiText("저장 중…"),'progress');
+            return false;
+        }
         const decision = discardOrStay();
         if (decision !== true && !await decision) return false;
         captureReadingPosition();
@@ -4676,14 +4686,14 @@ export function createStandaloneLibrary({
         screen.scrollTop = 0;
         const alive = () => isOpen() && !minimized && globalSearchOpen && serial === globalSearchSerial && results.isConnected;
         results.replaceChildren(element(doc, 'p', '', uiText("검색 중…")));
-        const bookMatches = bookNames.filter(book => book.toLocaleLowerCase().includes(needle));
+        const names = pendingBookRename ? bookNames.filter(book => book !== pendingBookRename.book && book !== pendingBookRename.next) : bookNames;
+        const bookMatches = names.filter(book => book.toLocaleLowerCase().includes(needle));
         const matches = [];
         let failed = 0;
         let translationFailed = 0;
         const limit = 100;
         // Read on submit only. ST caches original books, and ensureBook caches
         // the translation files; no separate persistent corpus or polling.
-        const names = bookNames;
         let existence;
         for (const [index, book] of names.entries()) {
             if (!alive()) return;
@@ -4734,7 +4744,7 @@ export function createStandaloneLibrary({
         const target = event.target.closest?.('[data-action]');
         if (!target || !overlay?.contains(target)) return;
         const action = target.dataset.action, uid = target.dataset.uid;
-        if (confirmation || bookManagementSaving || (coverEditor && !coverEditor.backdrop.contains(target))) return;
+        if (confirmation || (bookManagementSaving && !pendingBookRename) || (coverEditor && !coverEditor.backdrop.contains(target))) return;
         if (['edit', 'edit-title', 'edit-translation', 'translate', 'advanced', 'delete-entry'].includes(action)) closeReaderTools();
         if (action === 'quick-guide') { void openGuide(); return; }
         if (action === 'injection' || action === 'set-injection') {
@@ -5094,6 +5104,7 @@ export function createStandaloneLibrary({
         if (confirmation) return false;
         const serial = ++externalOpenSerial;
         const name = typeof book === 'string' ? book : '';
+        if (pendingBookRename && (name===pendingBookRename.book || name===pendingBookRename.next)) return false;
         const entryUid = typeof uid === 'string' || typeof uid === 'number' ? String(uid) : '';
         const liveNames = listBooks();
         const forgetInvalidAnchor = () => {

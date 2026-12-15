@@ -156,13 +156,13 @@ export function createLoreTranslationStorage({getRequestHeaders,saveSettings,rea
         if(!/^lore-manager-[A-Za-z0-9_-]+\.json$/.test(filename))throw new Error('Invalid translation filename');
         const saved=await request('/api/files/upload',{name:filename,data:await encodeBase64Json(data)});
         if(saved?.path!==path)throw new Error('번역 파일 저장 위치가 일치하지 않습니다: '+path);
-        const verified=await read(path);
+        const verified=await read(path,true);
         if(!equal(verified,data))throw new Error('저장된 번역 파일 재읽기 검증에 실패했습니다: '+path);
         return verified;
     }
-    async function remove(path) {
+    async function remove(path, knownExists) {
         if(!/^\/user\/files\/lore-manager-[A-Za-z0-9_-]+\.json$/.test(path))throw new Error('Invalid translation delete path');
-        if(!await exists(path))return;
+        if(!(knownExists ?? await exists(path)))return;
         const response=await fetch('/api/files/delete',{method:'POST',headers:getRequestHeaders(),
             body:JSON.stringify({path}),cache:'no-store'});
         if(!response.ok || await exists(path))throw new Error('번역 파일 삭제 확인 실패: '+path);
@@ -501,33 +501,44 @@ export function createLoreTranslationStorage({getRequestHeaders,saveSettings,rea
     // Copy and verify under the new identity BEFORE the caller removes the
     // original world. Keep both copies on uncertain failures; never overwrite
     // an existing destination or delete a changed translation snapshot.
+    // Batch existence probes and read independent files concurrently. A
+    // completed upload already has a verified GET; do not probe it again.
+    async function readChangeFiles(paths) {
+        const status=await request('/api/files/verify',{urls:paths});
+        if(paths.some(path=>typeof status?.[path]!=='boolean'))
+            throw new Error('번역 파일 존재 확인 결과가 올바르지 않습니다.');
+        return Promise.all(paths.map(path=>read(path,status[path])));
+    }
     async function changeBook(book, nextBook, changeOriginal) {
         if (!book || book === nextBook || clearing || changingBooks.has(book)
             || (nextBook && changingBooks.has(nextBook))) throw new Error('로어북 변경 작업이 진행 중입니다.');
         changingBooks.add(book);
         if (nextBook) changingBooks.add(nextBook);
         try {
-            await ensureBook(book);
-            await flushBook(book);
-            if (nextBook) {
-                await ensureBook(nextBook);
-                await flushBook(nextBook);
-            }
+            await start();
+            // An unloaded, clean book does not need to be hydrated and read
+            // twice merely to move a file. Drain only actual pending writes.
+            const names=[book,...(nextBook?[nextBook]:[])];
+            await Promise.all(names.map(name=>loading.get(name)));
+            for(const name of names) if(dirty.has(name)||saving.has(name)||timers.has(name))
+                await flushBook(name);
             const operation = async () => {
-                const old = await read(translationBookPath(book));
+                const oldPath=translationBookPath(book),newPath=nextBook?translationBookPath(nextBook):null;
+                const paths=[oldPath,TRANSLATION_INDEX_PATH,...(newPath?[newPath]:[])];
+                const [old,rawIndex,destination]=await readChangeFiles(paths);
                 if (old) validateBook(book, old);
-                if ((old?.revision || 0) !== (revisions.get(book) || 0))
+                if (loaded.has(book) && (old?.revision || 0) !== (revisions.get(book) || 0))
                     throw new Error('다른 기기에서 로어북 번역이 변경됐습니다.');
-                const before = validateIndex(await read(TRANSLATION_INDEX_PATH) || emptyIndex());
+                const before=validateIndex(rawIndex||emptyIndex());
                 if (before.books.includes(book) && !old) throw new Error("기존 번역 파일을 찾지 못했습니다.");
-                if (nextBook && (before.books.includes(nextBook) || await exists(translationBookPath(nextBook))))
+                if (nextBook && (before.books.includes(nextBook) || destination))
                     throw new Error('새 이름에 기존 번역 기록이 있습니다. 다른 이름을 사용하세요.');
-                const assertOld = async () => {
-                    if (!equal(await read(translationBookPath(book)), old) || dirty.has(book))
+                const checkOld=current=>{
+                    if (!equal(current,old)||dirty.has(book))
                         throw new Error('다른 기기에서 로어북 번역이 변경됐습니다.');
                 };
-                const assertIndex = async expected => {
-                    if (!equal(validateIndex(await read(TRANSLATION_INDEX_PATH) || emptyIndex()), expected))
+                const checkIndex=current=>{
+                    if (!equal(validateIndex(current||emptyIndex()),before))
                         throw new Error('다른 기기에서 번역 색인이 변경되었습니다.');
                 };
                 let copied = null;
@@ -540,36 +551,40 @@ export function createLoreTranslationStorage({getRequestHeaders,saveSettings,rea
                     }));
                     copied = {...old, book: nextBook, revision: 1, updatedAt: Date.now(),
                         records: rekey(old.records, true), pairs: rekey(old.pairs)};
-                    await assertOld();
-                    if (await exists(translationBookPath(nextBook))) throw new Error('새 이름에 기존 번역 기록이 있습니다.');
-                    await write(translationBookPath(nextBook), copied);
+                    // The new name must still be unoccupied immediately before upload.
+                    if (await exists(newPath)) throw new Error('새 이름에 기존 번역 기록이 있습니다.');
+                    await write(newPath,copied);
                     replaceMemoryBook(nextBook, memory, copied);
                     revisions.set(nextBook, copied.revision);
                     loaded.add(nextBook);
                 }
-                // The original is still present until this callback verifies
-                // the new world and explicitly deletes the old one.
-                await assertOld();
-                await assertIndex(before);
+                // One grouped conflict check immediately before native delete.
+                // The caller retains the old original until this succeeds.
                 await changeOriginal(async () => {
-                    await assertOld();
-                    await assertIndex(before);
-                    if (copied && !equal(await read(translationBookPath(nextBook)), copied))
+                    const [current,latestIndex,destinationNow]=await readChangeFiles(paths);
+                    checkOld(current);
+                    checkIndex(latestIndex);
+                    if (newPath && !equal(destinationNow,copied))
                         throw new Error("새 이름의 번역 파일이 변경되었습니다.");
                 });
-                // After original deletion, any cleanup failure is partial
-                // success, never an excuse to overwrite a newer device's file.
+                // Do not overwrite another device's newer index or remove
+                // its changed translation, even after original deletion.
                 try {
-                    await assertOld();
-                    await assertIndex(before);
+                    const [current,latestIndex]=await readChangeFiles([oldPath,TRANSLATION_INDEX_PATH]);
+                    checkOld(current);
+                    checkIndex(latestIndex);
                     const hints = Object.fromEntries(Object.entries(before.hints).filter(([, owner]) => owner !== book));
                     if (copied) Object.assign(hints, hintsForBook(nextBook, copied.records));
                     const books = before.books.filter(name => name !== book);
                     if (copied) books.push(nextBook);
                     const next = {...before, books: [...new Set(books)].sort(), hints};
-                    if (!equal(before, next)) await writeIndex(next); else index = before;
-                    await assertOld();
-                    if (old) await remove(translationBookPath(book));
+                    if (!equal(before, next)) {
+                        await writeIndex(next);
+                        // Only recheck after an actual index write; no
+                        // network round-trip when there was nothing to move.
+                        if(old)checkOld(await read(oldPath));
+                    } else index = before;
+                    if (old) await remove(oldPath,true);
                     replaceMemoryBook(book, memory, {records:{}, pairs:{}});
                     revisions.delete(book);
                     loaded.delete(book);

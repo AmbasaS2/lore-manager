@@ -576,3 +576,21 @@ test('book change refuses destination collisions, stale translated file and fail
     await assert.rejects(f.store.changeBook('A',null,change),/다른 기기/);
     assert.equal(changes,0);assert.ok(f.files.get(translationBookPath('A')).records['A␟1']);
 });
+
+test('already-saved translation rename uses at most 19 file requests and detects a concurrent source revision before deleting',async()=>{
+    const f=host();await f.store.start();
+    const name='Old',next='New';
+    await f.store.ensureBook(name);
+    f.store.memory.records[name+'␟1']=fakeRecord(name,1);
+    f.store.scheduleSave(name);await f.store.flushBook(name);
+    f.calls.length=0;
+    await f.store.changeBook(name,next,async assertPrepared=>await assertPrepared());
+    assert.ok(f.calls.length<=19,'file requests: '+f.calls.length);
+    const newer=translationBookPath(next);
+    await assert.rejects(f.store.changeBook(next,'Third',async assertPrepared=>{
+        f.files.get(newer).revision++;
+        await assertPrepared();
+        assert.fail('changed original must not be deleted');
+    }),/다른 기기|변경/);
+    assert.ok(f.files.has(newer));
+});
