@@ -48,7 +48,7 @@ function slothToastTitle(detail = '') {
 
 const EXTENSION_NAME = 'simple-lorebook';
 const translationFallbackLookup = createTranslationFallbackLookup();
-const VERSION = '1.4.85-ambasa.149';
+const VERSION = '1.4.85-ambasa.150';
 const verifiedWorldSaver = createVerifiedWorldSaver({
     read: readServerLorebookForSave,
     list: readServerLorebookNamesForSave,
@@ -151,6 +151,7 @@ const DEFAULT_SETTINGS = Object.freeze({
     libraryBookCovers: {},
     libraryTheme: 'mac',
     libraryLauncherSize: 44,
+    libraryFontScale: 100,
     libraryCleanVariant: 'mac',
     libraryLinkedOnly: true,
     libraryListPageSize: 5,
@@ -12095,6 +12096,12 @@ function initStandaloneLibrary({ createStandaloneLibrary, LIBRARY_BOOK_TYPES, ca
                 settings.libraryLauncherSize = previous;
                 throw error;
             }
+        },
+        getFontScale: () => getSettings().libraryFontScale,
+        setFontScale: async scale => {
+            const settings = getSettings(), previous = settings.libraryFontScale;
+            settings.libraryFontScale = scale;
+            try { await saveSettings(); } catch (error) { settings.libraryFontScale = previous; throw error; }
         },
         getWindowSize: narrow => {
             const value = getSettings().libraryWindowSizes[narrow ? 'narrow' : 'wide'];

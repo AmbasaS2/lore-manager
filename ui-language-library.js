@@ -1,5 +1,9 @@
 // Extension-authored library UI only. Variants: en, ja, zh-CN, zh-TW, es; missing variants fall back to English.
 export const LIBRARY_UI = Object.freeze({
+  "로어북 전체와 연결된 번역 기록을 영구 삭제하시겠습니까?": ["Permanently delete this lorebook and its translations?", "ロアブック全体と翻訳記録を完全に削除しますか？", "永久删除世界书及其翻译记录？", "永久刪除世界書及其翻譯記錄？", "¿Eliminar permanentemente este lorebook y sus traducciones?"],
+  "공유 중인 이미지와 공용 태그는 유지됩니다.": ["Shared images and common tags will be kept.", "共有画像と共通タグは保持されます。", "共享图片和公共标签将保留。", "共享圖片和共用標籤將保留。", "Se conservarán las imágenes compartidas y las etiquetas comunes."],
+  "모든 로어북에서 이 태그를 삭제하시겠습니까?": ["Remove this tag from every lorebook?", "すべてのロアブックからこのタグを削除しますか？", "从所有世界书中删除此标签？", "從所有世界書中刪除此標籤？", "¿Eliminar esta etiqueta de todos los lorebooks?"],
+  "삭제 중…": ["Deleting…", "削除中…", "正在删除…", "正在刪除…", "Eliminando…"],
   "이름 변경": ["Rename", "名前を変更", "重命名", "重新命名", "Cambiar nombre"],
   "로어북 삭제": ["Delete lorebook", "ロアブックを削除", "删除世界书", "刪除世界書", "Eliminar lorebook"],
   "로어북 이름 변경": ["Rename lorebook", "ロアブック名の変更", "重命名世界书", "重新命名世界書", "Cambiar nombre del lorebook"],

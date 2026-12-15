@@ -48,7 +48,8 @@ test('gear-only theme selector, isolated slider and compact nonoverlapping headi
                         const rows=[...el.querySelectorAll('.slb-library-launcher-level-setting,.slb-library-appearance,.slb-library-shelf-rows-setting,.slb-library-memory-view-setting')];
                         const bounds=el.getBoundingClientRect();
                         return {appearance:s.appearance,height:range.getBoundingClientRect().height,background:s.backgroundColor,border:s.borderTopWidth,shadow:s.boxShadow,
-                            order:range.closest('.slb-library-launcher-level-setting').nextElementSibling===picker.parentElement,
+                            order:range.closest('.slb-library-launcher-level-setting').nextElementSibling===el.querySelector('.slb-library-font-scale-setting')&&el.querySelector('.slb-library-font-scale-setting').nextElementSibling===picker.parentElement,
+                            fontRange:[getComputedStyle(el.querySelector('#slb-library-font-scale')).appearance,getComputedStyle(el.querySelector('#slb-library-font-scale')).borderTopWidth,el.querySelector('#slb-library-font-scale').getBoundingClientRect().height],
                             overflow:el.scrollWidth-el.clientWidth,controls:rows.map(r=>{const c=r.querySelector('select,input');const b=c.getBoundingClientRect();return [b.left,b.right,b.top,b.bottom]}),
                             bounds:[bounds.left,bounds.right,bounds.top,bounds.bottom]};
                     });
@@ -58,6 +59,7 @@ test('gear-only theme selector, isolated slider and compact nonoverlapping headi
                     assert.equal(geometry.shadow,'none');
                     assert.equal(geometry.height,24);
                     assert.equal(geometry.order,true);
+                    assert.deepEqual(geometry.fontRange,['none','0px',24]);
                     assert.ok(geometry.overflow<=1);
                     for(const box of geometry.controls) assert.ok(box[0]>=geometry.bounds[0]&&box[1]<=geometry.bounds[1]+1,JSON.stringify(geometry));
                     assert.ok(geometry.controls.every(b=>Math.abs(b[0]-geometry.controls[0][0])<=1&&Math.abs(b[1]-geometry.controls[0][1])<=1),JSON.stringify(geometry));
@@ -102,7 +104,7 @@ test('gear-only theme selector, isolated slider and compact nonoverlapping headi
                     assert.ok(Math.abs(preview.heading-preview.body*.95)<.1 && preview.weight==='600' && Math.abs(preview.bold-preview.body)<.1,JSON.stringify(preview));
                     const chrome = await page.locator('.slb-library-reader-frame').evaluate(frame=>{
                         const nav=frame.querySelector('.slb-library-navigation');
-                        const controls=[...nav.querySelectorAll('.slb-library-nav-tools button,.slb-library-nav-tools select')].filter(el=>el.getClientRects().length);
+                        const controls=[...nav.querySelectorAll('.slb-library-nav-tools button:not(.slb-library-reader-search-toggle),.slb-library-nav-tools select,.slb-library-reader-search-anchor')].filter(el=>el.getClientRects().length);
                         const count=frame.querySelector('.slb-library-mode-count');
                         const icon=count.querySelector('.slb-library-activation');
                         const range=document.createRange(); range.selectNodeContents(count.lastChild);
@@ -119,7 +121,7 @@ test('gear-only theme selector, isolated slider and compact nonoverlapping headi
                     });
                     assert.ok(chrome.padding<=4,JSON.stringify(chrome));
                     assert.ok(chrome.controls.length>=4,JSON.stringify(chrome));
-                    for(const c of chrome.controls) assert.ok(Math.abs(c.h-24)<=1,JSON.stringify(chrome));
+                    for(const c of chrome.controls) assert.ok(Math.abs(c.h-26)<=1,JSON.stringify(chrome));
                     assert.ok(chrome.controls.find(c=>c.id==='slb-library-book-type').w<=77,JSON.stringify(chrome));
                     assert.ok(chrome.controls.find(c=>c.id==='slb-library-reader-memory-view').w<=89,JSON.stringify(chrome));
                     assert.ok(chrome.countDelta<=2,JSON.stringify(chrome));

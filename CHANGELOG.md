@@ -2,6 +2,13 @@
 
 Fork maintained by AmbasaS2, based on Lorebook Manager by foreverharibo-boop. See [NOTICE](NOTICE), [LICENSE](LICENSE), and [upstream README](docs/UPSTREAM_README.md).
 
+## 1.4.85-ambasa.150 (December 2026)
+
+- Use a borderless empty or filled star for the shelf favorites filter.
+- Split destructive confirmations and edit hints into readable lines; keep the title bar movable and other books available during a confirmed deletion.
+- Provide the same always-visible compact submit-on-demand search field inside readers as on the shelf.
+- Harmonize extension typography and add a 90–125% live text-size slider in the library settings. Save the preference once per completed change.
+
 ## 1.4.85-ambasa.149 (December 2026)
 
 - Use an in-field search icon and compact shelf search across themes; remove the redundant e-book shelf heading.

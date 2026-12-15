@@ -73,7 +73,8 @@ test('settings theme picker and linked-book, shelf row and memory preferences re
         assert.equal(panel.querySelector('.slb-library-settings-title').textContent, '로어북 서재 설정');
         const theme = panel.querySelector('#slb-library-theme-mode');
         assert.equal(f.q('.slb-library-header-actions #slb-library-theme-mode'),null);
-        assert.equal(panel.querySelector('.slb-library-launcher-level-setting').nextElementSibling,theme.parentElement);
+        assert.equal(panel.querySelector('.slb-library-launcher-level-setting').nextElementSibling,panel.querySelector('.slb-library-font-scale-setting'));
+        assert.equal(panel.querySelector('.slb-library-font-scale-setting').nextElementSibling,theme.parentElement);
         assert.ok(theme);
         assert.equal(theme.labels[0].textContent, '테마');
         assert.deepEqual([...theme.options].map(x=>x.value), ['mac','blackberry','ebook','antique']);

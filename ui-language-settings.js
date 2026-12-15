@@ -8,6 +8,7 @@ export const SETTINGS_UI = Object.freeze({
   "데이터": ["Data","データ","数据","資料","Datos"],
   "백업": ["Backup","バックアップ","备份","備份","Copia"],
   "화면": ["Display","画面","显示","顯示","Pantalla"],
+  "글씨 크기": ["Text size", "文字サイズ", "字号", "文字大小", "Tamaño de texto"],
   "최소화 버튼 크기": [
     "Minimized button size",
     "最小化ボタンのサイズ",

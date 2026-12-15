@@ -5,7 +5,7 @@ const {readFileSync}=require('node:fs');
 const {join}=require('node:path');
 const css=readFileSync(join(__dirname,'..','library-shelf.css'),'utf8');
 const js = require('./library-fixture-script.cjs').libraryFixtureScript();
-test('Chromium: compact shelf search, in-flow reader search and explicit bilingual submit on 4 themes × 3 widths',async()=>{
+test('Chromium: compact shelf search, compact reader search and explicit bilingual submit on 4 themes × 3 widths',async()=>{
     const browser=await chromium.launch({headless:true});let checked=0;
     try{
         for(const width of [360,460,820]){
@@ -76,10 +76,16 @@ test('Chromium: compact shelf search, in-flow reader search and explicit bilingu
                     await result.click();
                     await page.waitForSelector('.slb-library-reader-frame');
                     const reader=page.locator('#slb-library-search'),readerAction=page.locator('[data-action="reader-search-toggle"]');
-                    assert.equal(await reader.isVisible(),false,msg);
-                    assert.equal((await readerAction.textContent()).trim(),'검색');
-                    await readerAction.click();
-                    await assertField(reader,readerAction);
+                    assert.equal(await reader.isVisible(),true,msg);
+                    assert.equal((await readerAction.textContent()).trim(),'');
+                    const checkReaderField = async()=>{
+                        const a=await reader.boundingBox(),b=await readerAction.boundingBox(),wrap=await reader.locator('..').boundingBox();
+                        assert.ok(wrap.width<=124.5&&wrap.width>=85,msg+' reader width '+JSON.stringify(wrap));
+                        assert.ok(b.x>=wrap.x&&b.x+b.width<=a.x+1&&a.x+a.width<=wrap.x+wrap.width&&Math.abs((a.y+a.height/2)-(b.y+b.height/2))<=1,msg+JSON.stringify({a,b,wrap}));
+                        assert.equal(await reader.evaluate(e=>getComputedStyle(e).borderTopWidth),'0px',msg);
+                        assert.equal(await readerAction.evaluate(e=>getComputedStyle(e).borderTopWidth),'0px',msg);
+                    };
+                    await checkReaderField();
                     assert.equal(await reader.evaluate(el=>el.closest('.slb-library-screen-scroll')!==null&&getComputedStyle(el).position==='static'),true,msg);
                     assert.equal(await page.locator('.slb-library-navigation .fa-magnifying-glass').count(),1,msg);
                     const frame=await page.locator('.slb-library-reader-frame').elementHandle();
@@ -90,9 +96,9 @@ test('Chromium: compact shelf search, in-flow reader search and explicit bilingu
                     assert.equal(await page.locator('.slb-library-index-item').getAttribute('data-uid'),'0',msg);
                     assert.equal(await frame.evaluate(node=>node.isConnected),true,msg+' the reader chrome is stable');
                     assert.equal(await reader.isVisible(),true,msg);
-                    await assertField(reader,readerAction);
+                    await checkReaderField();
                     await page.locator('.slb-library-reader-frame').click({position:{x:5,y:5}});
-                    assert.equal(await reader.isVisible(),false,msg);
+                    assert.equal(await reader.isVisible(),true,msg);
                     assert.ok(await page.evaluate(()=>{const b=document.querySelector('.slb-library-body');return b.scrollWidth-b.clientWidth<=4;}),msg);
                     checked++;
                 }

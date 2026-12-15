@@ -77,7 +77,6 @@ for(const type of ['general','memory','world','people']) test(type+' reader uses
         f.click('[data-action="select-book"][data-book="Origin"]');await tick();await tick();
         const frame=f.q('.slb-library-reader-frame'), initial=f.stats();
         assert.equal(initial.lookups,0);
-        f.click('[data-action="reader-search-toggle"]');
         const field=f.input('#slb-library-search','번역호출키');
         f.enter(field,true);
         assert.equal(f.q('.slb-library-reader-frame'),frame);
@@ -100,9 +99,9 @@ for(const type of ['general','memory','world','people']) test(type+' reader uses
         f.input('#slb-library-search','새 번역 호출어');f.enter(field);
         assert.equal(f.all(selectors[type]).length,1);
         assert.equal(f.q(selectors[type]).dataset.uid,'0');
-        assert.equal(f.q('[data-action="reader-search-toggle"]').getAttribute('aria-expanded'),'true');
+        assert.equal(f.q('[data-action="reader-search-toggle"]').textContent.trim(),'');
         f.q('.slb-library-reader-frame').click();
-        assert.equal(f.q('[data-action="reader-search-toggle"]').getAttribute('aria-expanded'),'false');
+        assert.equal(f.q('#slb-library-search'),field,'outside clicks do not dismiss the field');
         assert.equal(f.stats().reads,1);
         assert.equal(f.stats().translationReads,1);
         assert.equal(f.stats().ai,0);

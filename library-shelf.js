@@ -112,6 +112,11 @@ export function normalizeLibraryLauncherSize(value) {
     return Number.isFinite(number) ? Math.min(80, Math.max(28, Math.round(number))) : 44;
 }
 
+export function normalizeLibraryFontScale(value) {
+    const n = value === null || value === undefined || String(value).trim() === '' ? NaN : Number(value);
+    return Number.isFinite(n) ? Math.min(125, Math.max(90, Math.round(n / 5) * 5)) : 100;
+}
+
 // Preserve the existing stored pixel preference; expose only seven size levels.
 const LAUNCHER_LEVEL_SIZES = Object.freeze([28, 36, 44, 53, 62, 71, 80]);
 function launcherLevelForSize(value) {
@@ -335,6 +340,8 @@ export function createStandaloneLibrary({
     setTheme = async () => {},
     getLauncherSize = () => 44,
     setLauncherSize = async () => {},
+    getFontScale = () => 100,
+    setFontScale = async () => {},
     getWindowSize = () => null,
     setWindowSize = () => {},
     getWindowPosition = () => null,
@@ -412,7 +419,6 @@ export function createStandaloneLibrary({
     let shelfRows = [1, 2, 3].includes(Number(getShelfRows())) ? Number(getShelfRows()) : 3;
     let worldTocPage = 0;
     let peoplePage = 0;
-    let readerSearchOpen = false;
     let shelfType = 'all';
     let shelfScope = '';
     let shelfQuery = '';
@@ -447,7 +453,7 @@ export function createStandaloneLibrary({
     let activeCoverMenu = null;
     let suppressCoverClick = '';
     let bookManagementSaving = false;
-    let pendingBookRename = null;
+    let pendingBookChange = null;
     let coverLongPressTimer = null;
     let coverLongPressPointer = null;
     let activeToolsUid = null;
@@ -827,8 +833,11 @@ export function createStandaloneLibrary({
         dialog.setAttribute('aria-modal', 'true');
         dialog.setAttribute('aria-describedby', 'slb-library-confirm-message');
         dialog.setAttribute('aria-label', actionLabel);
-        const copy = element(doc, 'p', 'slb-library-confirm-message', message);
+        const copy = element(doc, 'div', 'slb-library-confirm-message');
         copy.id = 'slb-library-confirm-message';
+        const lines = Array.isArray(message) ? message : String(message).split(/\n+/).filter(Boolean);
+        for (const [index, line] of lines.entries())
+            copy.append(element(doc, 'p', Array.isArray(message) && index === 0 ? 'slb-library-confirm-subject' : '', line));
         const actions = element(doc, 'div', 'slb-library-cover-dialog-actions');
         const cancel = button(doc, '', uiText("취소"), 'confirm-cancel');
         const accept = button(doc, 'slb-library-cover-save', actionLabel, 'confirm-accept');
@@ -836,7 +845,12 @@ export function createStandaloneLibrary({
         dialog.append(copy, actions);
         backdrop.append(dialog);
         return new Promise(resolve => {
-            const inertNodes = [...shell.children].filter(node => !node.hasAttribute('inert'));
+            const header = shell.querySelector('.slb-library-top');
+            // The confirmation owns content actions, not the window's
+            // title-bar grip: leave the heading draggable and isolate buttons.
+            const inertNodes = [...shell.children].filter(node => node !== header)
+                .concat([...header.children].filter(node => !node.classList.contains('slb-library-heading')))
+                .filter(node => !node.hasAttribute('inert'));
             for (const node of inertNodes) node.setAttribute('inert', '');
             confirmation = { backdrop, cancel, accept, focus, inertNodes, resolve, overlay, version: loadVersion };
             cancel.addEventListener('click', event => { event.stopPropagation(); finishConfirmation(false); });
@@ -944,6 +958,30 @@ export function createStandaloneLibrary({
         } finally {
             picker.disabled = false;
         }
+    }
+    function previewFontScale(value) {
+        const next = normalizeLibraryFontScale(value);
+        overlay?.style.setProperty('--slb-font-scale', String(next / 100));
+        const output = overlay?.querySelector('#slb-library-font-scale-value');
+        if (output) output.textContent = next + '%';
+        overlay?.querySelector('#slb-library-font-scale')?.setAttribute('aria-valuetext', next + '%');
+        return next;
+    }
+    async function commitFontScale(picker) {
+        if (!isOpen() || picker.disabled) return;
+        const next = previewFontScale(picker.value);
+        const previous = normalizeLibraryFontScale(getFontScale());
+        picker.value = String(next);
+        if (next === previous) return;
+        picker.disabled = true;
+        try { await setFontScale(next); }
+        catch (error) {
+            if (overlay?.querySelector('#slb-library-font-scale') === picker) {
+                picker.value = String(previous);
+                previewFontScale(previous);
+            }
+            notifyStatus(uiText("저장 실패: ") + uiText(String(error?.message || error)), 'error');
+        } finally { picker.disabled = false; }
     }
     function setMinimized(value) {
         if (!isOpen()) return;
@@ -1131,6 +1169,7 @@ export function createStandaloneLibrary({
         // not to this hidden reader with possible unsaved edits.
         if (!isOpen() || minimized) return;
         if (confirmation) {
+            if (!overlay.contains(event.target) && !overlay.contains(doc.activeElement)) return;
             if (event.key === 'Escape') {
                 event.preventDefault();
                 event.stopPropagation();
@@ -1187,17 +1226,9 @@ export function createStandaloneLibrary({
         else if (settingsOpen) setSettingsOpen(false);
         else if (tagPanelExpanded) closeBookTagPanel();
         else if (globalSearchOpen) returnToShelf();
-        else if (readerSearchOpen) closeReaderSearch();
-        else if (event.target.id === 'slb-library-shelf-search') event.target.blur();
+        else if (['slb-library-shelf-search','slb-library-search'].includes(event.target.id) || doc.activeElement?.id === 'slb-library-search') doc.activeElement?.blur();
         else close();
     }
-    function closeReaderSearch() {
-        readerSearchOpen = false;
-        overlay?.querySelector('.slb-library-navigation')?.classList.remove('is-search-open');
-        overlay?.querySelector('[data-action="reader-search-toggle"]')?.setAttribute('aria-expanded', 'false');
-    }
-    // One listener exists only while the floating library is open. The
-    // optional inside-book search closes when focus moves outside its controls.
     function closeBookTagPanel() {
         tagPanelExpanded = false;
         tagManaging = false;
@@ -1213,7 +1244,6 @@ export function createStandaloneLibrary({
         if (coverContextBook && !target.closest?.('.slb-library-cover-menu, [data-action="select-book"]')) closeCoverMenu();
         if (currentBook && !target.closest?.('.slb-library-book-meta') && (tagPanelExpanded || overlay?.querySelector('.slb-library-book-meta[open]'))) closeBookTagPanel();
         if (injectionPicker && !injectionPicker.menu.contains(target) && !injectionPicker.trigger.contains(target)) closeInjectionPicker();
-        if (readerSearchOpen && !target.closest?.('.slb-library-reader-search-anchor')) closeReaderSearch();
     }
     function cancelCoverLongPress() {
         if (coverLongPressTimer !== null) doc.defaultView.clearTimeout(coverLongPressTimer);
@@ -1440,12 +1470,11 @@ export function createStandaloneLibrary({
         search.setAttribute('aria-label', uiText("로어북 내 검색"));
         search.setAttribute('enterkeyhint', 'search');
         const navTools = element(doc, 'div', 'slb-library-nav-tools');
-        const searchToggle = button(doc, 'slb-library-reader-search-toggle', uiText("검색"), 'reader-search-toggle');
+        const searchToggle = button(doc, 'slb-library-reader-search-toggle', '', 'reader-search-toggle');
         searchToggle.prepend(faIcon(doc, 'magnifying-glass'));
         searchToggle.setAttribute('aria-label', uiText("검색"));
         searchToggle.setAttribute('title', uiText("검색"));
         searchToggle.setAttribute('aria-controls', 'slb-library-search');
-        searchToggle.setAttribute('aria-expanded', 'false');
         const readerSearchAnchor = element(doc, 'div', 'slb-library-reader-search-anchor');
         readerSearchAnchor.append(search, searchToggle);
         navTools.append(filters, readerSearchAnchor);
@@ -1480,6 +1509,22 @@ export function createStandaloneLibrary({
         launcherLevel.step = '1';
         launcherLevelControl.append(launcherLevel);
         launcherLevelRow.append(launcherLevelLabel, launcherLevelControl);
+        const fontScaleRow = element(doc, 'div', 'slb-library-font-scale-setting');
+        const fontLabel = element(doc, 'label', '', uiText("글씨 크기"));
+        fontLabel.htmlFor = 'slb-library-font-scale';
+        const fontControl = element(doc, 'div', 'slb-library-font-scale-control');
+        const fontScale = element(doc, 'input');
+        fontScale.type = 'range';
+        fontScale.id = 'slb-library-font-scale';
+        fontScale.min = '90';
+        fontScale.max = '125';
+        fontScale.step = '5';
+        fontScale.value = String(normalizeLibraryFontScale(getFontScale()));
+        const fontValue = element(doc, 'output', '', fontScale.value + '%');
+        fontValue.id = 'slb-library-font-scale-value';
+        fontValue.setAttribute('for', fontScale.id);
+        fontControl.append(fontScale, fontValue);
+        fontScaleRow.append(fontLabel, fontControl);
         const shelfRowsLabel = element(doc, 'label', 'slb-library-shelf-rows-setting');
         shelfRowsLabel.htmlFor = 'slb-library-shelf-rows';
         shelfRowsLabel.append(element(doc, 'span', '', uiText("서가 표시 줄 수")));
@@ -1525,7 +1570,7 @@ export function createStandaloneLibrary({
             guide.append(faIcon(doc, 'circle-question'));
             settingsHeading.append(guide);
         }
-        settingsPanel.append(settingsHeading, launcherLevelRow, appearance, shelfRowsLabel, memoryViewLabel, linkedLabel, linkedHint);
+        settingsPanel.append(settingsHeading, launcherLevelRow, fontScaleRow, appearance, shelfRowsLabel, memoryViewLabel, linkedLabel, linkedHint);
         navigation.append(navTop, navTools);
         const body = element(doc, 'main', 'slb-library-body');
         const screen = element(doc, 'div', 'slb-library-screen-scroll');
@@ -1705,7 +1750,7 @@ export function createStandaloneLibrary({
         if (event.target.closest('button, input, select, textarea, a, [contenteditable="true"], [data-no-drag]')) return;
         const shell = overlay.querySelector('.slb-library-shell');
         const header = event.currentTarget;
-        if (!shell || coverEditor || confirmation || (bookManagementSaving && !pendingBookRename)) return;
+        if (!shell) return;
         closeReaderTools();
         closeCoverMenu();
         dragCleanup?.();
@@ -2045,7 +2090,7 @@ export function createStandaloneLibrary({
             event.preventDefault();
             if (save.disabled || editor.saving || coverEditor !== editor) return;
             const next=input.value.trim();
-            pendingBookRename={book,next};
+            pendingBookChange={book,next};
             bookManagementSaving=true;
             // Saving is background work on this pair of books, not a modal
             // lock on the entire library. Never present the new name before
@@ -2060,7 +2105,7 @@ export function createStandaloneLibrary({
                 refreshManagedShelf(book);
                 notifyStatus(uiText(String(error?.message || error)), 'error');
             } finally {
-                pendingBookRename=null;
+                pendingBookChange=null;
                 bookManagementSaving=false;
             }
         });
@@ -2072,17 +2117,20 @@ export function createStandaloneLibrary({
     async function removeBookFromShelf(book) {
         if (!deleteBook || saving || bookManagementSaving || coverEditor || currentBook || !bookNames.includes(book)) return;
         closeCoverMenu();
-        const accepted = confirmInside(uiText("'{0}' 로어북 전체와 연결된 번역 기록을 영구 삭제하시겠습니까? 공유 중인 이미지와 공용 태그는 유지됩니다.", book), uiText("로어북 삭제"));
+        const accepted = confirmInside([book, uiText("로어북 전체와 연결된 번역 기록을 영구 삭제하시겠습니까?"),
+            uiText("공유 중인 이미지와 공용 태그는 유지됩니다.")], uiText("로어북 삭제"));
         if (accepted === false || !await accepted) return;
-        saving = bookManagementSaving = true;
+        pendingBookChange = {book,next:null};
+        bookManagementSaving = true;
+        notifyStatus(uiText("삭제 중…"), 'progress');
         try {
             await deleteBook(book);
             refreshManagedShelf(book);
-            notifyStatus(uiText("로어북을 삭제했습니다."), 'success');
+            notify?.(uiText("로어북을 삭제했습니다."),'success',true);
         } catch (error) {
             refreshManagedShelf(book);
             notifyStatus(uiText("로어북 삭제 실패: ") + uiText(String(error?.message || error)), 'error');
-        } finally { saving = bookManagementSaving = false; }
+        } finally { pendingBookChange = null; bookManagementSaving = false; }
     }
     function previewCoverFile(file) {
         if (!coverEditor || coverEditor.saving) return;
@@ -2492,7 +2540,7 @@ export function createStandaloneLibrary({
     async function removeGlobalTag(tag) {
         if (!deleteGlobalTag || tagSaving || !commonTags().includes(tag)) return;
         const book = currentBook, version = loadVersion;
-        if (!await confirmInside(uiText("'{0}' 태그를 모든 로어북에서 삭제하시겠습니까?", tag), uiText("삭제"))) return;
+        if (!await confirmInside([tag, uiText("모든 로어북에서 이 태그를 삭제하시겠습니까?")], uiText("삭제"))) return;
         if (!currentReaderOperation(book, version)) return;
         tagSaving = true;
         try {
@@ -2631,7 +2679,12 @@ export function createStandaloneLibrary({
         scopeTabs.setAttribute('aria-label', uiText("로어북 서재"));
         for (const [value, label] of [['all', uiText("전체")], ['linked', uiText("현재 캐릭터")],
             ['favorites', uiText("즐겨찾기")]]) {
-            const tab = button(doc, 'slb-library-scope-tab', label, 'shelf-scope');
+            const tab = button(doc, 'slb-library-scope-tab', value === 'favorites' ? (scope === value ? '★' : '☆') : label, 'shelf-scope');
+            if (value === 'favorites') {
+                tab.classList.add('slb-library-scope-favorite');
+                tab.setAttribute('aria-label', label);
+                tab.title = label;
+            }
             tab.dataset.filter = value;
             tab.setAttribute('aria-pressed', String(scope === value));
             scopeTabs.append(tab);
@@ -3041,8 +3094,8 @@ export function createStandaloneLibrary({
     }
     async function selectBook(book, preloadedData = null, readTarget = null, { signal } = {}) {
         if (signal?.aborted || !bookNames.includes(book)) return false;
-        if (pendingBookRename && (book===pendingBookRename.book || book===pendingBookRename.next)) {
-            notifyStatus(uiText("저장 중…"),'progress');
+        if (pendingBookChange && (book===pendingBookChange.book || book===pendingBookChange.next)) {
+            notifyStatus(uiText(pendingBookChange.next ? "저장 중…" : "삭제 중…"),'progress');
             return false;
         }
         const decision = discardOrStay();
@@ -3059,7 +3112,6 @@ export function createStandaloneLibrary({
         pendingExternalWorldUpdate = null;
         pendingTranslationRefresh = null;
         currentBook = book;
-        readerSearchOpen = false;
         tagPanelExpanded = false;
         tagManaging = false;
         tagInitial = bookTags(book).join(', ');
@@ -3089,8 +3141,6 @@ export function createStandaloneLibrary({
         const body = overlay?.querySelector('.slb-library-body');
         if (!body) return false;
         overlay.querySelector('.slb-library-navigation').classList.add('slb-library-has-book');
-        overlay.querySelector('.slb-library-navigation').classList.remove('is-search-open');
-        overlay.querySelector('[data-action="reader-search-toggle"]')?.setAttribute('aria-expanded', 'false');
         overlay.querySelector('.slb-library-current').textContent = book;
         overlay.querySelector('#slb-library-search').value = '';
         overlay.querySelector('#slb-library-book-type').value = getType(book) || 'general';
@@ -3333,7 +3383,7 @@ export function createStandaloneLibrary({
             const actions = element(doc, 'span', 'slb-library-edit-actions');
             actions.append(button(doc, 'slb-library-save', uiText("저장"), 'save-edit', uid),
                 button(doc, '', uiText("취소"), 'cancel-edit', uid));
-            span.append(element(doc, 'small', 'slb-library-title-edit-hint', label + ' · ' + editSyncHint(edit.kind, 'title')), input, actions);
+            span.append(element(doc, 'small', 'slb-library-title-edit-hint', label + '\n' + editSyncHint(edit.kind, 'title')), input, actions);
             edit.textarea = input;
         } else {
             span.dataset.action = 'edit-title';
@@ -3564,8 +3614,6 @@ export function createStandaloneLibrary({
             viewPicker.hidden = type !== 'memory';
             viewPicker.value = memoryView;
         }
-        overlay.querySelector('.slb-library-navigation')?.classList.toggle('is-search-open', readerSearchOpen);
-        overlay.querySelector('[data-action="reader-search-toggle"]')?.setAttribute('aria-expanded', String(readerSearchOpen));
         closeReaderTools();
         const found = filtered();
         const priorCatalogToc = body.querySelector('.slb-library-catalog-toc');
@@ -4267,7 +4315,7 @@ export function createStandaloneLibrary({
         if (timeline) article.append(tools);
         if (edit && edit.uid === uid && edit.field !== 'title') {
             const editor = element(doc, 'section', 'slb-library-edit-panel');
-            editor.append(element(doc, 'label', '', (edit.kind === 'source' ? uiText("원문 수정") : uiText("번역 수정")) + ' · ' + editSyncHint(edit.kind)));
+            editor.append(element(doc, 'label', 'slb-library-editor-hint', (edit.kind === 'source' ? uiText("원문 수정") : uiText("번역 수정")) + '\n' + editSyncHint(edit.kind)));
             const input = element(doc, 'textarea', 'slb-library-editor-text');
             input.rows = 10;
             input.value = edit.textarea?.value ?? edit.initial;
@@ -4686,7 +4734,7 @@ export function createStandaloneLibrary({
         screen.scrollTop = 0;
         const alive = () => isOpen() && !minimized && globalSearchOpen && serial === globalSearchSerial && results.isConnected;
         results.replaceChildren(element(doc, 'p', '', uiText("검색 중…")));
-        const names = pendingBookRename ? bookNames.filter(book => book !== pendingBookRename.book && book !== pendingBookRename.next) : bookNames;
+        const names = pendingBookChange ? bookNames.filter(book => book !== pendingBookChange.book && book !== pendingBookChange.next) : bookNames;
         const bookMatches = names.filter(book => book.toLocaleLowerCase().includes(needle));
         const matches = [];
         let failed = 0;
@@ -4744,7 +4792,7 @@ export function createStandaloneLibrary({
         const target = event.target.closest?.('[data-action]');
         if (!target || !overlay?.contains(target)) return;
         const action = target.dataset.action, uid = target.dataset.uid;
-        if (confirmation || (bookManagementSaving && !pendingBookRename) || (coverEditor && !coverEditor.backdrop.contains(target))) return;
+        if (confirmation || (bookManagementSaving && !pendingBookChange) || (coverEditor && !coverEditor.backdrop.contains(target))) return;
         if (['edit', 'edit-title', 'edit-translation', 'translate', 'advanced', 'delete-entry'].includes(action)) closeReaderTools();
         if (action === 'quick-guide') { void openGuide(); return; }
         if (action === 'injection' || action === 'set-injection') {
@@ -4823,14 +4871,7 @@ export function createStandaloneLibrary({
             bookList({ resetShelfScroll: true });
         }
         else if (action === 'shelf-search-toggle') void runGlobalSearch();
-        else if (action === 'reader-search-toggle') {
-            if (readerSearchOpen) { submitReaderSearch(); return; }
-            readerSearchOpen = true;
-            const nav = overlay.querySelector('.slb-library-navigation');
-            nav.classList.add('is-search-open');
-            target.setAttribute('aria-expanded', 'true');
-            nav.querySelector('#slb-library-search')?.focus();
-        }
+        else if (action === 'reader-search-toggle') void submitReaderSearch();
         else if (action === 'more-tools') toggleReaderTools(uid);
         else if (action === 'book-tag-suggest') toggleBookTagSuggestion(target.dataset.tag);
         else if (action === 'manage-tags' && !tagSaving) {
@@ -4998,6 +5039,10 @@ export function createStandaloneLibrary({
             void commitLauncherLevel(event.target);
             return;
         }
+        if (event.target?.id === 'slb-library-font-scale') {
+            void commitFontScale(event.target);
+            return;
+        }
         if (event.target?.id === 'slb-library-shelf-tag-select') {
             const chosen = event.target.value;
             shelfTag = chosen === 'untagged' || chosen.startsWith('tag:') ? chosen : 'all';
@@ -5064,6 +5109,10 @@ export function createStandaloneLibrary({
         renderBook();
     }
     function onInput(event) {
+        if (event.target?.id === 'slb-library-font-scale') {
+            previewFontScale(event.target.value);
+            return;
+        }
         if (event.target?.id === 'slb-library-shelf-search') {
             // Draft text only; no fetch, filter, sort or render while typing.
             shelfQuery = event.target.value;
@@ -5104,7 +5153,7 @@ export function createStandaloneLibrary({
         if (confirmation) return false;
         const serial = ++externalOpenSerial;
         const name = typeof book === 'string' ? book : '';
-        if (pendingBookRename && (name===pendingBookRename.book || name===pendingBookRename.next)) return false;
+        if (pendingBookChange && (name===pendingBookChange.book || name===pendingBookChange.next)) return false;
         const entryUid = typeof uid === 'string' || typeof uid === 'number' ? String(uid) : '';
         const liveNames = listBooks();
         const forgetInvalidAnchor = () => {
@@ -5177,9 +5226,6 @@ export function createStandaloneLibrary({
         query = '';
         const search = overlay.querySelector('#slb-library-search');
         if (search) search.value = '';
-        readerSearchOpen = false;
-        overlay.querySelector('.slb-library-navigation')?.classList.remove('is-search-open');
-        overlay.querySelector('[data-action="reader-search-toggle"]')?.setAttribute('aria-expanded', 'false');
         return revealEntry(target, {autoTranslate:true});
     }
     function revealEntry(target, {autoTranslate = false} = {}) {
@@ -5264,7 +5310,6 @@ export function createStandaloneLibrary({
         shelfType = 'all';
         shelfScope = '';
         shelfQuery = '';
-        readerSearchOpen = false;
         worldTocPage = 0;
         peoplePage = 0;
         catalogPage = 0;
@@ -5301,6 +5346,7 @@ export function createStandaloneLibrary({
         // Convert the flex/grid centered initial rectangle to viewport-fixed
         // pixels *before* any drag, avoiding a positioning-mode jump.
         syncAppearanceControls();
+        previewFontScale(getFontScale());
         restoreFloatingShell(shell);
         updateLauncherSize();
         setSettingsOpen(false);
