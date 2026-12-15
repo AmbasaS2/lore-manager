@@ -247,10 +247,10 @@ test('first right click owns book menu even with a host context handler; rename 
    await menu.locator('[data-action="book-rename"]').click();
    const dialog=p.locator('.slb-library-book-rename-dialog');
    const geometry=await dialog.evaluate(el=>{
-    const r=el.getBoundingClientRect(),h=el.querySelector('h3').getBoundingClientRect(),l=el.querySelector('label').getBoundingClientRect(),i=el.querySelector('input').getBoundingClientRect(),a=el.querySelector('.slb-library-cover-dialog-actions').getBoundingClientRect();
-    return {w:r.width,h:r.height,headerGap:h.top-r.top,labelGap:l.top-h.bottom,inputGap:i.top-l.bottom,actionsGap:a.top-i.bottom,emptyStatus:!!el.querySelector('.slb-library-cover-file-status')};
+    const r=el.getBoundingClientRect(),h=el.querySelector('h3').getBoundingClientRect(),i=el.querySelector('input').getBoundingClientRect(),a=el.querySelector('.slb-library-cover-dialog-actions').getBoundingClientRect();
+    return {w:r.width,h:r.height,headerGap:h.top-r.top,inputGap:i.top-h.bottom,hasLabel:!!el.querySelector('label'),aria:el.querySelector('input').getAttribute('aria-label'),actionsGap:a.top-i.bottom,emptyStatus:!!el.querySelector('.slb-library-cover-file-status')};
    });
-   assert.ok(geometry.w<=320&&geometry.h<=150&&geometry.headerGap<=15&&geometry.labelGap<=8&&geometry.inputGap<=8&&geometry.actionsGap<=10&&!geometry.emptyStatus,JSON.stringify({theme,geometry}));
+   assert.ok(geometry.w<=320&&geometry.h<=150&&geometry.headerGap<=15&&!geometry.hasLabel&&geometry.aria==='새 이름'&&geometry.inputGap<=8&&geometry.actionsGap<=10&&!geometry.emptyStatus,JSON.stringify({theme,geometry}));
    await dialog.locator('[data-action="cover-cancel"]').click();
    await p.locator('#host-context').click({button:'right'});
    assert.deepEqual(await p.evaluate(()=>[window.lastContext.defaultPrevented,window.hostContexts]),[false,1],theme+' host context unaffected');

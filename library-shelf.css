@@ -226,12 +226,6 @@
     cursor: pointer;
     flex: 0 0 17px;
 }
-#slb-library-overlay .slb-library-linked-hint {
-    display: block;
-    color: var(--ll-muted);
-    padding-left: 26px;
-    line-height: 1.45;
-}
 /* Bookcase controls: engraved catalog tabs; no book content is fetched. */
 #slb-library-overlay .slb-library-tagbar button.is-active {
     background: linear-gradient(160deg, var(--ll-leather), #715135);
@@ -741,7 +735,6 @@
     border-top: 2px solid var(--ll-brass);
     padding-top: 13px;
 }
-#slb-library-overlay .slb-library-edit-panel label { color: var(--ll-muted); }
 #slb-library-overlay textarea.slb-library-editor-text {
     display: block;
     width: 100%;
@@ -1286,11 +1279,6 @@
     height: 100%;
     object-fit: cover;
 }
-#slb-library-overlay .slb-library-cover-help {
-    margin: 0 0 12px;
-    color: var(--ll-muted);
-    line-height: 1.65;
-}
 #slb-library-overlay .slb-library-cover-file-label {
     display: inline-block;
     padding: 8px 12px;
@@ -1435,12 +1423,6 @@
 #slb-library-overlay .slb-library-linked-setting input {
     accent-color: var(--ll-brass);
     flex: 0 0 auto;
-}
-#slb-library-overlay .slb-library-settings-panel .slb-library-linked-hint {
-    display: block;
-    padding-left: 26px;
-    margin-top: 5px;
-    opacity: .8;
 }
 #slb-library-overlay .slb-library-navigation:not(.slb-library-has-book) {
     display: none;
@@ -5478,16 +5460,6 @@
     height: 14px;
     min-height: 14px;
     margin: 0;
-}
-#slb-library-overlay .slb-library-settings-panel .slb-library-linked-hint {
-    display: block;
-    padding-left: 20px;
-    margin: 2px 0 0;
-    color: var(--ll-muted);
-    font-size: 10px !important;
-    font-weight: 400;
-    line-height: 1.4;
-    opacity: .85;
 }
 
 /* All four book types present the same small, native <select> in their
@@ -9545,9 +9517,6 @@
     }
 }
 
-#slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-edit-panel label {
-    color: inherit;
-}
 /* Reader edit actions use the existing compact reader control dimensions.
    Use the same foreground/background pair in all skins, not legacy gold text. */
 #slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-edit-actions {
@@ -9654,9 +9623,6 @@
     margin: 0 0 2px;
     font-size: var(--slb-list-font, 14px);
     line-height: 1.35;
-}
-#slb-library-overlay .slb-library-book-rename-dialog label {
-    margin: 0;
 }
 #slb-library-overlay .slb-library-book-rename-dialog .slb-library-cover-dialog-actions {
     margin-top: 2px;
@@ -10068,9 +10034,6 @@
 #slb-library-overlay[data-library-theme] #slb-library-settings-panel .slb-library-settings-title {
     font-size: var(--slb-list-font) !important;
 }
-#slb-library-overlay[data-library-theme] #slb-library-settings-panel .slb-library-linked-hint {
-    font-size: var(--slb-meta-font) !important;
-}
 /* The same roles also cover the small labels and popover controls that were
    formerly given theme-specific fixed 8–11px sizes. */
 #slb-library-overlay[data-library-theme] .slb-library-reader-frame :is(.slb-library-toc-heading .slb-library-toc-label,.slb-library-book-counts,.slb-library-mode-count,.slb-library-nav-top .slb-library-breadcrumb,.slb-library-page-options small,.slb-library-index-initial,.slb-library-list-pages small,.slb-library-world-pages small,.slb-library-people-pages small) {
@@ -10112,12 +10075,6 @@
     max-height: none !important;
 }
 
-#slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-editor-hint {
-    white-space: pre-line;
-    overflow-wrap: anywhere;
-    font-size: var(--slb-control-font) !important;
-    line-height: 1.4;
-}
 
 /* Shared tag picker: keep Save and Manage beside the input at the same height. */
 #slb-library-overlay[data-library-theme] .slb-library-book-tag-picker .slb-library-book-tag-field {

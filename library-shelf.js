@@ -316,7 +316,6 @@ export function createStandaloneLibrary({
     deleteEntry = null,
     renameBook = null,
     deleteBook = null,
-    getEditSync = () => ({}),
     openAdvanced,
     getType,
     setType,
@@ -1578,8 +1577,6 @@ export function createStandaloneLibrary({
         linkedCheck.id = 'slb-library-linked-only';
         linkedLabel.append(linkedCheck, element(doc, 'span', '',
             uiText("현재 캐릭터에 연결된 로어북만 보기")));
-        const linkedHint = element(doc, 'small', 'slb-library-linked-hint',
-            uiText("연결된 로어북이 없으면 모든 책이 표시됩니다."));
         if (openGuide) {
             const guide = button(doc, '', '', 'quick-guide');
             guide.title = uiText("빠른 안내");
@@ -1587,7 +1584,7 @@ export function createStandaloneLibrary({
             guide.append(faIcon(doc, 'circle-question'));
             settingsHeading.append(guide);
         }
-        settingsPanel.append(settingsHeading, launcherLevelRow, fontScaleRow, appearance, shelfRowsLabel, memoryViewLabel, linkedLabel, linkedHint);
+        settingsPanel.append(settingsHeading, launcherLevelRow, fontScaleRow, appearance, shelfRowsLabel, memoryViewLabel, linkedLabel);
         navigation.append(navTop, navTools);
         const body = element(doc, 'main', 'slb-library-body');
         const screen = element(doc, 'div', 'slb-library-screen-scroll');
@@ -2019,8 +2016,6 @@ export function createStandaloneLibrary({
             image.addEventListener('error', () => image.remove(), { once: true });
             preview.append(image);
         } else preview.append(element(doc, 'span', '', uiText("기본 표지")));
-        const description = element(doc, 'p', 'slb-library-cover-help',
-            uiText("표지 이미지는 서가에만 표시됩니다. 로어북 원문과 항목 이미지는 변경되지 않습니다."));
         const fileLabel = element(doc, 'label', 'slb-library-cover-file-label', uiText("이미지 선택"));
         fileLabel.htmlFor = 'slb-library-cover-file';
         const file = element(doc, 'input', 'slb-library-cover-file');
@@ -2035,7 +2030,7 @@ export function createStandaloneLibrary({
         const save = button(doc, 'slb-library-cover-save', uiText("표지 저장"), 'cover-save');
         save.disabled = true;
         actions.append(reset, cancel, save);
-        dialog.append(header, bookTitle, preview, description, fileLabel, file, status, actions);
+        dialog.append(header, bookTitle, preview, fileLabel, file, status, actions);
         backdrop.append(dialog);
         backdrop.addEventListener('click', event => {
             if (event.target === backdrop) dismissCoverEditor();
@@ -2077,10 +2072,9 @@ export function createStandaloneLibrary({
         dialog.setAttribute('aria-modal', 'true');
         dialog.setAttribute('aria-label', uiText("로어북 이름 변경"));
         const title = element(doc, 'h3', '', uiText("로어북 이름 변경"));
-        const label = element(doc, 'label', '', uiText("새 이름"));
-        label.htmlFor = 'slb-library-book-name';
         const input = element(doc, 'input', 'slb-library-book-name-input');
-        input.id = label.htmlFor;
+        input.id = 'slb-library-book-name';
+        input.setAttribute('aria-label', uiText("새 이름"));
         input.type = 'text';
         input.value = book;
         input.required = true;
@@ -2090,7 +2084,7 @@ export function createStandaloneLibrary({
         save.type = 'submit';
         save.disabled = true;
         actions.append(cancel, save);
-        dialog.append(title, label, input, actions);
+        dialog.append(title, input, actions);
         backdrop.append(dialog);
         const editor = {book, backdrop, focus, saving:false};
         coverEditor = editor;
@@ -3372,12 +3366,6 @@ export function createStandaloneLibrary({
     }
     // Keep activation state inside the existing title element so it follows
     // the first title line in every reader skin, without positional offsets.
-    function editSyncHint(kind, field = 'content') {
-        const sync = getEditSync(field);
-        return kind === 'source'
-            ? (sync.toTranslation ? uiText("저장 시 번역문도 자동 갱신됩니다.") : uiText("저장 시 원문만 변경됩니다."))
-            : (sync.toSource ? uiText("저장 시 원문에도 자동 반영됩니다.") : uiText("저장 시 번역문만 변경됩니다."));
-    }
     function entryTitle(tag, entry) {
         const uid = String(entry.uid);
         const title = element(doc, tag, 'slb-library-entry-title');
@@ -4331,7 +4319,6 @@ export function createStandaloneLibrary({
         if (timeline) article.append(tools);
         if (edit && edit.uid === uid && edit.field !== 'title') {
             const editor = element(doc, 'section', 'slb-library-edit-panel');
-            editor.append(element(doc, 'label', 'slb-library-editor-hint', (edit.kind === 'source' ? uiText("원문 수정") : uiText("번역 수정")) + '\n' + editSyncHint(edit.kind)));
             const input = element(doc, 'textarea', 'slb-library-editor-text');
             input.rows = 10;
             input.value = edit.textarea?.value ?? edit.initial;

@@ -19,6 +19,7 @@ test('quick guide opens on the relevant page, switches demos and links to the lo
    panel.querySelector('[data-guide-page="shelf"]').click();
    assert.match(panel.textContent,locale==='ko'?/태그 선택/:/tag or the star/);
    assert.match(panel.textContent,locale==='ko'?/글씨 크기/:/text size/);
+   assert.match(panel.textContent,locale==='ko'?/연결된 로어북이 없으면 모든 책이 표시/:/no linked lorebooks/);
    const sample=panel.querySelector('.ag-example').textContent;
    panel.querySelector('[data-guide-demo-choice="1"]').click();
    assert.notEqual(panel.querySelector('.ag-example').textContent,sample);

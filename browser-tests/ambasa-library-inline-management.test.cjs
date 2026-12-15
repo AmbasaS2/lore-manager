@@ -5,11 +5,11 @@ const {readFileSync}=require('node:fs');
 const {join}=require('node:path');
 const css=readFileSync(join(__dirname,'../library-shelf.css'),'utf8');
 const library=require('./library-fixture-script.cjs').libraryFixtureScript();
-async function setup(page,theme,type='general',sync=true,memoryView='page'){
+async function setup(page,theme,type='general',memoryView='page'){
  page.setDefaultTimeout(6000);
  await page.setContent('<!doctype html><html><body></body></html>');
  await page.addStyleTag({content:css});await page.addScriptTag({content:library});
- await page.evaluate(async({theme,type,sync,memoryView})=>{
+ await page.evaluate(async({theme,type,memoryView})=>{
   const books=['Book','Other Book'];
   const entries={1:{uid:1,comment:'Original title',content:'The source body',key:['test']},2:{uid:2,comment:'Another title',content:'The second source body'}};
   const records={1:{title:'번역 제목',text:'번역 본문',pair:{sourceLanguage:'en',translationLanguage:'ko'}}};
@@ -24,14 +24,14 @@ async function setup(page,theme,type='general',sync=true,memoryView='page'){
       records[e.uid]={...records[e.uid],title:next};
     },
     deleteEntry:async(b,e)=>{window.calls.push({deleted:e.uid});delete entries[e.uid];delete records[e.uid];return structuredClone({entries});},
-    getEditSync:()=>({toSource:sync,toTranslation:sync}),translateOne:async()=>{},openAdvanced:()=>{},
+    translateOne:async()=>{},openAdvanced:()=>{},
     getTheme:()=>theme,getType:()=>type,getTypeMap:()=>({Book:type}),getMemoryView:()=>memoryView,
     getTags:b=>tags[b]||[],getTagMap:()=>tags,getTagOrder:()=>order,setTagOrder:async next=>{order=[...next];window.calls.push({order});},
     deleteGlobalTag:async tag=>{tags=Object.fromEntries(Object.entries(tags).map(([b,ts])=>[b,ts.filter(t=>t!==tag)]));order=order.filter(t=>t!==tag);window.calls.push({tags:structuredClone(tags)});},
     getWindowSize:narrow=>narrow?null:{width:800,height:760},getListPageSize:()=>5,getLinkedOnly:()=>true,notify:()=>{},
   });
   window.libraryFixture.open();document.querySelector('[data-action="select-book"]').click();
- },{theme,type,sync,memoryView});
+ },{theme,type,memoryView});
  await page.waitForSelector('.slb-library-reader-frame');
  if(type==='people'||(type==='general'&&['antique','ebook'].includes(theme))) await page.locator('[data-action="entry"]').first().click();
  if(type==='memory'&&memoryView==='timeline') await page.locator('[data-action="memory-toggle-full"]').first().click();
@@ -43,34 +43,34 @@ async function openTools(page,detail){
  await trigger.click();
  await detail.locator('.slb-library-tools-popover:not([hidden])').waitFor({state:'visible'});
 }
-test('four reader skins: compact edit buttons, legible save, title edit and correct linkage hint on desktop/mobile',async()=>{
+test('four reader skins: compact edit buttons, legible save, title and body edit without redundant hints on desktop/mobile',async()=>{
  const browser=await chromium.launch({headless:true});
  try {
   for(const width of [390,820]) for(const theme of ['mac','blackberry','ebook','antique']){
    const page=await browser.newPage({viewport:{width,height:860}});
    try{
-    const sync=width===390;
-    await setup(page,theme,'general',sync);
+    await setup(page,theme,'general');
     const detail=page.locator('.slb-library-detail').first();
     await openTools(page,detail);
     await detail.locator('[data-action="edit"]').click();
-    const hint=await detail.locator('.slb-library-edit-panel label').textContent();
-    assert.match(hint,sync?/원문에도 자동 반영/:/번역문만 변경/);
+    const editor=detail.locator('.slb-library-edit-panel');
+    assert.deepEqual(await editor.evaluate(node=>[...node.children].map(el=>el.tagName)),['TEXTAREA','DIV']);
+    assert.equal(await editor.locator('textarea').getAttribute('aria-label'),'번역 수정');
     const result=await detail.evaluate(node=>{
       const buttons=[...node.querySelectorAll('.slb-library-edit-actions > button')];
       const base=node.querySelector('.slb-library-view-toggle');
       const rgb=s=>s.match(/[\d.]+/g).slice(0,3).map(Number);
       const light=c=>rgb(c).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((a,x,i)=>a+x*[.2126,.7152,.0722][i],0);
       const ratio=(a,b)=>(Math.max(light(a),light(b))+.05)/(Math.min(light(a),light(b))+.05);
-      const hint=node.querySelector('.slb-library-edit-panel label');
+      const hint=node.querySelector('.slb-library-editor-text');
       let paper=hint, bg=getComputedStyle(paper).backgroundColor;
       while(paper.parentElement && (bg==='rgba(0, 0, 0, 0)' || bg==='transparent')){
         paper=paper.parentElement;bg=getComputedStyle(paper).backgroundColor;
       }
-      return {hintContrast:ratio(getComputedStyle(hint).color,bg),base:base.getBoundingClientRect().height,buttons:buttons.map(b=>{const s=getComputedStyle(b);return {height:b.getBoundingClientRect().height,contrast:ratio(s.color,s.backgroundColor),color:s.color,bg:s.backgroundColor}})};
+      return {inputContrast:ratio(getComputedStyle(hint).color,bg),base:base.getBoundingClientRect().height,buttons:buttons.map(b=>{const s=getComputedStyle(b);return {height:b.getBoundingClientRect().height,contrast:ratio(s.color,s.backgroundColor),color:s.color,bg:s.backgroundColor}})};
     });
     const msg=theme+'/'+width+' '+JSON.stringify(result);
-    assert.equal(result.base,24,msg);assert.ok(result.hintContrast>=4.5,msg);
+    assert.equal(result.base,24,msg);assert.ok(result.inputContrast>=4.5,msg);
     for(const b of result.buttons){assert.equal(b.height,24,msg);assert.ok(b.contrast>=4.5,msg);}
     await detail.locator('[data-action="cancel-edit"]').click();
     await page.locator('h3 [data-action="edit-title"]').first().click();
@@ -103,7 +103,7 @@ test('memory headings are editable in page, continuous and timeline views; entry
  for(const view of ['page','continuous','timeline']){
   const page=await browser.newPage({viewport:{width:390,height:860}});
   try{
-   await setup(page,'mac','memory',true,view);
+   await setup(page,'mac','memory',view);
    await page.locator('h3 [data-action="edit-title"]').first().click();
    await page.locator('.slb-library-editor-title').fill('기억 제목');
    await page.locator('.slb-library-title-edit [data-action="save-edit"]').click();

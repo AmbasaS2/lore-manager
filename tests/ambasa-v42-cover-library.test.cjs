@@ -133,6 +133,7 @@ test('per-book cover upload uses explicit save and does not read/alter lorebook 
    const d=f.w.document;
    f.click('[data-action="cover-config"][data-book="Book 1"]');
    assert.ok(d.querySelector('.slb-library-cover-dialog'));
+   assert.equal(d.querySelector('.slb-library-cover-help'),null);
    const save=d.querySelector('[data-action="cover-save"]');
    assert.equal(save.disabled,true);
    assert.equal(f.stats.uploads.length,0);

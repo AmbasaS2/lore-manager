@@ -232,7 +232,7 @@ function refreshTranslationFromLoadedBook(book, schedule = true) {
         if (saved) {
             ui.translation.value = saved.text || '';
             ui.reflectionBaseline = getTranslationReflectionBaseline(saved, ui.source.value, ui.translationLanguage);
-            ui.status.textContent = uiText("저장된 번역을 불러왔습니다.");
+            ui.status.textContent = '';
             syncSourceVisibility(ui);
         }
     }
@@ -4247,13 +4247,9 @@ function createAIBar() {
             input.closest('.slb-manager-mode-choice')?.classList.toggle('is-selected', input.checked);
             input.closest('.slb-manager-mode-choice')?.classList.remove('is-disabled');
         });
-        managerModeStatus.textContent = mode === 'native'
-            ? uiText("사용 중 · 실리태번 원본 로어북 화면을 유지하며 서재는 독립적으로 실행합니다.")
-            : mode === MANAGER_MODE_FOLDY && !available
-                ? uiText("Foldy 원본 로어북 기능이 준비되기를 기다리는 중입니다.")
-            : mode === MANAGER_MODE_FOLDY
-                ? uiText("사용 중 · Foldy 원본 폴더와 매니저를 연동합니다.")
-                : uiText("사용 중 · 매니저 통합 로어북 편집 화면입니다.");
+        managerModeStatus.textContent = mode === MANAGER_MODE_FOLDY && !available
+            ? uiText("Foldy 원본 로어북 기능이 준비되기를 기다리는 중입니다.")
+            : '';
     };
     syncManagerModeControls();
     document.getElementById('slb-open-library')?.addEventListener('click', () => void openStandaloneLibrary());
@@ -8728,7 +8724,7 @@ function enhanceEntry(entry) {
         syncStatus.textContent = !source.value.trim() && translation.value.trim()
             ? uiText("저장된 {0} 번역을 불러왔습니다. 위 원문이 비어 있어 역방향 번역이 가능합니다.", entryLanguageBadge(languagePair.translationLanguage))
             : record.sourceHash === hashText(source.value)
-                ? uiText("저장된 번역을 불러왔습니다.")
+                ? ''
                 : uiText("원문이 변경되어 번역 갱신이 필요합니다.");
     } else {
         syncStatus.textContent = !source.value.trim()
@@ -12024,7 +12020,6 @@ function initStandaloneLibrary({ createStandaloneLibrary, LIBRARY_BOOK_TYPES, ca
         deleteEntry: deleteLibraryEntry,
         renameBook: (book, name) => changeLibraryBook(book, name),
         deleteBook: book => changeLibraryBook(book),
-        getEditSync: field => ({ toTranslation: getSettings().autoTranslateSource && (field === 'title' || getSettings().translateContent), toSource: getSettings().autoSyncToSource }),
         translateOne: (book, entry, options) => withLibraryEditSync(book, String(entry.uid),
             () => translateLibraryEntry(book, entry, options)),
         autoTranslateOne: autoTranslateLibraryOpen,
@@ -12556,8 +12551,8 @@ function openQuickGuide(topic) {
             "Library settings"
           ],
           "body": [
-            "톱니바퀴에서 테마, 글씨 크기와 표시 방식을 설정할 수 있습니다.",
-            "Use the gear menu for the theme, text size and reading display."
+            "톱니바퀴에서 테마, 글씨 크기와 표시 방식을 설정할 수 있습니다. 현재 캐릭터에 연결된 로어북이 없으면 모든 책이 표시됩니다.",
+            "Use the gear menu for the theme, text size and reading display. All books are shown if the current character has no linked lorebooks."
           ]
         }
       ],

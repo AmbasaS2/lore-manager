@@ -80,8 +80,7 @@ test('settings theme picker and linked-book, shelf row and memory preferences re
         assert.deepEqual([...theme.options].map(x=>x.value), ['mac','blackberry','ebook','antique']);
         assert.equal(panel.querySelector('.slb-library-linked-setting span').textContent,
             '현재 캐릭터에 연결된 로어북만 보기');
-        assert.equal(panel.querySelector('.slb-library-linked-hint').textContent,
-            '연결된 로어북이 없으면 모든 책이 표시됩니다.');
+        assert.equal(panel.querySelector('.slb-library-linked-hint'), null);
         assert.equal(panel.querySelector('#slb-library-page-size'), null);
         assert.equal(panel.querySelector('.slb-library-page-size-select'), null);
         assert.equal(panel.querySelectorAll('select').length, 3);
@@ -163,7 +162,7 @@ test('page size change rejection restores the dropdown and leaves original recor
 test('small typography and tight spacing explicitly override shared ST form CSS', () => {
     const final = css.slice(css.indexOf('/* ambasa.54 — compact'), css.indexOf('/* ambasa.54: KongTalk-style minimization'));
     assert.match(final, /\.slb-library-settings-panel \.slb-library-linked-setting\s*\{[^}]*font-size:\s*11px !important/s);
-    assert.match(final, /\.slb-library-settings-panel \.slb-library-linked-hint\s*\{[^}]*margin:\s*2px 0 0;[^}]*font-size:\s*10px !important/s);
+    assert.doesNotMatch(final, /slb-library-linked-hint/);
     assert.match(final, /\.slb-library-settings-panel \.slb-library-appearance\s*\{[^}]*flex-direction:\s*row;/s);
     assert.match(final, /select\.slb-library-page-size-select\s*\{[^}]*font-size:\s*11px !important;/s);
     assert.match(final, /select\.slb-library-page-size-select\s*\{[^}]*appearance:\s*auto !important;/s);

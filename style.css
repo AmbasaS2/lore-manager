@@ -1240,6 +1240,10 @@
     flex: 1 1 220px;
     opacity: 0.75;
 }
+#WorldInfo.slb-active .slb-sync-status:empty,
+#slb-ai-tools #slb-manager-mode-status:empty {
+    display: none;
+}
 
 #WorldInfo.slb-active .slb-entry-meta {
     margin-top: 4px;
