@@ -1445,7 +1445,7 @@
 #slb-library-overlay .slb-library-navigation:not(.slb-library-has-book) {
     display: none;
 }
-#slb-library-overlay .slb-library-resize-grip {
+#slb-library-overlay button.slb-library-resize-grip {
     position: absolute;
     z-index: 9;
     right: 1px;
@@ -1454,11 +1454,12 @@
     height: 25px;
     min-height: 25px;
     padding: 0;
-    border: 0;
-    background: transparent;
-    color: var(--ll-muted);
+    border: 0 !important;
+    background: transparent !important;
+    color: var(--ll-muted) !important;
+    box-shadow: none !important;
     opacity: .8;
-    cursor: nwse-resize;
+    cursor: nwse-resize !important;
     touch-action: none;
     user-select: none;
     border-radius: 0;
@@ -9717,21 +9718,24 @@
     transition: none !important;
 }
 
-/* One shelf filter row: all, current character, favorites, then tag.
-   The search field retains a separate full-width row. */
+/* Keep scope, tag and favorite together; wrap only the compact search if needed. */
 #slb-library-overlay[data-library-theme] .slb-library-body[data-type="books"] .slb-library-shelf-toolbar {
     display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 5px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
 }
 #slb-library-overlay .slb-library-shelf-filter-row {
     display: flex;
     align-items: center;
     flex-wrap: nowrap;
-    width: 100%;
+    flex: 0 1 auto;
+    width: auto;
+    max-width: 100%;
     min-width: 0;
-    gap: 4px;
+    gap: 3px;
     --slb-shelf-filter-height: 26px;
 }
 #slb-library-overlay[data-library-theme] .slb-library-shelf-filter-row .slb-library-shelf-scope {
@@ -9741,7 +9745,7 @@
     min-width: 0;
     max-width: 100%;
     margin: 0;
-    gap: 3px;
+    gap: 0;
     padding: 0;
     border: 0;
     background: transparent;
@@ -9751,7 +9755,7 @@
 #slb-library-overlay[data-library-theme] .slb-library-shelf-filter-row .slb-library-scope-tab {
     flex: 0 1 auto;
     min-width: 0;
-    padding: 3px 5px;
+    padding: 3px 4px;
     font-size: 11px !important;
     box-sizing: border-box;
     height: var(--slb-shelf-filter-height) !important;
@@ -9765,15 +9769,27 @@
     overflow: hidden;
     text-overflow: ellipsis;
 }
+#slb-library-overlay[data-library-theme] .slb-library-shelf-filter-row .slb-library-shelf-scope > .slb-library-scope-tab:first-child {
+    border-radius: 7px 0 0 7px !important;
+}
+#slb-library-overlay[data-library-theme] .slb-library-shelf-filter-row .slb-library-shelf-scope > .slb-library-scope-tab:last-child {
+    margin-left: -1px;
+    border-radius: 0 7px 7px 0 !important;
+}
+#slb-library-overlay[data-library-theme] .slb-library-shelf-filter-row .slb-library-shelf-scope > .slb-library-scope-tab[aria-pressed="true"] {
+    position: relative;
+    z-index: 1;
+}
 #slb-library-overlay[data-library-theme] .slb-library-shelf-filter-row .slb-library-scope-tab[aria-pressed="true"] {
     color: var(--slb-filter-active-ink) !important;
     background: var(--slb-filter-active-bg) !important;
     border-color: var(--slb-filter-active-border) !important;
 }
 #slb-library-overlay[data-library-theme] .slb-library-body[data-type="books"] .slb-library-shelf-filter-row .slb-library-tagbar {
-    flex: 0 1 80px;
+    flex: 0 1 auto;
     min-width: 66px;
-    width: auto;
+    max-width: 104px;
+    width: calc(78px * var(--slb-font-scale, 1));
 }
 #slb-library-overlay[data-library-theme] .slb-library-body[data-type="books"] .slb-library-shelf-filter-row .slb-library-shelf-tag-select {
     flex: 1 1 auto;
@@ -9787,13 +9803,6 @@
     font-size: 11px !important;
     padding-inline: 5px;
 }
-#slb-library-overlay[data-library-theme] .slb-library-body[data-type="books"] .slb-library-shelf-toolbar .slb-library-books-head {
-    flex: 0 0 auto;
-    width: 100%;
-    max-width: 100%;
-    margin: 0;
-}
-
 /* Printed covers and their captions share the same responsive footprint. */
 #slb-library-overlay[data-library-theme="ebook"] .slb-library-cover-open {
     --slb-ebook-cover-width: 94px;
@@ -9867,8 +9876,10 @@
     color: var(--slb-tag-select-ink);
 }
 #slb-library-overlay[data-library-theme] .slb-library-body[data-type="books"] .slb-library-shelf-toolbar .slb-library-books-head {
-    align-self: flex-start;
-    flex: 0 0 auto !important;
+    align-self: center;
+    flex: 0 0 96px !important;
+    width: 96px !important;
+    margin: 0 0 0 auto;
 }
 #slb-library-overlay[data-library-theme] :is(.slb-library-body[data-type="books"] .slb-library-shelf-toolbar,.slb-library-reader-frame .slb-library-navigation.slb-library-has-book) :is(.slb-library-books-head,.slb-library-reader-search-anchor) :is(#slb-library-shelf-search,#slb-library-search) {
     box-sizing: border-box;
@@ -9956,12 +9967,20 @@
     background: transparent !important;
     box-shadow: none !important;
     color: var(--slb-tag-select-ink) !important;
-    font-size: 19px !important;
+    font-size: 14px !important;
     line-height: 1 !important;
 }
-#slb-library-overlay[data-library-theme] .slb-library-shelf-filter-row .slb-library-scope-tab.slb-library-scope-favorite[aria-pressed="true"] {
-    color: var(--slb-filter-active-ink) !important;
+#slb-library-overlay[data-library-theme] .slb-library-shelf-filter-row .slb-library-scope-favorite .fa-star {
+    font-size: 14px !important;
+    line-height: 1;
 }
+/* SillyTavern ships Font Awesome Solid, but not its Regular font.
+   Outline the same loaded glyph instead of fetching another icon/font. */
+#slb-library-overlay[data-library-theme] .slb-library-shelf-filter-row .slb-library-scope-favorite[aria-pressed="false"] .fa-star {
+    -webkit-text-fill-color: transparent;
+    -webkit-text-stroke: 1px currentColor;
+}
+
 
 /* Modal copy uses real paragraphs. Keep the title bar draggable above it. */
 #slb-library-overlay .slb-library-confirm-message {

@@ -421,6 +421,7 @@ export function createStandaloneLibrary({
     let peoplePage = 0;
     let shelfType = 'all';
     let shelfScope = '';
+    let shelfFavorites = false;
     let shelfQuery = '';
     let diaryIndex = 0;
     const memoryViews = ['continuous', 'timeline', 'page'];
@@ -2366,6 +2367,7 @@ export function createStandaloneLibrary({
             await setLinkedOnly(enabled);
             allBooks = !enabled;
             shelfScope = '';
+            shelfFavorites = false;
             shelfRows = [1, 2, 3].includes(Number(getShelfRows())) ? Number(getShelfRows()) : 3;
             if (!currentBook) bookList();
             notifyStatus(uiText("연결된 책 표시 설정이 저장되었습니다."), 'success');
@@ -2658,13 +2660,13 @@ export function createStandaloneLibrary({
         }
 
         const hasLinks = linkedNames instanceof Set && linkedNames.size > 0;
-        const scope = shelfScope || (allBooks ? 'all' : 'linked');
+        const scope = shelfFavorites ? 'favorites' : shelfScope || (allBooks ? 'all' : 'linked');
         const linked = uniqueLibraryBooks(bookNames, linkedNames).filter(book =>
             scope === 'favorites' ? favorites.has(book.name) : scope === 'all' || !hasLinks || book.linked);
         const tagMap = typeof getTagMap === 'function' ? getTagMap() : null;
         const tagsFor = book => tagMap && typeof tagMap === 'object'
             ? normalizeLibraryTags(Object.hasOwn(tagMap, book) ? tagMap[book] : []) : bookTags(book);
-        let head, tagbar, scopeTabs;
+        let head, tagbar, scopeTabs, favoriteTab;
         if (!partial) {
         if (!['mac','ebook'].includes(libraryTheme())) body.append(element(doc, 'h3', 'slb-library-shelf-name', uiText("내 서재")));
         if (characterName) {
@@ -2677,18 +2679,18 @@ export function createStandaloneLibrary({
         scopeTabs = element(doc, 'div', 'slb-library-shelf-scope');
         scopeTabs.setAttribute('role', 'group');
         scopeTabs.setAttribute('aria-label', uiText("로어북 서재"));
-        for (const [value, label] of [['all', uiText("전체")], ['linked', uiText("현재 캐릭터")],
-            ['favorites', uiText("즐겨찾기")]]) {
-            const tab = button(doc, 'slb-library-scope-tab', value === 'favorites' ? (scope === value ? '★' : '☆') : label, 'shelf-scope');
-            if (value === 'favorites') {
-                tab.classList.add('slb-library-scope-favorite');
-                tab.setAttribute('aria-label', label);
-                tab.title = label;
-            }
+        for (const [value, label] of [['all', uiText("전체")], ['linked', uiText("현재 캐릭터")]]) {
+            const tab = button(doc, 'slb-library-scope-tab', label, 'shelf-scope');
             tab.dataset.filter = value;
             tab.setAttribute('aria-pressed', String(scope === value));
             scopeTabs.append(tab);
         }
+        favoriteTab = button(doc, 'slb-library-scope-tab slb-library-scope-favorite', '', 'shelf-scope');
+        favoriteTab.dataset.filter = 'favorites';
+        favoriteTab.setAttribute('aria-label', uiText("즐겨찾기"));
+        favoriteTab.title = uiText("즐겨찾기");
+        favoriteTab.setAttribute('aria-pressed', String(shelfFavorites));
+        favoriteTab.append(faIcon(doc, 'star'));
         const knownTags = new Set(getTagOrder() || []);
         if (tagMap && typeof tagMap === 'object') {
             for (const value of Object.values(tagMap)) for (const tag of normalizeLibraryTags(value)) knownTags.add(tag);
@@ -2911,7 +2913,7 @@ export function createStandaloneLibrary({
         const toolbar = element(doc, 'div', 'slb-library-shelf-toolbar');
         shelfResumeControl = makeResumeControl();
         const filterRow = element(doc, 'div', 'slb-library-shelf-filter-row');
-        filterRow.append(scopeTabs, tagbar);
+        filterRow.append(scopeTabs, tagbar, favoriteTab);
         toolbar.append(filterRow, head);
         syncResumeControl();
         resolveLegacyRecent();
@@ -4866,7 +4868,13 @@ export function createStandaloneLibrary({
             target.setAttribute('aria-expanded', String(!collapsed));
         }
         else if (action === 'shelf-scope') {
-            shelfScope = target.dataset.filter;
+            if (target.dataset.filter === 'favorites') {
+                if (!shelfFavorites) shelfScope ||= allBooks ? 'all' : 'linked';
+                shelfFavorites = !shelfFavorites;
+            } else {
+                shelfScope = target.dataset.filter;
+                shelfFavorites = false;
+            }
             shelfRows = [1, 2, 3].includes(Number(getShelfRows())) ? Number(getShelfRows()) : 3;
             bookList({ resetShelfScroll: true });
         }
@@ -5309,6 +5317,7 @@ export function createStandaloneLibrary({
         shelfRows = [1, 2, 3].includes(Number(getShelfRows())) ? Number(getShelfRows()) : 3;
         shelfType = 'all';
         shelfScope = '';
+        shelfFavorites = false;
         shelfQuery = '';
         worldTocPage = 0;
         peoplePage = 0;
