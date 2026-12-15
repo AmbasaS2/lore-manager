@@ -48,7 +48,7 @@ test('Chromium: compact shelf search, compact reader search and explicit bilingu
                     };
                     const assertCompactShelf=async()=>{
                         const a=await field.boundingBox(),b=await action.boundingBox(),wrap=await field.locator('..').boundingBox();
-                        assert.ok(wrap.width<=124.5&&wrap.width>=100,msg+' compact width '+JSON.stringify(wrap));
+                        assert.ok(wrap.width<=124.5&&wrap.width>=96,msg+' compact width '+JSON.stringify(wrap));
                         assert.ok(b.x>=wrap.x&&b.x+b.width<=a.x+1&&a.x+a.width<=wrap.x+wrap.width&&Math.abs((a.y+a.height/2)-(b.y+b.height/2))<=1,msg+JSON.stringify({a,b,wrap}));
                         assert.equal(await field.evaluate(e=>getComputedStyle(e).borderTopWidth),'0px',msg);
                         assert.equal(await action.evaluate(e=>getComputedStyle(e).borderTopWidth),'0px',msg);

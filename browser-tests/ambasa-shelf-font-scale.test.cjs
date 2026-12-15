@@ -30,13 +30,14 @@ test('all skins scale shelf, title, controls and reader typography immediately; 
   const rect=n=>{const b=n.getBoundingClientRect();return {x:b.x,right:b.right,y:b.y,h:b.height,w:b.width}};
   const toolbar=e.parentElement, search=toolbar.querySelector('.slb-library-books-head');
   return {r:rect(e),toolbar:rect(toolbar),search:rect(search),gap:parseFloat(getComputedStyle(toolbar).columnGap),
-   c:[...e.querySelectorAll('button,select')].map(rect),icon:parseFloat(getComputedStyle(e.querySelector('.fa-star')).fontSize)};
+   c:[...e.querySelectorAll('button,select')].map(n=>({...rect(n),client:n.clientWidth,scroll:n.scrollWidth})),icon:parseFloat(getComputedStyle(e.querySelector('.fa-star')).fontSize)};
  });
  const msg=JSON.stringify({theme,width,o});
  assert.ok(o.c.every(c=>c.x>=o.r.x-1&&c.right<=o.r.right+1&&Math.abs(c.h-o.c[0].h)<1&&Math.abs(c.y-o.c[0].y)<1),msg);
  assert.ok(Math.abs(o.c[1].x-o.c[0].right)<=1.1,'joined scope tabs '+msg);
  assert.ok(o.c[2].x>=o.c[1].right&&o.c[3].x>=o.c[2].right,'tag then star '+msg);
  assert.equal(o.icon,14);
+ if(width>=390)assert.ok(o.c.slice(0,2).every(c=>c.scroll<=c.client),'scope labels must not be abbreviated '+msg);
  assert.ok(Math.abs(o.search.right-o.toolbar.right)<=1&&Math.abs(o.search.h-o.c[0].h)<1,msg);
  if(o.r.w+o.search.w+o.gap<=o.toolbar.w+.1){
   assert.ok(Math.abs(o.search.y-o.c[0].y)<1&&o.search.x>=o.r.right,msg);

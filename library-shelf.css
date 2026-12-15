@@ -9786,10 +9786,10 @@
     border-color: var(--slb-filter-active-border) !important;
 }
 #slb-library-overlay[data-library-theme] .slb-library-body[data-type="books"] .slb-library-shelf-filter-row .slb-library-tagbar {
-    flex: 0 1 80px;
+    flex: 0 1 auto;
     min-width: 66px;
     max-width: 104px;
-    width: auto;
+    width: calc(78px * var(--slb-font-scale, 1));
 }
 #slb-library-overlay[data-library-theme] .slb-library-body[data-type="books"] .slb-library-shelf-filter-row .slb-library-shelf-tag-select {
     flex: 1 1 auto;
@@ -9877,8 +9877,8 @@
 }
 #slb-library-overlay[data-library-theme] .slb-library-body[data-type="books"] .slb-library-shelf-toolbar .slb-library-books-head {
     align-self: center;
-    flex: 0 0 100px !important;
-    width: 100px !important;
+    flex: 0 0 96px !important;
+    width: 96px !important;
     margin: 0 0 0 auto;
 }
 #slb-library-overlay[data-library-theme] :is(.slb-library-body[data-type="books"] .slb-library-shelf-toolbar,.slb-library-reader-frame .slb-library-navigation.slb-library-has-book) :is(.slb-library-books-head,.slb-library-reader-search-anchor) :is(#slb-library-shelf-search,#slb-library-search) {
