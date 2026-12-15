@@ -1531,7 +1531,7 @@ function awaitCancelableTranslation(work, signal) {
     });
 }
 
-async function requestWithProfile(prompt, maxTokens = null, signal = null) {
+async function requestWithProfile(prompt, maxTokens = null, signal = null, allowPartialFields = false) {
     const settings = getSettings();
     if (!settings.profileId) {
         throw new Error('로어북 AI 전용 연결 프로필을 먼저 선택해주세요.');
@@ -1567,7 +1567,7 @@ async function requestWithProfile(prompt, maxTokens = null, signal = null) {
     // Do not save a known token-limited response as a completed translation.
     const finishReason = String(response?.finishReason ?? response?.finish_reason ?? response?.stop_reason
         ?? response?.choices?.[0]?.finish_reason ?? response?.candidates?.[0]?.finishReason ?? '').toLowerCase();
-    if (['length', 'max_tokens', 'max_output_tokens', 'model_length'].includes(finishReason)) {
+    if (!allowPartialFields && ['length', 'max_tokens', 'max_output_tokens', 'model_length'].includes(finishReason)) {
         throw new Error('AI 응답이 출력 토큰 한도에서 잘렸습니다. AI 출력 토큰을 늘려 다시 시도해주세요.');
     }
     const text = getResponseText(response);
@@ -2047,7 +2047,7 @@ async function translateText(source, targetLanguage, onProgress = null, options 
         protectedRules: '',
         // Only substantial lorebook bodies are divided, on paragraph
         // boundaries; normal short entries remain one literary request.
-        maxChars: Math.max(256, Math.min(12500, Math.floor((settings.aiOutputTokens || 8192) * (language === 'ko' ? 0.9 : 1.2)))),
+        maxChars: Math.max(256, Math.min(12500, Math.floor((settings.aiOutputTokens || 8192) * (language === 'ko' ? 1.125 : 1.2)))),
         request: prompt => requestWithProfile(prompt, null, options.signal),
         resumeScope: settings.profileId,
         requireVerified: options.requireVerified === true,
@@ -2101,8 +2101,8 @@ async function translateLoreFieldsForEntry(sources, fields, targetLanguage, opti
         targetLanguage: normalizeEntryLanguage(targetLanguage) || ENTRY_LANGUAGE_KOREAN,
         instructions: settings.translationPrompt || '',
         signal,
-        maxCombinedChars: Math.max(200, Math.min(9500, Math.floor((settings.aiOutputTokens || 8192) * 0.85))),
-        request: prompt => requestWithProfile(prompt, null, signal),
+        maxCombinedChars: Math.max(200, Math.min(9500, Math.floor((settings.aiOutputTokens || 8192) * 1.125))),
+        request: prompt => requestWithProfile(prompt, null, signal, true),
         fallback,
         onReview: ({field,issues}) => {
             if(signal?.aborted)return;
@@ -5312,7 +5312,7 @@ async function translateCurrentLorebook(mode = 'all', selection = null, selected
                             items: group, targetLanguage: group[0].targetLanguage,
                             instructions: settings.translationPrompt || '', maxCombinedChars,
                             signal: job.abortController.signal,
-                            request: prompt => requestWithProfile(prompt, null, job.abortController.signal),
+                            request: prompt => requestWithProfile(prompt, null, job.abortController.signal, true),
                             fallback: (item, invalidFields) => translateLoreFieldsForEntry(
                                 item.sources, invalidFields, item.targetLanguage,
                                 { signal: job.abortController.signal, onReview }),
@@ -5326,14 +5326,10 @@ async function translateCurrentLorebook(mode = 'all', selection = null, selected
                     );
                 } catch (error) {
                     if (job.cancelled || state.bulkTranslation !== job) return;
-                    console.warn('🦥 Lorebook Manager', '[로어북 매니저] 묶음 번역 요청 실패 · 항목별 복구', error);
-                    // An unparseable or failed group must never discard a
-                    // previously paid translation or write to a wrong UID.
-                    for (const item of group) {
-                        if (job.cancelled || state.bulkTranslation !== job) return;
-                        await processEntry(item.entry);
-                    }
-                    continue;
+                    console.warn('🦥 Lorebook Manager', '[로어북 매니저] 묶음 번역 요청 실패', error);
+                    // A rejected transport has no received result to salvage.
+                    // Mark this group failed without multiplying requests.
+                    grouped = Object.fromEntries(group.map(item => [item.id, { results: {}, error }]));
                 }
                 for (const item of group) {
                     if (job.cancelled || state.bulkTranslation !== job) return;
@@ -10955,7 +10951,7 @@ async function translateCollectedMemories(books) {
                     }else{
                         const output=await translateLoreEntryGroup({
                             items:group,targetLanguage:group[0].targetLanguage,instructions:settings.translationPrompt||'',maxCombinedChars,
-                            request:prompt=>requestWithProfile(prompt),
+                            request:prompt=>requestWithProfile(prompt,null,null,true),
                             // Do not turn a failed automatic group into more paid requests.
                             fallback:async()=>({}),onReview,
                         });

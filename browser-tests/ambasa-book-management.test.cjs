@@ -110,6 +110,12 @@ test('each shelf theme supports context rename, confirmed delete, safe regular c
     await p.waitForFunction(()=>Boolean(document.querySelector('.slb-library-book-tag-picker')?.style.left));
     assert.ok(await p.locator('.slb-library-book-tag-picker').evaluate(el=>{const r=el.getBoundingClientRect(),a=el.parentElement.querySelector('summary').getBoundingClientRect();return Math.abs(r.top-a.bottom-3)<2;}));
     assert.equal(await p.locator('[data-action="favorite-book"]').count(),0);
+    assert.equal(await p.locator('.slb-library-tag-picker-header').count(),0);
+    const actions=await p.locator('.slb-library-book-tag-field button').evaluateAll(buttons=>buttons.map(button=>{const r=button.getBoundingClientRect();return {text:button.textContent,action:button.dataset.action,top:r.top,height:r.height,left:r.left,right:r.right};}));
+    assert.deepEqual(actions.map(a=>[a.action,a.text]),[['book-tag-save','저장'],['manage-tags','관리']]);
+    assert.equal(actions[0].height,actions[1].height);
+    assert.equal(actions[0].top,actions[1].top);
+    assert.ok(actions[1].left>=actions[0].right);
     await p.locator('[data-action="manage-tags"]').click();
     const icons=await p.locator('.slb-library-tag-manage-row[data-tag="Alpha"] button').evaluateAll(items=>items.map(e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return {width:r.width,height:r.height,border:s.borderTopWidth,background:s.backgroundColor};}));
     assert.equal(icons.length,3);

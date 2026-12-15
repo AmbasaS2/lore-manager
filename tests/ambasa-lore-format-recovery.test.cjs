@@ -10,7 +10,7 @@ test('source anchors preserve literal macros, tags, numbers, bold and line struc
  const plan=prepareLoreTranslation(source,'content');
  const translated=plan.promptSource.replace('Profile','프로필').replaceAll(' is ','는 ').replace(' years old','세다').replace('Remus','리무스').replace(' cm tall','cm다');
  let calls=0, warnings=0;
- const result=await translateLoreWithValidation({source,request:async prompt=>{calls++;assert.ok(prompt.includes('Copy each ⟦SLB_'));return translated;},onWarning:()=>warnings++});
+ const result=await translateLoreWithValidation({source,request:async prompt=>{calls++;assert.ok(prompt.includes('Copy each ⟦L'));return translated;},onWarning:()=>warnings++});
  assert.equal(calls,1);
  assert.equal(warnings,0);
  assert.equal(result,'## 프로필\n\n- **{{char}}**는 21세다...\n- <b>리무스</b>는 180cm다.');
@@ -55,7 +55,7 @@ test('field batch normalizes compatible structure before fallback and restores p
  const result=await translateLoreFieldsBatch({sources,fields:['content','comment'],request:async prompt=>{
   calls++;
   const obj=JSON.parse(prompt.split('=== SOURCE JSON ===\n')[1]);
-  assert.ok(obj.content.includes('⟦SLB_'));
+  assert.equal(obj.content,sources.content,'no artificial markers for ordinary formatting');
   return JSON.stringify({content:obj.content.replace('Facts','사실').replace('Age:','나이:'),comment:obj.comment.replace('Profile','프로필')});
  },fallback:async()=>{fallbacks++;throw Error('unexpected fallback')}});
  assert.deepEqual(result,{content:'## 사실\n\n- 나이: 21...',comment:'001 | 프로필'});
@@ -79,11 +79,11 @@ test('alternate bracket styles, spacing and case restore only known exact anchor
  const {prepareLoreTranslation,finalizeLoreTranslation}=await mod('lore-translation');
  const src='{{char}} is 21.';
  const plan=prepareLoreTranslation(src);
- const output=plan.promptSource.replace(' is ','는 ').replace(/⟦(SLB_[a-z0-9_]+)(?::([^⟧]+))?⟧/g,(_,id,value)=>'【 '+id.toLowerCase()+(value===undefined?'':'： '+value)+' 】');
+ const output=plan.promptSource.replace(' is ','는 ').replace(/⟦(L[BTKS][0-9A-Z_]*\.[0-9A-Z]+)(?::([^⟧]+))?⟧/g,(_,id,value)=>'【 '+id.toLowerCase()+(value===undefined?'':'： '+value)+' 】');
  const result=finalizeLoreTranslation(src,output,'content',plan);
  assert.equal(result.text,'{{char}}는 21.');
  assert.equal(result.verification.ok,true);
- const corrupt=output.replace('： 21','： 22');
+ const corrupt=output.replace('21','22');
  assert.ok(!finalizeLoreTranslation(src,corrupt,'content',plan).verification.ok);
 });
 test('localized unambiguous date and thousands formatting pass but changed values do not',async()=>{

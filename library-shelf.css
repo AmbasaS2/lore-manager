@@ -10121,3 +10121,22 @@
     font-size: var(--slb-control-font) !important;
     line-height: 1.4;
 }
+
+/* Shared tag picker: keep Save and Manage beside the input at the same height. */
+#slb-library-overlay[data-library-theme] .slb-library-book-tag-picker .slb-library-book-tag-field {
+    flex-wrap: nowrap;
+    align-items: center;
+}
+#slb-library-overlay[data-library-theme] .slb-library-book-tag-picker .slb-library-book-tag-field input {
+    flex: 1 1 0;
+    min-width: 0;
+}
+#slb-library-overlay[data-library-theme] .slb-library-book-tag-picker .slb-library-book-tag-field button:is(.slb-library-book-tag-save,.slb-library-tag-manage) {
+    flex: 0 0 auto;
+    align-self: center;
+    white-space: nowrap;
+    box-sizing: border-box;
+    height: 29px !important;
+    min-height: 29px !important;
+    padding: 0 8px !important;
+}
