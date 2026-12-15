@@ -6,6 +6,8 @@ Read, search, edit and translate lorebooks in a standalone library, or use the i
 
 Select the icon beside an entry title to choose Always on, Keywords, Vector or No injection. This saves the change to that entry immediately.
 
+Click the title in the reader to edit it. Original and translated title edits follow the configured synchronization options. The entry menu provides confirmed deletion and reference-image replacement or deletion. Open Manage tags in the tag picker to reorder shared tags or remove a tag from all books.
+
 Enable automatic translation in Memory Books to translate new and changed memories after saving. Your translation settings apply. AI charges may apply.
 
 메모리북에서 **수집된 기억 자동 번역**을 켜면 새로 저장하거나 변경한 기억을 기존 번역 설정으로 번역합니다. 추가 AI 사용량이 발생할 수 있습니다.
@@ -57,6 +59,8 @@ Licensed under **AGPL-3.0-only**. See [LICENSE](LICENSE), [NOTICE](NOTICE), the 
 독립 서재에서 로어북을 읽고 검색하거나 번역할 수 있습니다. 통합 편집 화면에서는 로어북 편집과 일괄 작업도 할 수 있어요.
 
 항목 제목 옆 아이콘을 눌러 상시, 키워드, 벡터, 주입 안 함 중 하나를 선택하세요. 해당 항목에 바로 저장됩니다.
+
+독립 서재에서 제목을 클릭하면 원문 또는 번역 제목을 수정할 수 있습니다. 자동 번역 및 원문 반영 설정을 따릅니다. 더보기에서 항목이나 참고 이미지를 삭제할 수 있으며, 태그 관리에서 공용 태그의 순서를 변경하거나 모든 책에서 특정 태그를 삭제할 수 있습니다.
 
 **[📖 한국어 사용 설명서](https://ambasas2.github.io/ko/lore-manager.html) | [📖 English user guide](https://ambasas2.github.io/en/lore-manager.html)**
 

@@ -307,12 +307,18 @@ export function createStandaloneLibrary({
     autoTranslateOne = null,
     reviseDraft = null,
     saveTranslation,
+    saveTitle = null,
+    deleteEntry = null,
+    getEditSync = () => ({}),
     openAdvanced,
     getType,
     setType,
     getTypeMap = null,
     getTags = () => [],
     getTagMap = null,
+    getTagOrder = () => [],
+    setTagOrder = null,
+    deleteGlobalTag = null,
     setTags = async () => {},
     getEntryImage = () => '',
     getEntryImageMap = () => null,
@@ -433,11 +439,13 @@ export function createStandaloneLibrary({
     let tagDraft = '';
     let tagInitial = '';
     let tagPanelExpanded = false;
+    let tagManaging = false;
     let coverEditor = null;
     let coverContextBook = '';
     let coverLongPressTimer = null;
     let coverLongPressPointer = null;
     let activeToolsUid = null;
+    let readerToolsLayers = [];
     let injectionPicker = null;
     let injectionSaving = false;
     let readerToolsScroller = null;
@@ -1131,13 +1139,18 @@ export function createStandaloneLibrary({
             closeInjectionPicker(true);
             return;
         }
-        if (event.target.dataset?.action === 'injection' && (event.key === 'Enter' || event.key === ' ')) {
+        if (['injection', 'edit-title'].includes(event.target.dataset?.action) && (event.key === 'Enter' || event.key === ' ')) {
             event.preventDefault();
             if (!event.repeat) event.target.click();
             return;
         }
         if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229
             && overlay.contains(event.target)) {
+            if (event.target === edit?.textarea && edit.field === 'title') {
+                event.preventDefault();
+                void saveEdit();
+                return;
+            }
             if (event.target.id === 'slb-library-shelf-search') {
                 event.preventDefault();
                 void runGlobalSearch();
@@ -1164,6 +1177,7 @@ export function createStandaloneLibrary({
         else if (coverContextBook) closeCoverMenu();
         else if (activeToolsUid !== null) closeReaderTools();
         else if (settingsOpen) setSettingsOpen(false);
+        else if (tagPanelExpanded) closeBookTagPanel();
         else if (globalSearchOpen) returnToShelf();
         else if (readerSearchOpen) closeReaderSearch();
         else if (event.target.id === 'slb-library-shelf-search') event.target.blur();
@@ -1176,9 +1190,19 @@ export function createStandaloneLibrary({
     }
     // One listener exists only while the floating library is open. The
     // optional inside-book search closes when focus moves outside its controls.
+    function closeBookTagPanel() {
+        tagPanelExpanded = false;
+        tagManaging = false;
+        const panel = overlay?.querySelector('.slb-library-book-meta[open]');
+        if (panel) {
+            panel.open = false;
+            if (panel.querySelector('.slb-library-tag-management')) panel.replaceWith(renderBookTagPanel());
+        }
+    }
     function onOutsideSearchClick(event) {
         if (!isOpen() || coverEditor || confirmation) return;
         const target = event.target;
+        if (currentBook && !target.closest?.('.slb-library-book-meta') && (tagPanelExpanded || overlay?.querySelector('.slb-library-book-meta[open]'))) closeBookTagPanel();
         if (injectionPicker && !injectionPicker.menu.contains(target) && !injectionPicker.trigger.contains(target)) closeInjectionPicker();
         if (readerSearchOpen && !target.closest?.('.slb-library-reader-search-anchor')) closeReaderSearch();
     }
@@ -1241,6 +1265,8 @@ export function createStandaloneLibrary({
     }
     function closeReaderTools() {
         closeInjectionPicker();
+        for (const layer of readerToolsLayers) layer.classList.remove('is-reader-tools-open');
+        readerToolsLayers = [];
         if (readerToolsScroller) {
             readerToolsScroller.removeEventListener('scroll', closeReaderTools);
             readerToolsScroller = null;
@@ -1258,6 +1284,11 @@ export function createStandaloneLibrary({
         const trigger = row?.querySelector('[data-action="more-tools"]');
         const screen = overlay?.querySelector('.slb-library-screen-scroll');
         if (!menu || menu.hidden || !trigger || !screen) return;
+        // Raise this record only while its menu is open, so nearby diary
+        // records/controls cannot paint over the popup's lower rows.
+        for (const layer of readerToolsLayers) layer.classList.remove('is-reader-tools-open');
+        readerToolsLayers = [article, article.closest('.slb-library-memory-record, .slb-library-diary-page')].filter(Boolean);
+        for (const layer of readerToolsLayers) layer.classList.add('is-reader-tools-open');
         const bounds = screen.getBoundingClientRect();
         const anchor = trigger.getBoundingClientRect();
         const origin = row.getBoundingClientRect();
@@ -2138,6 +2169,115 @@ export function createStandaloneLibrary({
     function bookTags(book) {
         return normalizeLibraryTags(getTags(book));
     }
+    function orderedTags(tags) {
+        const remaining = new Set(tags);
+        const result = [];
+        for (const tag of getTagOrder() || []) if (remaining.delete(tag)) result.push(tag);
+        return result.concat([...remaining]);
+    }
+    function commonTags() {
+        const tags = new Set();
+        const map = typeof getTagMap === 'function' ? getTagMap() : null;
+        for (const value of map && typeof map === 'object' ? Object.values(map) : bookNames.map(bookTags)) {
+            for (const tag of normalizeLibraryTags(value)) tags.add(tag);
+        }
+        return orderedTags(tags);
+    }
+    function renderTagManagement() {
+        const list = element(doc, 'div', 'slb-library-tag-management');
+        let drag = null;
+        for (const tag of commonTags()) {
+            const row = element(doc, 'div', 'slb-library-tag-manage-row');
+            row.dataset.tag = tag;
+            const grip = button(doc, 'slb-library-tag-grip', '≡', 'tag-grip');
+            grip.setAttribute('aria-label', uiText("순서 변경: {0}", tag));
+            grip.disabled = tagSaving;
+            const del = button(doc, 'slb-library-tag-delete', '×', 'delete-global-tag');
+            del.dataset.tag = tag;
+            del.disabled = tagSaving;
+            del.setAttribute('aria-label', uiText("{0} 태그 삭제", tag));
+            row.append(grip, element(doc, 'span', '', tag), del);
+            list.append(row);
+            // Capture on the stable list, not on the row moved during reorder.
+            grip.addEventListener('pointerdown', event => {
+                if (tagSaving || !setTagOrder || event.button !== 0 || drag) return;
+                event.preventDefault();
+                drag = { row, pointerId: event.pointerId, order: [...list.children].map(node => node.dataset.tag) };
+                list.setPointerCapture?.(event.pointerId);
+                row.classList.add('is-dragging');
+            });
+            grip.addEventListener('keydown', event => {
+                const offset = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
+                if (!offset || tagSaving) return;
+                event.preventDefault();
+                const next = commonTags(), index = next.indexOf(tag), other = index + offset;
+                if (other < 0 || other >= next.length) return;
+                [next[index], next[other]] = [next[other], next[index]];
+                void saveGlobalTagOrder(next);
+            });
+        }
+        list.addEventListener('pointermove', event => {
+            if (drag?.pointerId !== event.pointerId) return;
+            const target = doc.elementFromPoint?.(event.clientX, event.clientY)?.closest('.slb-library-tag-manage-row');
+            if (!target || target === drag.row || target.parentElement !== list) return;
+            const box = target.getBoundingClientRect();
+            const after = event.clientY >= box.top + box.height / 2;
+            list.insertBefore(drag.row, after ? target.nextElementSibling : target);
+        });
+        const end = (event, cancel) => {
+            if (drag?.pointerId !== event.pointerId) return;
+            const { row, order: old } = drag; drag = null;
+            row.classList.remove('is-dragging');
+            try { list.releasePointerCapture?.(event.pointerId); } catch {}
+            if (cancel) {
+                for (const tag of old) {
+                    const item = [...list.children].find(node => node.dataset.tag === tag);
+                    if (item) list.append(item);
+                }
+                return;
+            }
+            const next = [...list.children].map(node => node.dataset.tag);
+            if (next.join('\0') !== old.join('\0')) void saveGlobalTagOrder(next);
+        };
+        list.addEventListener('pointerup', event => end(event, false));
+        list.addEventListener('pointercancel', event => end(event, true));
+        list.addEventListener('lostpointercapture', event => end(event, true));
+        return list;
+    }
+    async function saveGlobalTagOrder(tags) {
+        if (!setTagOrder || tagSaving) return;
+        tagSaving = true;
+        const book = currentBook, version = loadVersion;
+        try { await setTagOrder(tags); }
+        catch (error) { notifyStatus(uiText("태그 저장 실패: ") + String(error?.message || error), 'error'); }
+        finally {
+            tagSaving = false;
+            if (currentReaderOperation(book, version)) overlay.querySelector('.slb-library-book-meta')?.replaceWith(renderBookTagPanel());
+        }
+    }
+    async function removeGlobalTag(tag) {
+        if (!deleteGlobalTag || tagSaving || !commonTags().includes(tag)) return;
+        const book = currentBook, version = loadVersion;
+        if (!await confirmInside(uiText("'{0}' 태그를 모든 로어북에서 삭제하시겠습니까?", tag), uiText("삭제"))) return;
+        if (!currentReaderOperation(book, version)) return;
+        tagSaving = true;
+        try {
+            await deleteGlobalTag(tag);
+            if (!currentReaderOperation(book, version)) return;
+            const remove = value => normalizeLibraryTags(value.split(',').filter(item => item.trim() !== tag)).join(', ');
+            tagInitial = bookTags(book).join(', ');
+            tagDraft = remove(tagDraft);
+            shelfSelectedTags.delete(tag);
+            if (shelfTag === 'tag:' + tag) shelfTag = 'all';
+        } catch (error) { notifyStatus(uiText("태그 저장 실패: ") + String(error?.message || error), 'error'); }
+        finally {
+            tagSaving = false;
+            if (currentReaderOperation(book, version)) {
+                overlay.querySelector('.slb-library-book-meta')?.replaceWith(renderBookTagPanel());
+                updateBookHeader(filtered());
+            }
+        }
+    }
     function spineTone(book) {
         // Deterministic full-name hash. No stored settings or shelf-order dependence.
         // Switching book types changes the palette, not the shade index.
@@ -2300,7 +2440,7 @@ export function createStandaloneLibrary({
         tagSelect.setAttribute('aria-label', uiText("저장된 로어북 태그 선택"));
         tagSelect.append(element(doc, 'option', '', uiText("태그 선택")));
         tagSelect.options[0].value = '';
-        for (const tag of knownTags) {
+        for (const tag of orderedTags(knownTags)) {
             const option = element(doc, 'option', '', tag);
             option.value = 'tag:' + tag;
             tagSelect.append(option);
@@ -2526,7 +2666,13 @@ export function createStandaloneLibrary({
         row.setAttribute('aria-label', uiText("현재 로어북 태그"));
         row.open = tagPanelExpanded;
         row.addEventListener('toggle', () => {
-            if (row.isConnected) tagPanelExpanded = row.open;
+            if (row.isConnected) {
+                tagPanelExpanded = row.open;
+                if (!row.open && tagManaging) {
+                    tagManaging = false;
+                    row.replaceWith(renderBookTagPanel());
+                }
+            }
         });
         const summary = element(doc, 'summary', 'slb-library-book-meta-summary');
         const chips = element(doc, 'div', 'slb-library-book-chips');
@@ -2540,19 +2686,20 @@ export function createStandaloneLibrary({
         const picker = element(doc, 'div', 'slb-library-book-tag-picker');
         const favorite = button(doc, 'slb-library-book-favorite', favorites.has(currentBook) ? uiText("★ 즐겨찾기 해제") : uiText("☆ 즐겨찾기 추가"), 'favorite-book');
         favorite.setAttribute('aria-pressed', String(favorites.has(currentBook)));
-        picker.append(favorite);
-        const allTags = new Set();
-        const tagMap = typeof getTagMap === 'function' ? getTagMap() : null;
-        if (tagMap && typeof tagMap === 'object') {
-            for (const value of Object.values(tagMap)) {
-                for (const tag of normalizeLibraryTags(value)) allTags.add(tag);
-            }
-        } else {
-            for (const book of bookNames) {
-                for (const tag of bookTags(book)) allTags.add(tag);
-            }
+        if (setTagOrder && deleteGlobalTag) {
+            const header = element(doc, 'div', 'slb-library-tag-picker-header');
+            const manage = button(doc, 'slb-library-tag-manage', uiText(tagManaging ? "완료" : "태그 관리"), 'manage-tags');
+            manage.disabled = tagSaving;
+            header.append(favorite, manage);
+            picker.append(header);
+        } else picker.append(favorite);
+        if (tagManaging) {
+            picker.append(renderTagManagement());
+            row.append(summary, picker);
+            return row;
         }
-        if (allTags.size) {
+        const allTags = commonTags();
+        if (allTags.length) {
             const suggestions = element(doc, 'div', 'slb-library-book-tag-suggestions');
             suggestions.setAttribute('role', 'group');
             suggestions.setAttribute('aria-label', uiText("기존 태그 선택"));
@@ -2675,6 +2822,7 @@ export function createStandaloneLibrary({
         currentBook = book;
         readerSearchOpen = false;
         tagPanelExpanded = false;
+        tagManaging = false;
         tagInitial = bookTags(book).join(', ');
         tagDraft = tagInitial;
         memoryTocCollapsed = false;
@@ -2920,10 +3068,52 @@ export function createStandaloneLibrary({
     }
     // Keep activation state inside the existing title element so it follows
     // the first title line in every reader skin, without positional offsets.
+    function editSyncHint(kind, field = 'content') {
+        const sync = getEditSync(field);
+        return kind === 'source'
+            ? (sync.toTranslation ? uiText("저장 시 번역문도 자동 갱신됩니다.") : uiText("저장 시 원문만 변경됩니다."))
+            : (sync.toSource ? uiText("저장 시 원문에도 자동 반영됩니다.") : uiText("저장 시 번역문만 변경됩니다."));
+    }
     function entryTitle(tag, entry) {
+        const uid = String(entry.uid);
         const title = element(doc, tag, 'slb-library-entry-title');
-        title.append(activationMark(entry), element(doc, 'span', 'slb-library-title-text', titleOf(entry)));
+        const span = element(doc, 'span', 'slb-library-title-text', titleOf(entry));
+        title.append(activationMark(entry), span);
+        // Only reading headings are interactive; list rows retain navigation.
+        if (tag !== 'h3' || !saveTitle) return title;
+        title.dataset.titleUid = uid;
+        if (edit?.uid === uid && edit.field === 'title') {
+            span.textContent = '';
+            span.classList.add('slb-library-title-edit');
+            const label = uiText(edit.kind === 'source' ? "원문 제목 수정" : "번역 제목 수정");
+            const input = element(doc, 'input', 'slb-library-editor-title');
+            input.type = 'text';
+            input.value = edit.textarea?.value ?? edit.initial;
+            input.setAttribute('aria-label', label);
+            input.placeholder = String(entry.comment ?? '');
+            const actions = element(doc, 'span', 'slb-library-edit-actions');
+            actions.append(button(doc, 'slb-library-save', uiText("저장"), 'save-edit', uid),
+                button(doc, '', uiText("취소"), 'cancel-edit', uid));
+            span.append(element(doc, 'small', 'slb-library-title-edit-hint', label + ' · ' + editSyncHint(edit.kind, 'title')), input, actions);
+            edit.textarea = input;
+        } else {
+            span.dataset.action = 'edit-title';
+            span.dataset.uid = uid;
+            span.tabIndex = 0;
+            span.setAttribute('role', 'button');
+            span.title = uiText("제목 수정");
+        }
         return title;
+    }
+    function replaceTitleHeading(uid) {
+        const entry = entries.find(item => String(item.uid) === String(uid));
+        const heading = [...(overlay?.querySelectorAll('[data-title-uid]') || [])]
+            .find(node => node.dataset.titleUid === String(uid));
+        if (entry && heading) heading.replaceWith(entryTitle('h3', entry));
+    }
+    function replaceEditSurface(uid, field) {
+        if (field === 'title') replaceTitleHeading(uid);
+        else replaceEntryDetail(uid);
     }
     function syncListThumbnails(root, onlyUid = null) {
         const images = getEntryImageMap(currentBook);
@@ -2980,7 +3170,7 @@ export function createStandaloneLibrary({
     }
     function inlineTocHeading(type, collapsed, collapsible = true) {
         const heading = element(doc, 'div', 'slb-library-toc-heading');
-        const label = uiText("CONTENTS · 목차");
+        const label = type === 'people' ? uiText("인물 목록") : uiText("CONTENTS · 목차");
         if (!collapsible) {
             heading.append(element(doc, 'strong', 'slb-library-toc-label', label));
             return heading;
@@ -3358,7 +3548,11 @@ export function createStandaloneLibrary({
                     return false;
                 }
             }
-            if (edit?.uid === uid) resetEdit();
+            if (edit?.uid === uid) {
+                const field = edit.field;
+                resetEdit();
+                if (field === 'title') replaceTitleHeading(uid);
+            }
             if (activeToolsUid === uid) closeReaderTools();
             // Read the current translation/source selection when folding.
             refreshTimelineSummary(record, entry);
@@ -3652,7 +3846,7 @@ export function createStandaloneLibrary({
         // profile, instead of replacing it with a back-only detail screen.
         const directory = element(doc, 'div', 'slb-library-person-directory slb-library-paged-contents');
         directory.id = 'slb-library-people-toc';
-        directory.append(inlineTocHeading('people', peopleTocCollapsed, Boolean(selected)));
+        if (selected) directory.append(inlineTocHeading('people', peopleTocCollapsed));
         const contents = element(doc, 'div', 'slb-library-paged-list');
         contents.id = 'slb-library-people-contents';
         contents.hidden = Boolean(selected && peopleTocCollapsed);
@@ -3785,8 +3979,9 @@ export function createStandaloneLibrary({
         fileInput.setAttribute('aria-label', uiText("로어 이미지 파일 선택"));
         imageControls.append(fileInput, button(doc, 'slb-library-image-pick',
             imagePath ? uiText("이미지 교체") : uiText("참고 이미지 추가"), 'image-pick', uid));
-        if (imagePath) imageControls.append(button(doc, 'slb-library-image-remove', uiText("이미지 연결 해제"), 'image-remove', uid));
+        if (imagePath) imageControls.append(button(doc, 'slb-library-image-remove', uiText("이미지 삭제"), 'image-remove', uid));
         menu.append(imageControls);
+        if (deleteEntry) menu.append(button(doc, 'slb-library-delete-entry', uiText("항목 삭제"), 'delete-entry', uid));
         tools.append(more, menu);
         if (!timeline) article.append(tools);
         // The saved picture is user metadata; render only when the detail is open.
@@ -3831,9 +4026,9 @@ export function createStandaloneLibrary({
             article.append(chips);
         }
         if (timeline) article.append(tools);
-        if (edit && edit.uid === uid) {
+        if (edit && edit.uid === uid && edit.field !== 'title') {
             const editor = element(doc, 'section', 'slb-library-edit-panel');
-            editor.append(element(doc, 'label', '', edit.kind === 'source' ? uiText("원문 수정 · 저장 전에는 실제 로어북에 반영되지 않습니다.") : uiText("번역 수정 · 실리태번 원문은 변경되지 않습니다.")));
+            editor.append(element(doc, 'label', '', (edit.kind === 'source' ? uiText("원문 수정") : uiText("번역 수정")) + ' · ' + editSyncHint(edit.kind)));
             const input = element(doc, 'textarea', 'slb-library-editor-text');
             input.rows = 10;
             input.value = edit.textarea?.value ?? edit.initial;
@@ -3961,7 +4156,7 @@ export function createStandaloneLibrary({
         if (!entry || !safeLibraryImagePath(getEntryImage(currentBook, entry))) return;
         const book = currentBook;
         const version = loadVersion;
-        if (!await confirmInside(uiText("이 로어에서 이미지 연결을 해제하시겠습니까? 서버의 원본 이미지 파일은 삭제하지 않습니다."), uiText("이미지 연결 해제"))) return;
+        if (!await confirmInside(uiText("이 로어의 이미지 파일을 삭제하시겠습니까?"), uiText("이미지 삭제"))) return;
         if (!currentReaderOperation(book, version) || saving) return;
         saving = true;
         try {
@@ -3970,10 +4165,41 @@ export function createStandaloneLibrary({
             closeReaderTools();
             renderSavedEntry(uid);
             if (!minimized) syncListThumbnails(overlay, String(uid));
-            notifyStatus(uiText("이미지 연결이 해제되었습니다."), 'success');
+            notifyStatus(uiText("이미지가 삭제되었습니다."), 'success');
         } catch (error) {
             if (!currentReaderOperation(book, version)) return;
-            notifyStatus(uiText("이미지 연결 해제 실패: ") + uiText(String(error?.message || error)), 'error');
+            notifyStatus(uiText("이미지 삭제 실패: ") + uiText(String(error?.message || error)), 'error');
+        } finally {
+            if (currentReaderOperation(book, version)) {
+                saving = false;
+                queuePendingExternalWorldUpdate();
+            }
+        }
+    }
+    async function removeLoreEntry(uid) {
+        if (!deleteEntry || saving || !isOpen()) return;
+        const decision = discardOrStay({ allowTags: true });
+        if (decision !== true && !await decision) return;
+        const entry = entries.find(item => String(item.uid) === String(uid));
+        if (!entry) return;
+        const book = currentBook, version = loadVersion;
+        if (!await confirmInside(uiText("이 로어북 항목의 원문과 번역 기록을 함께 삭제하시겠습니까?"), uiText("항목 삭제"))) return;
+        if (!currentReaderOperation(book, version) || saving) return;
+        resetEdit();
+        saving = true;
+        try {
+            const pending = autoOpenRunning;
+            if (pending?.book === book && pending.uid === String(uid)) await pending.done;
+            if (!currentReaderOperation(book, version)) return;
+            const fresh = await deleteEntry(book, entry);
+            if (!currentReaderOperation(book, version)) return;
+            invalidateTranslationSearch(book);
+            if (fresh?.entries) pendingExternalWorldUpdate = { book, data: fresh };
+        } catch (error) {
+            if (currentReaderOperation(book, version)) {
+                renderBook({ remember: false });
+                notifyStatus(uiText("삭제 실패: ") + uiText(String(error?.message || error)), 'error');
+            }
         } finally {
             if (currentReaderOperation(book, version)) {
                 saving = false;
@@ -3996,12 +4222,30 @@ export function createStandaloneLibrary({
         const selected = overlay?.querySelector('.slb-library-detail[data-uid="' + String(uid).replace(/[^a-zA-Z0-9_-]/g, '') + '"]');
         if (selected) selected.scrollIntoView?.({ block: 'nearest', behavior: 'auto' });
     }
+    async function showTitleEdit(uid) {
+        if (!saveTitle) return;
+        const decision = discardOrStay({ allowTags: true });
+        if (decision !== true && !await decision) return;
+        const entry = entries.find(item => String(item.uid) === String(uid));
+        if (!entry) return;
+        const previous = edit;
+        const info = translationFor(currentBook, entry) || {};
+        // A title-only translation can be displayed with an untranslated body.
+        const explicit = entryReadViews.get(String(uid)) || bookReadView;
+        const kind = explicit || (info.title?.trim() ? 'translated' : readView(entry, info));
+        edit = { uid: String(uid), field: 'title', kind,
+            initial: kind === 'source' ? String(entry.comment ?? '') : String(info.title ?? ''), textarea: null };
+        if (previous && (previous.uid !== edit.uid || previous.field !== 'title')) replaceEditSurface(previous.uid, previous.field);
+        replaceTitleHeading(uid);
+        edit.textarea?.focus();
+        edit.textarea?.select?.();
+    }
     async function showEdit(uid, requestedKind = null) {
         const decision = discardOrStay({ allowTags: true });
         if (decision !== true && !await decision) return;
         const entry = entries.find(item => String(item.uid) === String(uid));
         if (!entry) return;
-        const previousEditUid = edit?.uid;
+        const previousEdit = edit;
         const current = translationFor(currentBook, entry) || {};
         // If there is no saved translation the reader displays the source.
         // Therefore the single Edit action must never write a phantom
@@ -4015,12 +4259,12 @@ export function createStandaloneLibrary({
             textarea: null,
         };
         if (getType(currentBook) !== 'memory') selectedUid = String(uid);
-        if (previousEditUid && previousEditUid !== String(uid)) replaceEntryDetail(previousEditUid);
+        if (previousEdit && (previousEdit.uid !== String(uid) || previousEdit.field === 'title')) replaceEditSurface(previousEdit.uid, previousEdit.field);
         replaceEntryDetail(uid);
         edit.textarea?.focus();
     }
     async function runDraftRevision(uid, fromPointer = false) {
-        if (!reviseDraft || !edit || edit.uid !== String(uid) || saving || !isOpen() || minimized) return;
+        if (!reviseDraft || !edit || edit.field === 'title' || edit.uid !== String(uid) || saving || !isOpen() || minimized) return;
         const active = edit, field = active.textarea;
         if (!field || !field.value.trim()) return;
         const text = field.value, book = currentBook, version = loadVersion;
@@ -4061,7 +4305,7 @@ export function createStandaloneLibrary({
         if (!entry || typeof next !== 'string') return;
         if (next === active.initial) {
             resetEdit();
-            replaceEntryDetail(active.uid);
+            replaceEditSurface(active.uid, active.field);
             return;
         }
         const book = currentBook;
@@ -4076,9 +4320,11 @@ export function createStandaloneLibrary({
             const pending = autoOpenRunning;
             if (pending?.book === book && pending.uid === active.uid) await pending.done;
             if (!currentReaderOperation(book, version) || edit !== active) return;
-            const fresh = active.kind === 'source'
-                ? await saveContent(book, active.uid, active.initial, next)
-                : await saveTranslation(book, entry, next, active.initial);
+            const fresh = active.field === 'title'
+                ? await saveTitle(book, entry, active.kind, next, active.initial)
+                : active.kind === 'source'
+                    ? await saveContent(book, active.uid, active.initial, next)
+                    : await saveTranslation(book, entry, next, active.initial);
             if (!currentReaderOperation(book, version)) return;
             invalidateTranslationSearch(book);
             if (fresh?.entries) {
@@ -4086,7 +4332,13 @@ export function createStandaloneLibrary({
                 // coalesced update path and patch the changed entry once.
                 pendingExternalWorldUpdate ??= { book, data: fresh };
                 resetEdit();
+                if (active.field === 'title') replaceTitleHeading(active.uid);
                 notifyStatus(uiText("저장 완료 · 원본 로어북/번역 파일에 반영되었습니다."), 'success');
+                return;
+            }
+            if (active.field === 'title') {
+                resetEdit();
+                renderBook({ remember: false });
                 return;
             }
             if (active.kind === 'source') {
@@ -4254,7 +4506,7 @@ export function createStandaloneLibrary({
         if (!target || !overlay?.contains(target)) return;
         const action = target.dataset.action, uid = target.dataset.uid;
         if (confirmation || (coverEditor && !coverEditor.backdrop.contains(target))) return;
-        if (['edit', 'edit-translation', 'translate', 'advanced'].includes(action)) closeReaderTools();
+        if (['edit', 'edit-title', 'edit-translation', 'translate', 'advanced', 'delete-entry'].includes(action)) closeReaderTools();
         if (action === 'quick-guide') { void openGuide(); return; }
         if (action === 'injection' || action === 'set-injection') {
             event.preventDefault();
@@ -4349,6 +4601,12 @@ export function createStandaloneLibrary({
         }
         else if (action === 'more-tools') toggleReaderTools(uid);
         else if (action === 'book-tag-suggest') toggleBookTagSuggestion(target.dataset.tag);
+        else if (action === 'manage-tags' && !tagSaving) {
+            tagManaging = !tagManaging;
+            tagPanelExpanded = true;
+            overlay.querySelector('.slb-library-book-meta')?.replaceWith(renderBookTagPanel());
+        }
+        else if (action === 'delete-global-tag') void removeGlobalTag(target.dataset.tag);
         else if (action === 'cover-config') openCoverEditor(target.dataset.book);
         else if (action === 'cover-cancel') dismissCoverEditor();
         else if (action === 'cover-save') void commitCover(false);
@@ -4488,13 +4746,15 @@ export function createStandaloneLibrary({
         }
         else if (action === 'toggle-view') toggleView(uid);
         else if (action === 'edit') showEdit(uid);
+        else if (action === 'edit-title') void showTitleEdit(uid);
+        else if (action === 'delete-entry') void removeLoreEntry(uid);
         else if (action === 'edit-translation') showEdit(uid, 'translated');
         else if (action === 'cancel-edit') {
             const decision = discardOrStay({ allowTags: true });
             if (decision !== true && !await decision) return;
-            const previousUid = edit?.uid;
+            const previous = edit;
             resetEdit();
-            if (previousUid) replaceEntryDetail(previousUid);
+            if (previous) replaceEditSurface(previous.uid, previous.field);
         } else if (action === 'revise-draft') void runDraftRevision(uid, event.detail !== 0);
         else if (action === 'save-edit') void saveEdit();
         else if (action === 'translate') void runTranslate(uid);
@@ -4797,6 +5057,7 @@ export function createStandaloneLibrary({
         tagDraft = '';
         tagInitial = '';
         tagPanelExpanded = false;
+        tagManaging = false;
         coverEditor = null;
         cancelCoverLongPress();
         coverContextBook = '';

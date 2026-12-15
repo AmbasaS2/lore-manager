@@ -2,6 +2,14 @@
 
 Fork maintained by AmbasaS2, based on Lorebook Manager by foreverharibo-boop. See [NOTICE](NOTICE), [LICENSE](LICENSE), and [upstream README](docs/UPSTREAM_README.md).
 
+## 1.4.85-ambasa.147 (December 2026)
+
+- Edit entry titles directly in the standalone reader, respecting the forward and reverse translation-sync settings.
+- Clarify edit-mode notices and match save, cancel and AI revision controls to compact reader buttons across themes.
+- Delete a lorebook entry and its translation with confirmation; replace or delete extension-owned reference image files safely.
+- Close the tag picker on outside clicks, and manage shared tag order and global tag deletion.
+- Remove the redundant contact-directory contents heading and keep reader action menus above neighboring records.
+
 ## 1.4.85-ambasa.144 (December 2026)
 
 - Choose an entry's injection mode from its icon in the standalone library.
