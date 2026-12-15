@@ -34,8 +34,8 @@ test('each shelf theme supports context rename, confirmed delete, safe regular c
     await setup(p,theme);
     const first=p.locator('[data-action="select-book"][data-book="First"]');
     const picker=p.locator('#slb-library-shelf-tag-select');
-    const row=await p.locator('.slb-library-shelf-filter-row').evaluate(el=>{const controls=[...el.querySelectorAll('button, select')],r=el.getBoundingClientRect();return {labels:controls.map(x=>x.dataset.filter||'tag'),fits:controls.every(x=>{const b=x.getBoundingClientRect();return b.left>=r.left-1&&b.right<=r.right+1&&b.top>=r.top-1&&b.bottom<=r.bottom+1;})}});
-    assert.deepEqual(row.labels,['all','linked','favorites','tag']);assert.ok(row.fits);
+    const row=await p.locator('.slb-library-shelf-filter-row').evaluate(el=>{const controls=[...el.querySelectorAll('button, select')],r=el.getBoundingClientRect();return {labels:controls.map(x=>x.dataset.filter||'tag'),heights:controls.map(x=>x.getBoundingClientRect().height),tops:controls.map(x=>x.getBoundingClientRect().top),fits:controls.every(x=>{const b=x.getBoundingClientRect();return b.left>=r.left-1&&b.right<=r.right+1&&b.top>=r.top-1&&b.bottom<=r.bottom+1;})}});
+    assert.deepEqual(row.labels,['all','linked','favorites','tag']);assert.ok(row.fits);assert.equal(new Set(row.heights).size,1,'same height across buttons/select');assert.equal(new Set(row.tops).size,1,'same baseline across buttons/select');
     assert.deepEqual(await picker.locator('option').evaluateAll(o=>o.map(x=>[x.value,x.textContent])),[['','태그 선택'],['untagged','미분류'],['tag:Beta','Beta'],['tag:Alpha','Alpha']]);
     await picker.selectOption('untagged');assert.equal(await p.locator('[data-action="select-book"]').count(),1);
     await picker.selectOption('');assert.equal(await p.locator('[data-action="select-book"]').count(),3);

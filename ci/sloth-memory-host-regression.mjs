@@ -492,12 +492,14 @@ try{
      result.characterIsolation=true;
      phase='standalone shelf book management and verified translation file migration';
      const shelfBook='Synthetic Shelf Book', renamedBook='Synthetic Shelf Renamed';
-     const diskTranslation=name=>path.join(home,'files',path.basename(translationBookPath(name)));
-     fs.mkdirSync(path.join(home,'files'),{recursive:true});
+     // ST maps /user/files to its actual per-user user/files directory.
+     const filesDir=path.join(home,'user','files');
+     const diskTranslation=name=>path.join(filesDir,path.basename(translationBookPath(name)));
+     fs.mkdirSync(filesDir,{recursive:true});
      const translated={book:shelfBook,uid:'1',language:'Korean',sourceLanguage:'English',text:'Synthetic translation',sourceHash:'test-hash',fields:{comment:{source:'Shelf entry',text:'Translated title'}}};
      const sourceKey=shelfBook+'␟1';
      write(diskTranslation(shelfBook),{format:TRANSLATION_STORE_FORMAT,book:shelfBook,revision:1,records:{[sourceKey]:translated},pairs:{[sourceKey]:{sourceLanguage:'English',translationLanguage:'Korean'}}});
-     const translationIndex=path.join(home,'files',path.basename(TRANSLATION_INDEX_PATH));
+     const translationIndex=path.join(filesDir,path.basename(TRANSLATION_INDEX_PATH));
      const oldIndex=fs.existsSync(translationIndex)?read(translationIndex):{format:TRANSLATION_INDEX_FORMAT,books:[],hints:{}};
      write(translationIndex,{...oldIndex,books:[...oldIndex.books,shelfBook],hints:{...oldIndex.hints,'1␟test-hash␟Korean':shelfBook}});
      await page.evaluate(async({shelfBook})=>{
@@ -511,6 +513,7 @@ try{
        await window.__slbLoreLibraryBridge.openEntry({book:shelfBook,uid:'1'});
      },{shelfBook});
      const originalShelf=readBook(shelfBook);
+     assert.ok(await page.evaluate(async file=>{const r=await fetch(file,{cache:'no-store'});return r.ok&&(await r.json()).book==='Synthetic Shelf Book';},translationBookPath(shelfBook)),'seeded translation is visible to actual ST file API');
      await page.locator('.slb-library-navigation [data-action="books"]').click();
      const allShelf=page.locator('[data-action="shelf-scope"][data-filter="all"]');
      if(await allShelf.count())await allShelf.click();
