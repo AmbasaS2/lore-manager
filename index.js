@@ -2034,7 +2034,7 @@ async function translateText(source, targetLanguage, onProgress = null, options 
     const language = normalizeEntryLanguage(targetLanguage) || ENTRY_LANGUAGE_KOREAN;
     // Google Translate keeps its independent queue, macro masking and fallback.
     if (settings.translationProvider === 'google') {
-        return googleTranslate(source, language, onProgress, options.signal);
+        return googleTranslate(source, language, options.onRequest ?? onProgress, options.signal);
     }
     return translateLoreWithValidation({
         source,
@@ -2048,9 +2048,10 @@ async function translateText(source, targetLanguage, onProgress = null, options 
         // Only substantial lorebook bodies are divided, on paragraph
         // boundaries; normal short entries remain one literary request.
         maxChars: Math.max(256, Math.min(12500, Math.floor((settings.aiOutputTokens || 8192) * (language === 'ko' ? 1.125 : 1.2)))),
-        request: prompt => requestWithProfile(prompt, null, options.signal),
+        request: prompt => { options.onRequest?.(); return requestWithProfile(prompt, null, options.signal); },
         resumeScope: settings.profileId,
         requireVerified: options.requireVerified === true,
+        requireStructure: options.automatic === true,
         onProgress,
         onWarning: ({ field, issues }) => {
             if (options.signal?.aborted) return;
@@ -2072,7 +2073,7 @@ async function translateLoreFieldsForEntry(sources, fields, targetLanguage, opti
         throwIfTranslationCancelled(signal);
         return translateText(
             original, targetLanguage, null,
-            { field, reference: field === 'content' ? '' : sources.content, signal, onReview: options.onReview, automatic: options.automatic },
+            { field, reference: field === 'content' ? '' : sources.content, signal, onReview: options.onReview, automatic: options.automatic, onRequest: options.onRequest },
         );
     };
     if (getSettings().translationProvider !== 'profile' || active.length <= 1) {
@@ -2102,8 +2103,9 @@ async function translateLoreFieldsForEntry(sources, fields, targetLanguage, opti
         instructions: settings.translationPrompt || '',
         signal,
         maxCombinedChars: Math.max(200, Math.min(9500, Math.floor((settings.aiOutputTokens || 8192) * 1.125))),
-        request: prompt => requestWithProfile(prompt, null, signal, true),
+        request: prompt => { options.onRequest?.(); return requestWithProfile(prompt, null, signal, true); },
         fallback,
+        recoverInvalid: !options.recovery,
         onReview: ({field,issues}) => {
             if(signal?.aborted)return;
             if(typeof options.onReview==='function')options.onReview({field,issues});
@@ -2111,6 +2113,10 @@ async function translateLoreFieldsForEntry(sources, fields, targetLanguage, opti
         },
         onWarning: warning => {
             if (signal?.aborted) return;
+            if(options.automatic){
+                slothDebug.record('memory.translation.'+(warning.reason||warning.kind),{field:warning.field},'warning');
+                return;
+            }
             typeof slothDebug !== "undefined" && slothDebug.record('translation.batch.recovered', null, 'warning');
             console.warn('🦥 Lorebook Manager', '[로어북 매니저] 묶음 번역 형식 복구', warning.field || '', warning.reason || warning.message || '');
         },
@@ -10881,122 +10887,203 @@ async function translateCollectedMemories(books) {
     const provider=settings.translationProvider, profile=settings.profileId;
     const active=()=>enabled() && state.translationEpoch===epoch && !state.bulkTranslation &&
         extension_settings[EXTENSION_NAME]===settings && settings.translationProvider===provider && settings.profileId===profile;
-    let failures=0,reviews=0;
+    // Resolve missing fields across both books before counting work. A changed
+    // body may have an unchanged title or keys that were never translated.
+    const jobs=[],claimed=[];
+    let total=0,remaining=0,succeeded=0,partial=0,reviews=0,requests=0,toast;
     const onReview=()=>{reviews++;};
-    for(const {name:book,changes} of books){
-        if(!active())break;
-        const owned=[];
-        try {
-            for(const change of changes){
-                const uid=String(change.uid),key=translationKey(book,uid);
-                const prior=collectingTranslations.get(key);
-                if(state.libraryBookChange?.has(book) || !/^\d+$/.test(uid) || prior?.version===change.version || (!prior && libraryEditSyncs.has(key)))continue;
-                const entry=collectedEntry(book,uid);
-                if(!entry)continue;
-                const sources=getEntryTranslationSources(entry);
-                const fields=selected.filter(field=>change.fields.includes(field)&&sources[field].trim());
-                if(!fields.length || memorySourceVersion(sources)!==change.version)continue;
-                const item={id:uid,key,version:change.version,sources,fields};
-                collectingTranslations.set(key,item);
-                libraryEditSyncs.add(key);
-                owned.push(item);
-            }
-            if(!owned.length)continue;
-            if(!translationFiles.isBookReady(book))await translationFiles.ensureBook(book);
-            if(!active())break;
-            translationFiles.assertBookReady(book);
-            const editable=item=>{
-                if(collectingTranslations.get(item.key)!==item)return false;
-                const entry=collectedEntry(book,item.id);
-                if(!entry)return false;
-                const live=getEntryTranslationSources(entry);
-                if(Object.keys(item.sources).some(k=>live[k]!==item.sources[k]))return false;
-                if(currentBookName()!==book || state.bookSwitch)return true;
-                const row=renderedEntries().find(row=>getUid(row)===item.id);
-                const ui=row?.querySelector('.world_entry_edit')?.slbTranslationUI;
-                return !ui || (!ui.flags.translating && !ui.flags.writingSource && !ui.flags.writingTranslation &&
-                    ui.translation.value===(settings.translations[item.key]?.text??'') &&
-                    memorySourceVersion(getEntryTranslationSources(entry,ui,row))===item.version);
-            };
-            const planned=[];
-            for(const item of owned){
-                if(!editable(item))continue;
-                const pair=getEntryLanguagePair(book,item.id,settings),record=settings.translations[item.key];
-                item.context={epoch,pair,record};
-                item.sourceLanguage=pair.sourceLanguage;
-                item.targetLanguage=pair.translationLanguage;
-                item.fields=item.fields.filter(field=>record?.language!==pair.translationLanguage || (field==='content'
-                    ? !(record.text?.trim() && record.sourceHash===hashText(item.sources.content))
-                    : !currentMetadataTranslation(record,field,item.sources[field])));
-                if(item.fields.length)planned.push(item);
-            }
-            const maxCombinedChars=Math.max(200,Math.min(6000,Math.floor((settings.aiOutputTokens||8192)*0.70)));
-            const groups=planLoreEntryGroups(planned,{maxItems:provider==='profile'?3:1,maxCombinedChars});
-            const ready=item=>{
-                if(!active() || !editable(item) || item.fields.some(field=>!selectedTranslationFields(settings).includes(field)))return false;
-                try{assertLibraryTranslationCurrent(book,item.id,item.context,null,settings);return true;}catch{return false;}
-            };
-            const completed=[];
-            for(const batch of groups){
-                const group=batch.filter(ready);
-                if(!group.length)continue;
-                try {
-                    if(group.length===1){
-                        const item=group[0];
-                        item.results=await translateLoreFieldsForEntry(item.sources,item.fields,item.targetLanguage,{onReview,automatic:true});
-                    }else{
-                        const output=await translateLoreEntryGroup({
-                            items:group,targetLanguage:group[0].targetLanguage,instructions:settings.translationPrompt||'',maxCombinedChars,
-                            request:prompt=>requestWithProfile(prompt,null,null,true),
-                            // Do not turn a failed automatic group into more paid requests.
-                            fallback:async()=>({}),onReview,
-                        });
-                        for(const item of group)item.results=output[item.id]?.results;
-                    }
-                    for(const item of group){
-                        const valid=item.fields.filter(k=>item.results?.[k]?.trim());
-                        if(valid.length!==item.fields.length)failures++;
-                        if(valid.length)completed.push(item);
-                    }
-                }catch(error){failures+=group.length;slothDebug.error('memory.translation.request.failed',error);}
-            }
-            if(!completed.some(ready))continue;
-            // One fresh read per changed book, never one per entry. Compare the
-            // live source, disk source, language, local draft and record identity.
-            const disk=await readServerLorebookForSave(book);
-            let saved=false;
-            for(const item of completed){
-                const entry=disk.entries[item.id];
-                if(!entry || String(entry.uid)!==item.id || !ready(item))continue;
-                const sources=getEntryTranslationSources(entry);
-                if(Object.keys(item.sources).some(k=>sources[k]!==item.sources[k]))continue;
-                const {pair,record}=item.context;
-                const metadataFields={...(record?.language===pair.translationLanguage?record.fields:{})};
-                const metadata={};
-                for(const field of item.fields)if(field!=='content' && item.results[field]?.trim()){
-                    metadata[field]=item.results[field];
-                    metadataFields[field]={source:item.sources[field],text:item.results[field]};
+    const clearProgress=()=>{if(toast)toastr.clear?.(toast);toast=null;};
+    const progress=(left=remaining)=>{
+        clearProgress();
+        toast=toastr.info(uiText("기억 번역 중 · {0}개 남음",left),slothToastTitle(),
+            {timeOut:2200,extendedTimeOut:500,preventDuplicates:false});
+        slothDebug.record('memory.translation.request',{count:++requests,total,processed:total-left});
+    };
+    try{
+        for(const {name:book,changes} of books){
+            if(!active())return;
+            const owned=[];
+            claimed.push(owned);
+            try {
+                for(const change of changes){
+                    const uid=String(change.uid),key=translationKey(book,uid);
+                    const prior=collectingTranslations.get(key);
+                    if(state.libraryBookChange?.has(book) || !/^\d+$/.test(uid) || prior?.version===change.version || (!prior && libraryEditSyncs.has(key)))continue;
+                    const entry=collectedEntry(book,uid);
+                    if(!entry)continue;
+                    const sources=getEntryTranslationSources(entry);
+                    const fields=selected.filter(field=>sources[field].trim());
+                    if(!fields.length || memorySourceVersion(sources)!==change.version)continue;
+                    const item={id:uid,key,version:change.version,sources,fields};
+                    collectingTranslations.set(key,item);
+                    libraryEditSyncs.add(key);
+                    owned.push(item);
                 }
-                if(item.results.content?.trim())saveTranslationRecord(book,item.id,item.sources.content,item.results.content,
-                    {...pair,markSynced:true,metadataFields});
-                else saveMetadataTranslations(book,item.id,pair,item.sources,metadata);
-                saved=true;
-            }
-            if(saved)await translationFiles.flushBook(book);
-        }catch(error){failures++;slothDebug.error('memory.translation.failed',error);}
-        finally{
-            for(const item of owned)if(collectingTranslations.get(item.key)===item){
-                collectingTranslations.delete(item.key);
-                libraryEditSyncs.delete(item.key);
+                if(!owned.length)continue;
+                if(!translationFiles.isBookReady(book))await translationFiles.ensureBook(book);
+                if(!active())return;
+                translationFiles.assertBookReady(book);
+                const editable=item=>{
+                    if(collectingTranslations.get(item.key)!==item)return false;
+                    const entry=collectedEntry(book,item.id);
+                    if(!entry)return false;
+                    const live=getEntryTranslationSources(entry);
+                    if(Object.keys(item.sources).some(k=>live[k]!==item.sources[k]))return false;
+                    if(currentBookName()!==book || state.bookSwitch)return true;
+                    const row=renderedEntries().find(row=>getUid(row)===item.id);
+                    const ui=row?.querySelector('.world_entry_edit')?.slbTranslationUI;
+                    return !ui || (!ui.flags.deleted && !ui.flags.translating && !ui.flags.writingSource && !ui.flags.writingTranslation &&
+                        ui.translation.value===(settings.translations[item.key]?.text??'') &&
+                        memorySourceVersion(getEntryTranslationSources(entry,ui,row))===item.version);
+                };
+                const planned=[];
+                for(const item of owned){
+                    if(!editable(item))continue;
+                    const pair=getEntryLanguagePair(book,item.id,settings),record=settings.translations[item.key];
+                    item.context={epoch,pair,record};
+                    item.sourceLanguage=pair.sourceLanguage;
+                    item.targetLanguage=pair.translationLanguage;
+                    item.fields=item.fields.filter(field=>record?.language!==pair.translationLanguage || (field==='content'
+                        ? !(record.text?.trim() && record.sourceHash===hashText(item.sources.content))
+                        : !currentMetadataTranslation(record,field,item.sources[field])));
+                    if(item.fields.length)planned.push(item);
+                }
+                const maxCombinedChars=Math.max(200,Math.min(6000,Math.floor((settings.aiOutputTokens||8192)*0.70)));
+                const groups=planLoreEntryGroups(planned,{maxItems:provider==='profile'?3:1,maxCombinedChars});
+                const ready=item=>{
+                    if(!active() || !editable(item) || item.fields.some(field=>!selectedTranslationFields(settings).includes(field)))return false;
+                    try{assertLibraryTranslationCurrent(book,item.id,item.context,null,settings);return true;}catch{return false;}
+                };
+                if(planned.length){
+                    total+=planned.length;
+                    jobs.push({book,groups,ready,maxCombinedChars,planned});
+                }
+            }catch(error){
+                total+=owned.length;
+                slothDebug.error('memory.translation.prepare.failed',error);
             }
         }
+        remaining=jobs.reduce((sum,job)=>sum+job.planned.length,0);
+        for(const {book,groups,ready,maxCombinedChars,planned} of jobs){
+            if(!active())return;
+            const after=remaining-planned.length;
+            try{
+                const completed=[];
+                for(const batch of groups){
+                    const group=batch.filter(ready);
+                    remaining-=batch.length-group.length;
+                    if(!group.length)continue;
+                    const requestFor=(item,left=remaining)=>()=>{
+                        if(!ready(item))throw new Error('Stale memory translation');
+                        progress(left);
+                    };
+                    try {
+                        if(group.length===1){
+                            const item=group[0];
+                            item.results=await translateLoreFieldsForEntry(item.sources,item.fields,item.targetLanguage,
+                                {onReview,automatic:true,onRequest:requestFor(item)});
+                        }else{
+                            const output=await translateLoreEntryGroup({
+                                items:group,targetLanguage:group[0].targetLanguage,instructions:settings.translationPrompt||'',maxCombinedChars,
+                                request:prompt=>{progress();return requestWithProfile(prompt,null,null,true);},
+                                // Keep accepted fields. Only retry missing fields in
+                                // this entry, never a rejected transport or full group.
+                                fallback:async(item,fields,pending)=>{
+                                    if(!ready(item))return {};
+                                    for(const field of fields)slothDebug.record('memory.translation.retry',{idx:Number(item.id),field});
+                                    return translateLoreFieldsForEntry(item.sources,fields,item.targetLanguage,
+                                        {onReview,automatic:true,recovery:true,onRequest:requestFor(item,remaining-group.length+pending)});
+                                },onReview,
+                                onInvalid:warning=>{
+                                    if(warning.field)slothDebug.record('memory.translation.'+warning.reason,
+                                        {idx:Number(warning.id),field:warning.field,issues:warning.issues},'warning');
+                                },
+                            });
+                            for(const item of group)item.results=output[item.id]?.results;
+                        }
+                        for(const item of group){
+                            const missing=item.fields.filter(k=>!item.results?.[k]?.trim());
+                            for(const field of missing)slothDebug.record('memory.translation.field.failed',{idx:Number(item.id),field},'warning');
+                            if(missing.length<item.fields.length){
+                                item.partial=missing.length>0;
+                                completed.push(item);
+                            }
+                        }
+                    }catch(error){slothDebug.error('memory.translation.request.failed',error);}
+                    finally{remaining-=group.length;}
+                }
+                if(!completed.some(ready))continue;
+                // One fresh read per changed book, never one per entry. Compare the
+                // live source, disk source, language, local draft and record identity.
+                const disk=await readServerLorebookForSave(book);
+                const saved=[];
+                for(const item of completed){
+                    const entry=disk.entries[item.id];
+                    if(!entry || String(entry.uid)!==item.id || !ready(item)){
+                        slothDebug.record('memory.translation.stale',{idx:Number(item.id)},'warning');
+                        continue;
+                    }
+                    const sources=getEntryTranslationSources(entry);
+                    if(Object.keys(item.sources).some(k=>sources[k]!==item.sources[k])){
+                        slothDebug.record('memory.translation.source-changed',{idx:Number(item.id)},'warning');
+                        continue;
+                    }
+                    const {pair,record}=item.context;
+                    const metadataFields={...(record?.language===pair.translationLanguage?record.fields:{})};
+                    const metadata={};
+                    for(const field of item.fields)if(field!=='content' && item.results[field]?.trim()){
+                        metadata[field]=item.results[field];
+                        metadataFields[field]={source:item.sources[field],text:item.results[field]};
+                    }
+                    if(item.results.content?.trim())saveTranslationRecord(book,item.id,item.sources.content,item.results.content,
+                        {...pair,markSynced:true,metadataFields});
+                    else saveMetadataTranslations(book,item.id,pair,item.sources,metadata);
+                    saved.push(item);
+                }
+                if(!saved.length)continue;
+                await translationFiles.flushBook(book);
+                for(const item of saved)if(item.partial)partial++;else succeeded++;
+                if(!active()||currentBookName()!==book||state.bookSwitch||state.editorUiSuspended||settings.managerMode==='native')continue;
+                const visible=new Map(renderedEntries().map(row=>[getUid(row),row]));
+                for(const item of saved){
+                    const row=visible.get(item.id);
+                    if(!row||!row.isConnected||collectingTranslations.get(item.key)!==item)continue;
+                    const live=collectedEntry(book,item.id);
+                    if(!live||memorySourceVersion(getEntryTranslationSources(live))!==item.version)continue;
+                    const ui=row.querySelector('.world_entry_edit')?.slbTranslationUI;
+                    if(ui&&item.results.content&&ui.book===book&&!ui.flags.translating&&!ui.flags.writingTranslation&&
+                        !ui.flags.writingSource&&ui.translation.value===(item.context.record?.text??'')&&
+                        ui.source.value===item.sources.content&&ui.translationLanguage===item.targetLanguage){
+                        const record=settings.translations[item.key];
+                        if(record?.text===item.results.content){
+                            ui.translation.value=record.text;
+                            ui.reflectionBaseline=getTranslationReflectionBaseline(record,ui.source.value,ui.translationLanguage);
+                            syncSourceVisibility(ui);
+                        }
+                    }
+                    syncMetadataTranslations(row);
+                    if(item.results.comment)updateNavigatorEntry(item.id,row);
+                }
+            }catch(error){slothDebug.error('memory.translation.save.failed',error);}
+            finally{remaining=after;}
+        }
+    }finally{
+        clearProgress();
+        for(const owned of claimed)for(const item of owned)if(collectingTranslations.get(item.key)===item){
+            collectingTranslations.delete(item.key);
+            libraryEditSyncs.delete(item.key);
+        }
     }
-    if((failures||reviews) && enabled()){
-        slothDebug.record('memory.translation.incomplete',{failed:failures,review:reviews},'warning');
-        const reason=failures ? uiText("번역에 실패했습니다.") :
-            uiText("AI 번역 결과는 표시하지만 일부 원문 형식·숫자를 확인해야 합니다. 원문에 반영하기 전 비교해주세요.");
-        notify(uiText("로어북 매니저")+' · '+reason,'warning',true);
-    }
+    if(!total||!active())return;
+    const failed=total-succeeded-partial;
+    const warning=failed||partial||reviews;
+    slothDebug.record(warning?'memory.translation.incomplete':'memory.translation.complete',
+        {total,succeeded,partial,failed,review:reviews,requestsCount:requests},warning?'warning':'info');
+    const result=[uiText("기억 {0}개 중 {1}개 번역 완료",total,succeeded)];
+    if(partial)result.push(uiText("일부만 저장 {0}개",partial));
+    if(failed)result.push(uiText("실패 {0}개",failed));
+    if(reviews)result.push(uiText("확인 필요 {0}건",reviews));
+    notify(result.join(' · '),warning?'warning':'success');
 }
 
 async function prepareLibraryTranslation(book, uid) {

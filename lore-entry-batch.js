@@ -97,7 +97,7 @@ export function buildLoreEntryGroupPrompt(items, { targetLanguage = 'Korean', in
     ].join('\n');
 }
 
-export function parseLoreEntryGroupResponse(answer, items, plans = null, onReview = null) {
+export function parseLoreEntryGroupResponse(answer, items, plans = null, onReview = null, onInvalid = null) {
     const parsed = readLoreResponseObject(answer,record=>Object.hasOwn(record,'entries'))?.entries;
     const mapped = {};
     const failed = {};
@@ -112,11 +112,13 @@ export function parseLoreEntryGroupResponse(answer, items, plans = null, onRevie
         const invalid = [];
         for (const field of fields) {
             if (!tagValid || typeof record[field] !== 'string' || !record[field].trim()) {
+                onInvalid?.({id,field,reason:!record?'missing-entry':!tagValid?'wrong-tag':'missing-field'});
                 invalid.push(field);
                 continue;
             }
             const {text,verification} = finalizeLoreTranslation(item.sources[field], record[field], field, plans?.[id]?.[field]);
             if (!text.trim() || needsLoreBatchRecovery(verification)) {
+                onInvalid?.({id,field,reason:'invalid-field',issues:verification.issues});
                 invalid.push(field);
                 continue;
             }
@@ -134,7 +136,7 @@ export function parseLoreEntryGroupResponse(answer, items, plans = null, onRevie
 // the existing field/entry translation pathway. No cross-entry mapping.
 export async function translateLoreEntryGroup({
     items, targetLanguage = 'Korean', instructions = '', request, fallback,
-    onWarning = () => {}, onReview = null, signal = null, maxCombinedChars = 5700,
+    onWarning = () => {}, onReview = null, onInvalid = null, signal = null, maxCombinedChars = 5700,
 } = {}) {
     if (!Array.isArray(items) || items.length < 2 || items.length > 3) throw new Error('Lore group must contain 2–3 entries');
     if (typeof request !== 'function' || typeof fallback !== 'function') throw new Error('Group translation transport missing');
@@ -152,12 +154,13 @@ export async function translateLoreEntryGroup({
         const prompt = buildLoreEntryGroupPrompt(items, { targetLanguage, instructions, plans });
         const answer = await request(prompt);
         guard();
-        parsed = parseLoreEntryGroupResponse(answer, items, plans, onReview);
+        parsed = parseLoreEntryGroupResponse(answer, items, plans, onReview, onInvalid);
     } catch (error) {
         guard();
         onWarning({ type: 'group-response', error: String(error?.message || error) });
         throw error; // no response exists to recover; do not fan out a failed transport
     }
+    let pending=ids.filter(id=>parsed.invalid[id]?.length).length;
     const output = {};
     for (const item of items) {
         guard();
@@ -168,7 +171,7 @@ export async function translateLoreEntryGroup({
         if (invalid.length) {
             onWarning({ type: 'group-item-recovery', id, fields: invalid });
             try {
-                const recovered = await fallback(item, invalid);
+                const recovered = await fallback(item, invalid, pending--);
                 guard();
                 for (const field of invalid) {
                     if (typeof recovered?.[field] !== 'string' || !recovered[field].trim()) {

@@ -4,6 +4,11 @@ import { SETTINGS_UI } from './ui-language-settings.js';
 import { LIBRARY_UI } from './ui-language-library.js';
 import { EDITOR_UI } from './ui-language-editor.js';
 const EXTRA_UI = Object.freeze({
+  "기억 번역 중 · {0}개 남음": ["Translating memories · {0} left","記憶を翻訳中 · 残り{0}件","正在翻译记忆 · 剩余 {0} 条","正在翻譯記憶 · 剩餘 {0} 則","Traduciendo recuerdos · Quedan {0}"],
+  "기억 {0}개 중 {1}개 번역 완료": ["Translated {1} of {0} memories","記憶{0}件中{1}件を翻訳しました","已翻译 {1}/{0} 条记忆","已翻譯 {1}/{0} 則記憶","Se tradujeron {1} de {0} recuerdos"],
+  "일부만 저장 {0}개": ["{0} partially saved","一部保存 {0}件","部分保存 {0} 条","部分儲存 {0} 則","{0} guardados parcialmente"],
+  "실패 {0}개": ["{0} failed","失敗 {0}件","失败 {0} 条","失敗 {0} 則","{0} con error"],
+  "확인 필요 {0}건": ["{0} to review","要確認 {0}件","需检查 {0} 项","需檢查 {0} 項","{0} por revisar"],
   "최근 원문 교체 백업": ["Latest source replacement backup", "直近の原文置換バックアップ", "最近的原文替换备份", "最近的原文取代備份", "Última copia del original reemplazado"],
   "항목 원문 복원": ["Restore entry source", "項目の原文を復元", "恢复条目原文", "還原條目原文", "Restaurar el original de la entrada"],
   "항목 {0}": ["Entry {0}", "項目 {0}", "条目 {0}", "條目 {0}", "Entrada {0}"],

@@ -78,7 +78,7 @@ export function parseLoreFieldBatchResponse(answer, sources, fields, plans=null,
 // translated again, and there is no path to put content in another field.
 export async function translateLoreFieldsBatch({
     sources, fields,targetLanguage='ko',instructions='',request,fallback,
-    onWarning=null,onReview=null,maxCombinedChars=9500,signal=null,
+    onWarning=null,onReview=null,recoverInvalid=true,maxCombinedChars=9500,signal=null,
 }={}) {
     if(typeof request!=='function'||typeof fallback!=='function'){
         throw new TypeError('AI batch requires request and field-specific fallback functions');
@@ -131,7 +131,7 @@ export async function translateLoreFieldsBatch({
         onWarning?.({kind:'batch-field',field,reason:parsed.reason});
         // A failed fallback must not discard other paid translations.
         // Save routines receive only the successful associated fields.
-        await single(field);
+        if(recoverInvalid)await single(field);
     }
     return finish();
 }

@@ -130,8 +130,7 @@ function numericLines(value) {
             return [...dates,...values].sort();
         });
 }
-function sameLoreNumbers(source,output) {
-    const a=numericLines(source),b=numericLines(output);
+function sameLoreNumbers(a,b) {
     // Word order can change across languages. Preserve exact numeric values
     // and multiplicity within a line; never move them between aligned lines.
     // When line structure differs, report that independently and still check
@@ -178,8 +177,8 @@ function unmatchedValues(left,right){
     for(const value of left){const index=remaining.indexOf(value);if(index>=0)remaining.splice(index,1);else missing.push(value);}
     return [missing,remaining];
 }
-export function readingNumberDifferences(source,output){
-    const [missing,extra]=unmatchedValues(numericLines(source).flat(),numericLines(output).flat());
+export function readingNumberDifferences(source,output,left=numericLines(source),right=numericLines(output)){
+    const [missing,extra]=unmatchedValues(left.flat(),right.flat());
     const [stillMissing]=unmatchedValues(missing,spelledNumberValues(output));
     const [stillExtra]=unmatchedValues(extra,spelledNumberValues(source));
     return {missing:stillMissing,extra:stillExtra};
@@ -438,6 +437,42 @@ function restoreLoreEllipses(source,response){
     return result+response.slice(cursor);
 }
 
+// Restore only positions with a stable identity. Prose can reorder numbers,
+// and a number in a macro, URL or code block belongs to that literal.
+function restoreLoreIdentifiers(source,text,field){
+    if(!/\d/.test(source))return text;
+    if(field==='comment'){
+        const prefix=/^(\s*(?:#\s*)?\d{1,8}\s*(?:[-–—|:]\s+|[.)]\s+))/u;
+        const original=source.match(prefix);
+        if(original&&text.trim()&&!/^[\s\d]*$/.test(text)){
+            if(prefix.test(text))text=text.replace(prefix,()=>original[0]);
+            else if(/^\s*#?0\d{2,}/.test(original[0])&&/^\s*\p{L}/u.test(text))text=original[0]+text.trimStart();
+        }
+    }
+    if(!/[#＃]|\d{4}[-./]\d/.test(source))return text;
+    const lines=source.split(/\r\n|\n|\r/),parts=text.split(/(\r\n|\n|\r)/);
+    if(parts.length!==2*lines.length-1)return text;
+    if(literalSpans(source).some(x=>/[\n\r]/.test(source.slice(x.start,x.end)))||
+        literalSpans(text).some(x=>/[\n\r]/.test(text.slice(x.start,x.end))))return text;
+    for(let i=0;i<lines.length;i++){
+        const a=lines[i],b=parts[i*2];
+        if(literalSpans(a).length||literalSpans(b).length)continue;
+        // A single labelled ISO timestamp or single #ID; never substitute by
+        // index when a line has multiple candidates.
+        const stamp=/(?:^|[:：])\s*\**\s*(\d{4}[-./]\d{1,2}[-./]\d{1,2})(?=\s|$)/gu;
+        const hash=/(?:^|[\s(,])([#＃]\d+)(?![\d./-])/gu;
+        for(const re of [stamp,hash]){
+            const left=[...a.matchAll(re)],right=[...b.matchAll(re)];
+            if(left.length!==1||right.length!==1||left[0][1]===right[0][1])continue;
+            if([...a.matchAll(LORE_NUMBER_PATTERN)].length!==1||[...b.matchAll(LORE_NUMBER_PATTERN)].length!==1)continue;
+            const at=right[0].index+right[0][0].length-right[0][1].length;
+            parts[i*2]=b.slice(0,at)+left[0][1]+b.slice(at+right[0][1].length);
+            break;
+        }
+    }
+    return parts.join('');
+}
+
 export function finalizeLoreTranslation(source,response,field='content',plan=prepareLoreTranslation(source,field)){
     const original=String(source??'');
     const restored=restoreLoreAnchors(response,plan);
@@ -449,6 +484,7 @@ export function finalizeLoreTranslation(source,response,field='content',plan=pre
     text=restoreLoreBoundaryWhitespace(original,text);
     text=restoreLoreLineLayout(original,text);
     text=restoreLoreEllipses(original,text);
+    text=restoreLoreIdentifiers(original,text,field);
     // Fullwidth list/title delimiters are a typography choice. Convert only
     // when the number of separators matches the original field.
     const separators=field==='comment'?[['｜','|']]:['key','keysecondary'].includes(field)?[['，',','],['；',';']]:[];
@@ -462,7 +498,8 @@ export function finalizeLoreTranslation(source,response,field='content',plan=pre
         verification.issues.push('protected-anchors');
         verification.ok=false;
     }
-    if (!verification.ok) typeof slothDebug !== "undefined" && slothDebug.record('translation.verify.repair-needed', {field, issues:verification.issues}, 'info');
+    const actionable=verification.ok?[]:loreReadingIssues(original,text,verification);
+    if (actionable.length) typeof slothDebug !== "undefined" && slothDebug.record('translation.verify.repair-needed', {field, issues:actionable}, 'info');
     else if (text !== String(response??'')) typeof slothDebug !== "undefined" && slothDebug.record('translation.format.restored',{field, sourceLength:original.length});
     return {text,verification};
 }
@@ -473,7 +510,13 @@ export function checkLoreTranslation(source,output,field='content'){
     if(LORE_OUTPUT_WRAPPER.test(text.trim()) && !LORE_OUTPUT_WRAPPER.test(original.trim()))issues.push('output-wrapper');
     const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
     if(!same(immutableTokens(original),immutableTokens(text)))issues.push('protected-tokens');
-    if(!sameLoreNumbers(original,text))issues.push('numbers');
+    const left=numericLines(original),right=numericLines(text);
+    if(!sameLoreNumbers(left,right)){
+        const {missing,extra}=readingNumberDifferences(original,text,left,right);
+        // A digit expressed as a localized number word is still the same value.
+        const sameInventory=JSON.stringify(left.flat().sort())===JSON.stringify(right.flat().sort());
+        if(missing.length||extra.length||sameInventory)issues.push('numbers');
+    }
     if(/[\p{L}]/u.test(outsideLiterals(original))&&!/[\p{L}]/u.test(outsideLiterals(text)))issues.push('missing-text');
     if(!same(punctuation(original),punctuation(text)))issues.push('punctuation');
     if(!same(lineMarkers(original),lineMarkers(text)))issues.push('line-structure');
@@ -600,7 +643,7 @@ function rememberInterruptedTranslation(key, output) {
 export async function translateLoreWithValidation({
     source,targetLanguage='ko',field='content',reference='',
     additionalInstructions='',protectedRules='',maxChars=10000,
-    request,onProgress=null,onWarning=null,resumeScope=null,requireVerified=false,
+    request,onProgress=null,onWarning=null,resumeScope=null,requireVerified=false,requireStructure=false,
 }={}){
     if(typeof request!=='function')throw new TypeError('Translation request callback missing');
     const original=String(source??'');
@@ -642,11 +685,11 @@ export async function translateLoreWithValidation({
             }
         }
         if(!verification.ok){
-            if(typeof slothDebug !== "undefined") slothDebug.record('translation.verify.review', {field:kind,issues:verification.issues});
-            if(requireVerified||verification.issues.includes('protected-anchors')){
+            const issues=loreReadingIssues(chunk,candidate,verification);
+            if(issues.length&&typeof slothDebug !== "undefined") slothDebug.record('translation.verify.review', {field:kind,issues});
+            if(requireVerified||verification.issues.includes('protected-anchors')||(requireStructure&&needsLoreBatchRecovery(verification))){
                 throw new Error('번역 형식 또는 숫자를 확인할 수 없어 적용하지 않았습니다. ('+verification.issues.join(', ')+')');
             }
-            const issues=loreReadingIssues(chunk,candidate,verification);
             if(issues.length)onWarning?.({field:kind,issues,index:i,source:chunk,candidate});
         }
         output.push(candidate);
