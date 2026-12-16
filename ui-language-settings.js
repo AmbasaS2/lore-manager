@@ -107,12 +107,12 @@ export const SETTINGS_UI = Object.freeze({
     "觸發關鍵字",
     "Palabras clave de activación"
   ],
-  "제목·키워드는 읽기용으로 번역되며 실제 발동 설정은 바뀌지 않습니다.": [
-    "Title and keyword translations are for reading only. Actual activation settings are unchanged.",
-    "タイトルとキーワードの翻訳は閲覧用です。実際の発動設定は変わりません。",
-    "标题与关键词翻译仅供阅读，不改变实际触发设置。",
-    "標題與關鍵字翻譯僅供閱讀，不改變實際觸發設定。",
-    "Las traducciones de títulos y palabras clave son solo para lectura. No cambian la activación real."
+  "제목과 호출 키워드 번역은 읽기용이며 발동 설정은 그대로입니다. 메모리북 연동 시 원문과 번역 언어가 일치하는 미리보기를 재사용하고 체크한 항목 중 빠진 것만 번역합니다.": [
+    "Title and keyword translations are for reading only. Actual activation settings are unchanged. With Memory Books linked, matching previews are reused and only missing selected fields are translated.",
+    "タイトルとキーワードの翻訳は閲覧用です。実際の発動設定は変わりません。 Memory Books 連携時は一致するプレビューを再利用し、選択した項目の未翻訳分だけを翻訳します。",
+    "标题与关键词翻译仅供阅读，不改变实际触发设置。 关联 Memory Books 后会复用匹配的预览，仅翻译所选项目中缺失的部分。",
+    "標題與關鍵字翻譯僅供閱讀，不改變實際觸發設定。 連結 Memory Books 後會重用相符的預覽，僅翻譯所選項目中缺少的部分。",
+    "Las traducciones de títulos y palabras clave son solo para lectura. No cambian la activación real. Con Memory Books vinculado, se reutilizan las vistas previas coincidentes y solo se traducen los campos seleccionados que falten."
   ],
   "번역본이 있으면 원문 대신 번역본 표시": [
     "Show saved translation instead of the original",
