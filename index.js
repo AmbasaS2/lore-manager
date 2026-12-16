@@ -32,7 +32,7 @@ import { createVerifiedWorldSaver, sameLorebook } from './verified-world-save.js
 import { selectedNativeWorld, rebindNativeWorldAfterWrite } from './native-editor-sync.js';
 import { createTranslationFallbackLookup } from './translation-lookup.js';
 import { createLoreTranslationStorage } from './translation-storage.js';
-import { translateLoreWithValidation } from './lore-translation.js';
+import { translateLoreWithValidation, finalizeLoreTranslation, needsLoreBatchRecovery, loreReadingIssues } from './lore-translation.js';
 import { translateLoreFieldsBatch } from './lore-translation-batch.js';
 import { planLoreEntryGroups, translateLoreEntryGroup } from './lore-entry-batch.js';
 import { compactNativeSort, enableNativeEntryDrag } from './native-controls.js';
@@ -10873,17 +10873,35 @@ function collectedEntry(book,uid) {
     const entry=data?.entries?.[uid];
     return String(entry?.uid)===uid ? entry : null;
 }
+// The collection dialog translates title/body only. Require the reviewed
+// source and actual target locale, even when the change version matches.
+function reuseMemoryPreview(item,onReview) {
+    const preview=item.preview;
+    if(!preview?.fields||typeof preview.locale!=='string'||!preview.locale.trim())return {};
+    const locale=preview.locale.replaceAll('_','-');
+    const code=/^zh-(hant|tw|hk|mo)(-|$)/i.test(locale)?'zh-TW':
+        /^zh(-|$)/i.test(locale)?'zh-CN':locale;
+    const language=normalizeLoreLanguage(code)||normalizeLoreLanguage(code.split('-')[0]);
+    if(!language||language!==normalizeLoreLanguage(item.targetLanguage))return {};
+    const results={};
+    for(const field of item.requested){
+        if(field!=='comment'&&field!=='content')continue;
+        const value=preview.fields[field],source=item.sources[field];
+        if(!value||value.source!==source||typeof value.text!=='string'||!value.text.trim())continue;
+        const {text,verification}=finalizeLoreTranslation(source,value.text,field);
+        if(!text.trim()||needsLoreBatchRecovery(verification))continue;
+        if(!verification.ok&&loreReadingIssues(source,text,verification).length)onReview();
+        results[field]=text;
+    }
+    return results;
+}
+
 async function translateCollectedMemories(books) {
     const enabled=()=>globalThis.STMBSlothBudget?.enabled?.('translateCollected')===true &&
         !state.translationBlocked && !state.extensionStopping && !state.extensionDataCleaning;
     if(!enabled() || !Array.isArray(books) || !books.length)return;
     const settings=getSettings(),selected=selectedTranslationFields(settings),epoch=state.translationEpoch;
     if(!selected.length)return;
-    if(!canTranslate()){
-        slothDebug.record('memory.translation.configuration.failed',null,'warning');
-        notify(uiText("확장 탭에서 번역 방식과 연결 프로필을 먼저 설정해주세요."),'warning');
-        return;
-    }
     const provider=settings.translationProvider, profile=settings.profileId;
     const active=()=>enabled() && state.translationEpoch===epoch && !state.bulkTranslation &&
         extension_settings[EXTENSION_NAME]===settings && settings.translationProvider===provider && settings.profileId===profile;
@@ -10914,7 +10932,7 @@ async function translateCollectedMemories(books) {
                     const sources=getEntryTranslationSources(entry);
                     const fields=selected.filter(field=>sources[field].trim());
                     if(!fields.length || memorySourceVersion(sources)!==change.version)continue;
-                    const item={id:uid,key,version:change.version,sources,fields};
+                    const item={id:uid,key,version:change.version,sources,fields,preview:change.preview};
                     collectingTranslations.set(key,item);
                     libraryEditSyncs.add(key);
                     owned.push(item);
@@ -10946,30 +10964,41 @@ async function translateCollectedMemories(books) {
                     item.fields=item.fields.filter(field=>record?.language!==pair.translationLanguage || (field==='content'
                         ? !(record.text?.trim() && record.sourceHash===hashText(item.sources.content))
                         : !currentMetadataTranslation(record,field,item.sources[field])));
-                    if(item.fields.length)planned.push(item);
+                    if(!item.fields.length)continue;
+                    item.requested=item.fields;
+                    item.results=reuseMemoryPreview(item,onReview);
+                    item.fields=item.requested.filter(field=>!item.results[field]);
+                    planned.push(item);
                 }
                 const maxCombinedChars=Math.max(200,Math.min(6000,Math.floor((settings.aiOutputTokens||8192)*0.70)));
-                const groups=planLoreEntryGroups(planned,{maxItems:provider==='profile'?3:1,maxCombinedChars});
+                const missing=planned.filter(item=>item.fields.length);
+                const groups=planLoreEntryGroups(missing,{maxItems:provider==='profile'?3:1,maxCombinedChars});
                 const ready=item=>{
-                    if(!active() || !editable(item) || item.fields.some(field=>!selectedTranslationFields(settings).includes(field)))return false;
+                    if(!active() || !editable(item) || item.requested.some(field=>!selectedTranslationFields(settings).includes(field)))return false;
                     try{assertLibraryTranslationCurrent(book,item.id,item.context,null,settings);return true;}catch{return false;}
                 };
                 if(planned.length){
                     total+=planned.length;
-                    jobs.push({book,groups,ready,maxCombinedChars,planned});
+                    jobs.push({book,groups,ready,maxCombinedChars,planned,pending:missing.length});
                 }
             }catch(error){
                 total+=owned.length;
                 slothDebug.error('memory.translation.prepare.failed',error);
             }
         }
-        remaining=jobs.reduce((sum,job)=>sum+job.planned.length,0);
-        for(const {book,groups,ready,maxCombinedChars,planned} of jobs){
+        remaining=jobs.reduce((sum,job)=>sum+job.pending,0);
+        const available=!remaining||canTranslate();
+        if(!available){
+            slothDebug.record('memory.translation.configuration.failed',null,'warning');
+            notify(uiText("확장 탭에서 번역 방식과 연결 프로필을 먼저 설정해주세요."),'warning');
+        }
+        for(const {book,groups,ready,maxCombinedChars,planned,pending} of jobs){
             if(!active())return;
-            const after=remaining-planned.length;
+            const after=remaining-pending;
             try{
                 const completed=[];
                 for(const batch of groups){
+                    if(!available)break;
                     const group=batch.filter(ready);
                     remaining-=batch.length-group.length;
                     if(!group.length)continue;
@@ -10980,8 +11009,8 @@ async function translateCollectedMemories(books) {
                     try {
                         if(group.length===1){
                             const item=group[0];
-                            item.results=await translateLoreFieldsForEntry(item.sources,item.fields,item.targetLanguage,
-                                {onReview,automatic:true,onRequest:requestFor(item)});
+                            Object.assign(item.results,await translateLoreFieldsForEntry(item.sources,item.fields,item.targetLanguage,
+                                {onReview,automatic:true,onRequest:requestFor(item)}));
                         }else{
                             const output=await translateLoreEntryGroup({
                                 items:group,targetLanguage:group[0].targetLanguage,instructions:settings.translationPrompt||'',maxCombinedChars,
@@ -10999,18 +11028,19 @@ async function translateCollectedMemories(books) {
                                         {idx:Number(warning.id),field:warning.field,issues:warning.issues},'warning');
                                 },
                             });
-                            for(const item of group)item.results=output[item.id]?.results;
-                        }
-                        for(const item of group){
-                            const missing=item.fields.filter(k=>!item.results?.[k]?.trim());
-                            for(const field of missing)slothDebug.record('memory.translation.field.failed',{idx:Number(item.id),field},'warning');
-                            if(missing.length<item.fields.length){
-                                item.partial=missing.length>0;
-                                completed.push(item);
-                            }
+                            for(const item of group)Object.assign(item.results,output[item.id]?.results);
                         }
                     }catch(error){slothDebug.error('memory.translation.request.failed',error);}
                     finally{remaining-=group.length;}
+                }
+                // A failed keyword request must never discard the preview.
+                for(const item of planned){
+                    const missing=item.requested.filter(k=>!item.results[k]?.trim());
+                    for(const field of missing)slothDebug.record('memory.translation.field.failed',{idx:Number(item.id),field},'warning');
+                    if(missing.length<item.requested.length){
+                        item.partial=missing.length>0;
+                        completed.push(item);
+                    }
                 }
                 if(!completed.some(ready))continue;
                 // One fresh read per changed book, never one per entry. Compare the
@@ -11031,7 +11061,7 @@ async function translateCollectedMemories(books) {
                     const {pair,record}=item.context;
                     const metadataFields={...(record?.language===pair.translationLanguage?record.fields:{})};
                     const metadata={};
-                    for(const field of item.fields)if(field!=='content' && item.results[field]?.trim()){
+                    for(const field of item.requested)if(field!=='content' && item.results[field]?.trim()){
                         metadata[field]=item.results[field];
                         metadataFields[field]={source:item.sources[field],text:item.results[field]};
                     }
