@@ -464,6 +464,7 @@ export function createStandaloneLibrary({
     let injectionPicker = null;
     let injectionSaving = false;
     let readerToolsScroller = null;
+    let readerToolsScrollTop = 0;
     let confirmation = null;
     let appearanceSaving = false;
     let minimized = false;
@@ -1380,12 +1381,17 @@ export function createStandaloneLibrary({
     function onCoverPointerEnd(event) {
         if (coverLongPressPointer?.id === event.pointerId) cancelCoverLongPress();
     }
+    function onReaderToolsScroll() {
+        // A scroll that positioned the trigger may dispatch after the click.
+        // Keep the menu open unless the viewport actually moved since opening.
+        if (readerToolsScroller && readerToolsScroller.scrollTop !== readerToolsScrollTop) closeReaderTools();
+    }
     function closeReaderTools() {
         closeInjectionPicker();
         for (const layer of readerToolsLayers) layer.classList.remove('is-reader-tools-open');
         readerToolsLayers = [];
         if (readerToolsScroller) {
-            readerToolsScroller.removeEventListener('scroll', closeReaderTools);
+            readerToolsScroller.removeEventListener('scroll', onReaderToolsScroll);
             readerToolsScroller = null;
         }
         activeToolsUid = null;
@@ -1428,10 +1434,11 @@ export function createStandaloneLibrary({
         menu.style.top = (y - origin.top) + 'px';
         menu.style.bottom = 'auto';
         if (readerToolsScroller !== screen) {
-            readerToolsScroller?.removeEventListener('scroll', closeReaderTools);
+            readerToolsScroller?.removeEventListener('scroll', onReaderToolsScroll);
             readerToolsScroller = screen;
-            screen.addEventListener('scroll', closeReaderTools, { passive: true });
+            screen.addEventListener('scroll', onReaderToolsScroll, { passive: true });
         }
+        readerToolsScrollTop = screen.scrollTop;
     }
     function toggleReaderTools(uid, trigger) {
         if (!isOpen()) return;
