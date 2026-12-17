@@ -79,7 +79,7 @@ test('one-line header at minimum width, book settings in the disclosure, and enc
         for(const width of [280,320,490]){
             const page=await browser.newPage({viewport:{width,height:760}});
             await page.setContent('<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><body></body>');
-            await page.addStyleTag({content:css}); await page.addScriptTag({content:script});
+            await page.addStyleTag({content:css+'\n.fa-ellipsis::before { content: "•••"; display: inline-block; width:12px; }'}); await page.addScriptTag({content:script});
             for(const theme of ['mac','blackberry','ebook','antique']){
                 await page.evaluate(theme=>{
                     window.fixture?.close();
@@ -109,6 +109,8 @@ test('one-line header at minimum width, book settings in the disclosure, and enc
                 assert.equal(await panel.isVisible(),false,msg);
                 assert.equal(await type.isVisible(),false,msg);
                 assert.equal(await view.isVisible(),false,msg);
+                assert.equal(await page.locator('.slb-library-entry-stepper > span').textContent(),'1 / 12',msg);
+                assert.equal(await page.locator('.slb-library-diary-page-number,.slb-library-diary-pager > span').count(),0,msg);
                 const geo=await header.evaluate(el=>{
                     const h=el.getBoundingClientRect();
                     const nodes=[...el.querySelectorAll(':scope > button, :scope > strong, :scope > .slb-library-reader-book-tags summary, :scope > .slb-library-nav-tools > button, :scope > .slb-library-nav-tools > .slb-library-reader-search-anchor')];
@@ -121,11 +123,12 @@ test('one-line header at minimum width, book settings in the disclosure, and enc
                 const readIconStyle=loc=>loc.evaluate(el=>{
                     const st=getComputedStyle(el),b=el.getBoundingClientRect(),i=el.querySelector('i').getBoundingClientRect();
                     return {background:st.backgroundColor,border:st.borderTopWidth,shadow:st.boxShadow,color:st.color,
-                        x:b.x,y:b.y,w:b.width,h:b.height,iconMid:i.top+i.height/2};
+                        x:b.x,y:b.y,w:b.width,h:b.height,iconMid:i.top+i.height/2,iconMidX:i.left+i.width/2};
                 });
                 const plain=st=>st.background==='rgba(0, 0, 0, 0)'&&st.border==='0px'&&st.shadow==='none';
                 const closedMenu=await readIconStyle(menu);
                 assert.ok(plain(closedMenu)&&closedMenu.w>=24&&closedMenu.h>=24,msg+JSON.stringify(closedMenu));
+                assert.ok(Math.abs(closedMenu.iconMidX-(closedMenu.x+closedMenu.w/2))<=.5,msg+JSON.stringify(closedMenu));
                 assert.equal(await lang.getAttribute('aria-pressed'),'true',msg);
                 const translated=await readIconStyle(lang);
                 assert.ok(plain(translated)&&translated.w===30&&translated.h>=24,msg+JSON.stringify(translated));
@@ -146,6 +149,7 @@ test('one-line header at minimum width, book settings in the disclosure, and enc
                 await panel.waitFor();
                 const openMenu=await readIconStyle(menu);
                 assert.ok(plain(openMenu)&&openMenu.color!==closedMenu.color,msg);
+                assert.ok(Math.abs(openMenu.iconMidX-(openMenu.x+openMenu.w/2))<=.5,msg+JSON.stringify(openMenu));
                 assert.deepEqual([openMenu.x,openMenu.y,openMenu.w,openMenu.h],[closedMenu.x,closedMenu.y,closedMenu.w,closedMenu.h],msg);
                 const titleBox=await header.locator('.slb-library-reader-book-title').boundingBox();
                 assert.ok(Math.abs(openMenu.iconMid-(titleBox.y+titleBox.height/2))<=1,msg);

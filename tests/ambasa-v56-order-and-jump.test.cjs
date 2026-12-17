@@ -127,14 +127,14 @@ test('reverse order shows most recent memory entry in BOTH the TOC and journal r
             await f.setOrder('reverse');
             assert.equal(f.state.order, 'reverse');
             assert.equal(f.q('.slb-library-diary-page').dataset.uid, '239');
-            assert.equal(f.q('.slb-library-diary-page-number').textContent, '240 / 240');
+            assert.equal(f.q('.slb-library-diary-page').getAttribute('aria-label'), '기록 240 / 240');
             assert.deepEqual(f.all('.slb-library-diary-toc .slb-library-index-initial')
                 .map(x => x.textContent), ['240', '239', '238', '237', '236']);
             assert.equal(f.q('.slb-library-diary-toc .slb-library-list-pages .slb-library-page-jump').textContent,
                 '1 / 48');
             f.click('[data-action="diary-next"]');
             assert.equal(f.q('.slb-library-diary-page').dataset.uid, '238');
-            assert.equal(f.q('.slb-library-diary-page-number').textContent, '239 / 240');
+            assert.equal(f.q('.slb-library-diary-page').getAttribute('aria-label'), '기록 239 / 240');
             assert.equal(f.stats.orderSaves, 1);
             assert.deepEqual([f.stats.loads, f.stats.translationReads, f.stats.writes], [1, 1, 0]);
             assert.equal(JSON.stringify(f.entries), f.original, 'WorldInfo entries untouched');

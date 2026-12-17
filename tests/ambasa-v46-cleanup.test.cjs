@@ -76,7 +76,9 @@ test('narrow antique diary really builds one full page and advances one record',
  try{
   await f.load();
   assert.deepEqual(f.qa('.slb-library-diary-page').map(e=>e.dataset.uid),['0']);
-  assert.equal(f.q('.slb-library-diary-pager span').textContent,'01–01 / 24');
+  assert.equal(f.q('.slb-library-diary-pager span'),null);
+  assert.equal(f.q('.slb-library-diary-page-number'),null);
+  assert.equal(f.q('.slb-library-entry-stepper span').textContent,'1 / 24');
   f.click('[data-action="diary-next"]');
   assert.deepEqual(f.qa('.slb-library-diary-page').map(e=>e.dataset.uid),['1']);
   assert.equal(f.q('#slb-library-diary-select'),null);

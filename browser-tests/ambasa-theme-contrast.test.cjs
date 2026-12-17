@@ -84,7 +84,7 @@ test('four shelf themes and every reader use legible theme colors and the same s
                     await page.waitForFunction(()=>document.querySelector('.slb-library-heading-star')?.getAttribute('aria-pressed')==='false');
                     if(type==='people'||(type==='general'&&['ebook','antique'].includes(theme))) await page.locator('[data-action="entry"]').first().click();
                     await page.waitForSelector('.slb-library-detail');
-                    for(const selector of ['.slb-library-language-mark','.slb-library-keyword-chip','.slb-library-diary-page-number','[data-action="catalog-back"]']){
+                    for(const selector of ['.slb-library-language-mark','.slb-library-keyword-chip','.slb-library-entry-stepper > span','[data-action="catalog-back"]']){
                         const target=page.locator(selector).first();
                         if(await target.isVisible())assert.ok(await contrast(target)>=4.5,label+' '+selector+' '+await contrast(target));
                     }

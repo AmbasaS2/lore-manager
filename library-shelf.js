@@ -4019,7 +4019,8 @@ export function createStandaloneLibrary({
         }
         prev.disabled = index <= 0;
         next.disabled = index + step >= total;
-        const position = step > 1 ? (index + 1) + '–' + Math.min(index + step, total) : String(index + 1);
+        const end = Math.min(index + step, total);
+        const position = end > index + 1 ? (index + 1) + '–' + end : String(index + 1);
         const caption = type === 'general'
             ? position.padStart(2, '0') + ' / ' + String(total).padStart(2, '0')
             : position + ' / ' + total;
@@ -4664,16 +4665,16 @@ export function createStandaloneLibrary({
         }
         const journal = element(doc, 'div', 'slb-library-journal');
         diaryPageCount = numberOfPages;
-        for (const [offset, entry] of found.slice(diaryIndex, diaryIndex + numberOfPages).entries()) {
+        for (const entry of found.slice(diaryIndex, diaryIndex + numberOfPages)) {
             const page = element(doc, 'article', 'slb-library-diary-page');
             page.dataset.uid = String(entry.uid);
+            page.setAttribute('aria-label', uiText("기록 ") +
+                String(originalEntryNumber(entry)).padStart(2, '0') + ' / ' + String(entries.length).padStart(2, '0'));
             const head = element(doc, 'header', 'slb-library-diary-heading');
             const date = dateLabel(entry.comment);
             if (date) head.append(element(doc, 'span', 'slb-library-diary-date', date));
             head.append(entryTitle('h3', entry), createReaderTools(entry));
             page.append(head, renderDetail(entry, 'memory'));
-            page.append(element(doc, 'small', 'slb-library-diary-page-number',
-                String(originalEntryNumber(entry)).padStart(2, '0') + ' / ' + String(entries.length).padStart(2, '0')));
             journal.append(page);
         }
         body.append(journal);
@@ -4691,10 +4692,9 @@ export function createStandaloneLibrary({
             [first, uiText("첫 일기 페이지")], [previous, uiText("이전 일기 페이지")],
             [next, uiText("다음 일기 페이지")], [last, uiText("마지막 일기 페이지")],
         ]) control.setAttribute('aria-label', caption);
-        pager.append(first, previous, element(doc, 'span', '',
-            String(originalEntryNumber(found[diaryIndex])).padStart(2, '0') + '–'
-            + String(originalEntryNumber(found[Math.min(found.length - 1, diaryIndex + numberOfPages - 1)])).padStart(2, '0')
-            + ' / ' + String(entries.length).padStart(2, '0')), next, last);
+        // The TOC stepper already displays the reading position. Keep only
+        // the four navigation actions here for readers of long entries.
+        pager.append(first, previous, next, last);
         body.append(pager);
     }
     function renderIndex(body, found, type) {

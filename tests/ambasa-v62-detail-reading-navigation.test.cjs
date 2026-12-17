@@ -85,6 +85,9 @@ test('journal single/two-page reading keeps original spread size and four-arrow 
             await f.load();
             const step = width < 710 ? 1 : 2;
             assert.equal(f.all('.slb-library-diary-page').length, step);
+            assert.equal(f.q('.slb-library-entry-stepper > span').textContent, (step===2?'1–2':'1')+' / 24');
+            assert.equal(f.q('.slb-library-diary-pager > span'),null);
+            assert.equal(f.all('.slb-library-diary-page-number').length,0);
             assert.deepEqual(['first','prev','next','last'].map(k =>
                 f.q('[data-action="diary-'+k+'"]').textContent), ['«','‹','›','»']);
             assert.equal(f.q('[data-action="diary-first"]').disabled, true);
@@ -102,6 +105,24 @@ test('journal single/two-page reading keeps original spread size and four-arrow 
             assert.equal(f.stats.writes, 0);
         } finally { f.dom.window.close(); }
     }
+});
+
+test('odd last journal spread shows one position, including after arrow navigation', async () => {
+    const f = await fixture({ kind: 'memory', theme: 'antique', width: 910, n: 141 });
+    try {
+        await f.load();
+        f.click('[data-action="diary-last"]');
+        assert.equal(f.all('.slb-library-diary-page').length, 1);
+        assert.equal(f.q('.slb-library-diary-page').dataset.uid, '140');
+        assert.equal(f.q('.slb-library-entry-stepper > span').textContent, '141 / 141');
+        assert.equal(f.q('.slb-library-diary-pager > span,.slb-library-diary-page-number'), null);
+        f.click('.slb-library-diary-pager [data-action="diary-prev"]');
+        assert.equal(f.q('.slb-library-entry-stepper > span').textContent, '139–140 / 141');
+        f.click('.slb-library-entry-stepper [data-action="reader-entry-next"]');
+        assert.equal(f.q('.slb-library-entry-stepper > span').textContent, '141 / 141');
+        assert.equal(f.stats.reads, 1);
+        assert.equal(f.stats.writes, 0);
+    } finally { f.dom.window.close(); }
 });
 
 test('reverse journal begins with latest source record; last jumps to oldest without editing data', async () => {
