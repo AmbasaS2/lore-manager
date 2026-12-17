@@ -23,7 +23,7 @@ function data(count = 3) {
     }
     return { entries };
 }
-function fixture({ count = 3, linked = new Set(['Memory Peter', 'Cody Core']), type = 'general', translate = true, autoOnOpen = false, memoryView = 'page' } = {}) {
+function fixture({ count = 3, linked = new Set(['Memory Peter', 'Cody Core']), type = 'general', translate = true, autoOnOpen = false, memoryView = 'page', getEntryTokenCount = null } = {}) {
     const dom = new JSDOM('<html><head></head><body><div id="WorldInfo"><div id="world_popup_entries_list"></div></div></body></html>',
         { runScripts: 'outside-only', pretendToBeVisual: true });
     const w = dom.window;
@@ -43,6 +43,7 @@ function fixture({ count = 3, linked = new Set(['Memory Peter', 'Cody Core']), t
             const { createStandaloneLibrary } = await production();
             lib = createStandaloneLibrary({
                 document: w.document,
+                getEntryTokenCount,
                 listBooks: () => books,
                 linkedBooks: () => linked,
                 loadBook: async name => {
@@ -716,4 +717,38 @@ test('independent memory timeline auto-translates only expanded record and exter
     assert.deepEqual(f.calls.auto,[['Memory Peter',1],['Cody Core',3]]);
     assert.match(f.w.document.querySelector('.slb-library-prose').textContent,/자동 번역 3/);
  }finally{f.dom.window.close();}
+});
+
+test('dialogue highlights preserve original text, emphasis, code and links', async () => {
+    const {highlightLibraryDialogue} = await production();
+    const dom = new JSDOM('<div id="body"><p>“Hello <em>world</em>!” and "again". <code>"code"</code> <a href="#">"link"</a></p><p>Unmatched " opening</p><p>different paragraph"</p></div>');
+    try {
+        const body = dom.window.document.querySelector('#body');
+        const before = body.textContent;
+        highlightLibraryDialogue(body);
+        assert.equal(body.textContent, before);
+        assert.deepEqual([...body.querySelectorAll('.slb-library-dialogue')].map(n=>n.textContent), ['“Hello ', 'world', '!”', '"again"']);
+        assert.equal(body.querySelector('code .slb-library-dialogue'), null);
+        assert.equal(body.querySelector('a .slb-library-dialogue'), null);
+        assert.equal(body.querySelector('em').textContent, 'world');
+    } finally { dom.window.close(); }
+});
+
+test('reader shows source token count and real UID only for mounted details', async () => {
+    const calls = [];
+    const f = fixture({count:240, type:'memory', memoryView:'timeline',
+        getEntryTokenCount: async (book, entry) => { calls.push([book,entry.uid,entry.content]); return 168; }});
+    const settle = () => new Promise(resolve=>setTimeout(resolve,35));
+    try {
+        const lib = await f.build(); lib.open(); await f.load(); await settle();
+        assert.equal(calls.length,0,'collapsed timeline does not tokenize 240 entries');
+        f.click('[data-action="memory-toggle-full"][data-uid="0"]'); await settle();
+        const detail=f.w.document.querySelector('.slb-library-detail[data-uid="0"]');
+        assert.equal(detail.lastElementChild.textContent,'토큰 168 · UID 0');
+        assert.deepEqual(calls,[['Memory Peter',0,f.entriesByBook['Memory Peter'].entries[0].content]]);
+        assert.equal(detail.querySelector('.slb-library-reading').dataset.readView,'translated');
+        f.click('[data-action="memory-toggle-full"][data-uid="0"]');
+        assert.equal(f.w.document.querySelector('.slb-library-entry-meta'),null);
+        assert.equal(calls.length,1);
+    } finally {f.dom.window.close();}
 });

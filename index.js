@@ -9044,6 +9044,20 @@ function getBookTokenCache(book) {
     return state.tokenCache.get(book);
 }
 
+async function getLibraryEntryTokenCount(book, entry) {
+    const content = String(entry.content ?? ''), uid = String(entry.uid);
+    const cache = getBookTokenCache(book), hash = hashEntryContent(entry);
+    const previous = cache.get(uid);
+    if (previous?.hash === hash) return previous.count;
+    const scope = state.tokenCacheScope;
+    const count = content ? Number(await getTokenCountAsync(content)) : 0;
+    if (scope !== getTokenCacheScope() || entry.content !== content || !Number.isFinite(count) || count < 0) return null;
+    // The original hash identifies this exact source, not its translation.
+    cache.set(uid, { hash, count });
+    schedulePersistTokenCache();
+    return count;
+}
+
 function loadPersistedTokenCache() {
     try {
         syncTokenCacheScope();
@@ -12331,6 +12345,7 @@ function initStandaloneLibrary({ createStandaloneLibrary, LIBRARY_BOOK_TYPES, ca
         // once for every entry in a whole-library search.
         searchTranslationFor: (book, entry) => translationFiles.memory.records[translationKey(book, entry.uid)],
         renderReadMarkdown: renderLibraryReadingMarkdown,
+        getEntryTokenCount: getLibraryEntryTokenCount,
         saveContent: saveLibraryOriginal,
         saveInjection: saveLibraryInjection,
         saveLoreSettings: saveLibraryLoreSettings,
@@ -13064,8 +13079,8 @@ function openQuickGuide(topic) {
             "Original / translation"
           ],
           "body": [
-            "검색창 옆 번역 아이콘을 켜면 책 전체의 저장된 번역을, 끄면 원문을 읽습니다. 번역이 없으면 원문이 표시되며 AI를 호출하지 않습니다. 항목 제목 오른쪽 …에서 수정하거나 AI 번역을 요청하세요.",
-            "Use the language icon beside search to show saved translations across the book or switch back to originals. Untranslated entries show their source, without AI calls. Use the ellipsis beside an entry title to edit or request AI translation."
+            "검색창 옆 번역 아이콘을 켜면 책 전체의 저장된 번역을, 끄면 원문을 읽습니다. 번역이 없으면 원문이 표시되며 AI를 호출하지 않습니다. 항목 제목 오른쪽 …에서 수정하거나 AI 번역을 요청하세요. 본문 아래에는 원문 토큰과 UID가 표시됩니다.",
+            "Use the language icon beside search to show saved translations across the book or switch back to originals. Untranslated entries show their source, without AI calls. Use the ellipsis beside an entry title to edit or request AI translation. Original token count and UID appear below the full entry."
           ]
         },
         {

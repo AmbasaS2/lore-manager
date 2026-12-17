@@ -1,5 +1,6 @@
 // Extension-authored library UI only. Variants: en, ja, zh-CN, zh-TW, es; missing variants fall back to English.
 export const LIBRARY_UI = Object.freeze({
+  "원문 토큰": ["Original tokens", "原文のトークン", "原文词元", "原文權杖", "Tokens del original"],
   "사용 설명": ["User guide", "使い方", "使用说明", "使用說明", "Guía de uso"],
   "발동 설정": ["Activation settings", "発動設定", "触发设置", "觸發設定", "Ajustes de activación"],
   "언제 로어가 발동하고 프롬프트의 어디에 삽입될지 정해요.": ["Choose when the entry activates and where it is inserted in the prompt.", "発動条件とプロンプトへの挿入位置を設定します。", "设置条目触发条件及插入提示词的位置。", "設定條目觸發條件及插入提示詞的位置。", "Define cuándo se activa la entrada y dónde se inserta en el prompt."],

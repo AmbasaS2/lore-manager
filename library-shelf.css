@@ -10326,3 +10326,47 @@
 #slb-library-overlay .slb-library-reader-frame :is(.slb-library-memory-record,.slb-library-diary-page,.slb-library-detail).is-reader-tools-open {
     z-index: 40;
 }
+
+/* Each library skin owns its reading colors, independently of the ST theme. */
+#slb-library-overlay[data-library-theme="mac"] .slb-library-reader-frame {
+    --slb-reading-marker: #709ccc; --slb-reading-italic: #496984; --slb-reading-muted: #66717b;
+}
+#slb-library-overlay[data-library-theme="blackberry"] .slb-library-reader-frame {
+    --slb-reading-marker: #8fd2e8; --slb-reading-italic: #a7dbe8; --slb-reading-muted: #a7bcc5;
+}
+#slb-library-overlay[data-library-theme="ebook"] .slb-library-reader-frame {
+    --slb-reading-marker: #8fa984; --slb-reading-italic: #52674b; --slb-reading-muted: #646b5d;
+}
+#slb-library-overlay[data-library-theme="antique"] .slb-library-reader-frame {
+    --slb-reading-marker: #bd9b65; --slb-reading-italic: #735b3e; --slb-reading-muted: #706354;
+}
+#slb-library-overlay[data-library-theme="antique"] .slb-library-reader-frame[data-book-type="memory"] {
+    --slb-reading-marker: #c99b8d; --slb-reading-italic: #795d53;
+}
+#slb-library-overlay[data-library-theme="antique"] .slb-library-reader-frame[data-book-type="world"] {
+    --slb-reading-marker: #929f83; --slb-reading-italic: #53684f;
+}
+#slb-library-overlay[data-library-theme="antique"] .slb-library-reader-frame[data-book-type="people"] {
+    --slb-reading-marker: #9aaab7; --slb-reading-italic: #4b6275;
+}
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-entry-meta {
+    display: block;
+    font-size: var(--slb-meta-font, 11px);
+    line-height: 1.35;
+    color: var(--slb-reading-muted, var(--ll-muted));
+    margin-top: 4px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame :is(.slb-library-prose,.slb-library-memory-preview) :is(.slb-library-dialogue,q) {
+    quotes: none;
+    color: inherit;
+    background-color: color-mix(in srgb, var(--slb-reading-marker, var(--ll-brass)) 28%, transparent);
+    border-radius: 2px;
+    padding: 0.08em 0.12em;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+}
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame :is(.slb-library-prose,.slb-library-memory-preview) :is(em,i) {
+    color: var(--slb-reading-italic, currentColor);
+}
