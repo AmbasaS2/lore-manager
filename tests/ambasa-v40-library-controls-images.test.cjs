@@ -92,7 +92,8 @@ test('book information is collapsed behind the ellipsis; expanded tags show save
    assert.equal(summary.textContent,'');
    assert.ok(summary.querySelector('.fa-ellipsis'));
    assert.equal(summary.getAttribute('aria-label'),'로어북 정보 및 설정');
-   assert.equal(details.querySelector('.slb-library-book-tag-heading .slb-library-book-chips').textContent,'미분류');
+   assert.equal(details.querySelector('.slb-library-book-tag-heading').textContent,'태그');
+   assert.equal(details.querySelector('.slb-library-book-chips'),null);
    assert.equal(f.w.document.querySelector('.slb-library-meta-label'),null);
    details.open=true;
    details.dispatchEvent(new f.w.Event('toggle'));

@@ -76,7 +76,8 @@ test('compact activation settings edit only the selected entry, isolate Azure te
             assert.notEqual(outerColor,'rgb(255, 0, 0) rgb(0, 255, 0)',label);
             assert.equal(await scrollbar(page.locator('#host')),'rgb(255, 0, 0) rgb(0, 255, 0)',label+' host unchanged');
             scrollPalettes.set(theme,outerColor);
-            assert.equal(await page.locator('.slb-library-reader-book-tags .slb-library-tag-chip').textContent(),'Cody 🕷');
+            assert.equal(await page.locator('.slb-library-reader-book-tags .slb-library-book-chips').count(),0);
+            assert.equal(await page.locator('[data-action="book-tag-suggest"][aria-pressed="true"]').textContent(),'Cody 🕷');
             assert.equal(await page.locator('.slb-library-nav-top').textContent().then(s=>s.includes('Cody')),false,label);
             const guide = dialog.getByRole('button',{name:'사용 설명'});
             await guide.click();
@@ -84,6 +85,9 @@ test('compact activation settings edit only the selected entry, isolate Azure te
             assert.equal(await help.isVisible(),true);
             assert.equal(await help.locator('.slb-library-lore-help-section').count(),3);
             assert.equal(await help.locator('dt').count(),28,label);
+            assert.equal(await help.locator('dt > i.fa-solid').count(),28,label);
+            assert.equal(await help.locator('dd').first().evaluate(e=>getComputedStyle(e).whiteSpace),'pre-line',label);
+            assert.match(await help.locator('dd').first().textContent(),/상시:.*\n키워드:/);
             assert.equal(await scrollbar(help.locator('.slb-library-lore-help-scroll')),outerColor,label);
             assert.equal(await help.getByRole('tab',{name:'발동 조건'}).getAttribute('aria-selected'),'true');
             assert.ok(await help.locator('.slb-library-lore-help-scroll').evaluate(el=>el.scrollHeight>el.clientHeight));
