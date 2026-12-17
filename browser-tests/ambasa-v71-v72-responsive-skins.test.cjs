@@ -58,16 +58,16 @@ test('real Chromium: V10 renders all 16 themes/modes at 360/460/820px with one r
                         return { action: button.dataset.action, alpha, color: style.color, opacity: style.opacity,
                             width: style.width, height: style.height, border: style.borderTopWidth };
                     }));
-                    assert.deepEqual(headerButtons.map(button => button.action), ['minimize','settings','close']);
-                    for (const button of headerButtons) {
+                    assert.deepEqual(headerButtons.map(button => button.action), ['book-language','minimize','settings','close']);
+                    for (const button of headerButtons.slice(1)) {
                         assert.ok(Math.abs(button.alpha - 61) <= 1, JSON.stringify(button));
                         assert.equal(button.opacity, '1');
                         assert.equal(button.width, '27px');
                         assert.equal(button.height, '27px');
                         assert.equal(button.border, '1px');
-                        assert.equal(button.color, headerButtons[0].color);
+                        assert.equal(button.color, headerButtons[1].color);
                     }
-                    if (type==='people' || (type==='general' && ['ebook','antique'].includes(theme))) {
+                    if (type==='people' || type==='general') {
                         await page.locator('[data-action="entry"]').first().click();
                     }
                     await page.waitForSelector('.slb-library-detail',{timeout:5000});

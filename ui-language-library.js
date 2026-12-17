@@ -388,6 +388,20 @@ export const LIBRARY_UI = Object.freeze({
     "逐頁閱讀",
     "Página a página"
   ],
+  "즐겨찾기 사용": [
+    "Enable favorites",
+    "お気に入りを使用",
+    "启用收藏",
+    "啟用收藏",
+    "Activar favoritos"
+  ],
+  "분류 방식": [
+    "Classification",
+    "分類方式",
+    "分类方式",
+    "分類方式",
+    "Clasificación"
+  ],
   "현재 캐릭터에 연결된 로어북만 보기": [
     "Show only books linked to current character",
     "現在のキャラクターに関連する本だけ表示",

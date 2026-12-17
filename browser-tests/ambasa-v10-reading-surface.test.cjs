@@ -65,17 +65,13 @@ test('V10 book artwork, identity, language and navigation stay usable in a resiz
                 await nav.locator('.slb-library-reader-book-title').waitFor();
                 assert.equal(await nav.locator('.slb-library-reader-book-title').textContent(), 'Atlas');
                 assert.equal(await nav.locator('.slb-library-mode-count').count(), 2);
-                const choice = nav.locator('[data-action="book-language"]');
+                const choice = page.locator('.slb-library-header-actions [data-action="book-language"]');
                 assert.equal(await choice.getAttribute('aria-pressed'), 'true');
                 assert.equal(await choice.locator('.fa-language').count(), 1);
                 await choice.click();
                 assert.equal(await choice.getAttribute('aria-pressed'), 'false');
-                const toc = screen.locator('.slb-library-catalog-toc');
-                if (await toc.count()) {
-                    if (!await toc.evaluate(el => el.open)) await toc.locator('summary').click();
-                    assert.equal(await toc.evaluate(el => el.open), true);
-                }
-                assert.equal(await screen.locator('[data-action="catalog-jump"]').count(), 0);
+                assert.equal(await screen.locator('.slb-library-catalog-toc,[data-action="catalog-jump"]').count(),0);
+                assert.equal(await screen.locator('#slb-library-catalog-contents').isVisible(),true);
                 const jump = screen.locator('[data-action="entry"][data-uid="8"]');
                 assert.match(await jump.textContent(), /Harbor/);
                 await jump.click();

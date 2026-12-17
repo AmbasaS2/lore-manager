@@ -4,11 +4,11 @@ A lightweight fork of [Lorebook Manager](https://github.com/foreverharibo-boop/l
 
 Read, search, edit and translate lorebooks in a standalone library, or use the integrated World Info editor.
 
-The single-line reader header keeps search, translation and favorites visible. Open the ellipsis beside the book title for entry and activation counts, reading format, memory view and tags. Encyclopedia displays only the selected entry. Reading contents start collapsed; expand them to browse the list, page size and sorting. Use the arrows to move between entries. Directory-only views keep their lists available.
+Search is in the reader header, the optional favorite star is left of the book title, and the translation icon is left of Minimize. Open the ellipsis beside the book title for entry and activation counts, classification, memory view and tags. Encyclopedia displays only the selected entry. Reading contents start collapsed; expand them to browse the list, page size and sorting. Use the arrows to move between entries. Directory-only views keep their lists available.
 
 Select the icon beside an entry title to choose Always on, Keywords, Vector or No injection. This saves the change to that entry immediately.
 
-Use the language icon beside search to switch the whole book between originals and saved translations. Untranslated entries show their original; toggling never calls AI. The ellipsis is beside each entry title. The full entry shows its original token count and UID at the bottom; quoted dialogue and italics use the library skin’s colors.
+Use the language icon to the left of Minimize to switch the whole book between originals and saved translations. Untranslated entries show their original; toggling never calls AI. The ellipsis is beside each entry title. The full entry shows its original token count and UID at the bottom; quoted dialogue and italics use the library skin’s colors.
 
 Click the title in the reader to edit it. Original and translated title edits follow the configured synchronization options.
 
@@ -71,11 +71,11 @@ Licensed under **AGPL-3.0-only**. See [LICENSE](LICENSE), [NOTICE](NOTICE), the 
 
 독립 서재에서 로어북을 읽고 검색하거나 번역할 수 있습니다. 통합 편집 화면에서는 로어북 편집과 일괄 작업도 할 수 있어요.
 
-책 제목 옆 …에서 항목 수와 발동 방식별 개수, 보기 방식, 메모리 보기 및 태그를 확인·설정합니다. 번역, 검색, 즐겨찾기는 한 줄에 항상 표시됩니다. 백과사전은 선택한 로어만 본문에 표시합니다. 읽기 화면의 목차는 접힌 상태로 시작하며, 펼치면 목록·표시 개수·정렬을 사용할 수 있습니다. 좌우 화살표로 기록을 이동하고, 목록 탐색 화면은 그대로 표시됩니다.
+책 제목 옆 …에서 항목 수와 발동 방식별 개수, 분류 방식, 메모리 보기 및 태그를 확인·설정합니다. 번역 아이콘은 최소화 버튼 왼쪽에, 즐겨찾기 별은 책 제목 왼쪽에 표시됩니다. 백과사전은 선택한 로어만 본문에 표시합니다. 카드파일은 목록을 항상 펼쳐 두고 선택한 카드만 읽습니다. 다른 읽기 화면의 목차는 접힌 상태로 시작하며, 펼치면 목록·표시 개수·정렬을 사용할 수 있습니다. 좌우 화살표로 기록을 이동하고, 목록 탐색 화면은 그대로 표시됩니다.
 
 항목 제목 옆 아이콘을 눌러 상시, 키워드, 벡터, 주입 안 함 중 하나를 선택하세요. 해당 항목에 바로 저장됩니다.
 
-검색창 옆 번역 아이콘을 켜거나 끄면 책 전체의 원문과 저장된 번역을 전환합니다. 번역이 없으면 원문이 표시되며 AI를 호출하지 않습니다. 각 항목의 제목 오른쪽에 더보기 메뉴가 있습니다. 본문 아래에는 원문 토큰과 UID가 표시되며, 대사와 기울임은 서재 테마의 색상으로 강조됩니다.
+최소화 버튼 왼쪽 번역 아이콘을 켜거나 끄면 책 전체의 원문과 저장된 번역을 전환합니다. 번역이 없으면 원문이 표시되며 AI를 호출하지 않습니다. 각 항목의 제목 오른쪽에 더보기 메뉴가 있습니다. 본문 아래에는 원문 토큰과 UID가 표시되며, 대사와 기울임은 서재 테마의 색상으로 강조됩니다.
 
 독립 서재에서 제목을 클릭하면 원문 또는 번역 제목을 수정할 수 있습니다. 자동 번역 및 원문 반영 설정을 따릅니다.
 
@@ -84,7 +84,7 @@ Licensed under **AGPL-3.0-only**. See [LICENSE](LICENSE), [NOTICE](NOTICE), the 
 더보기에서 항목을 삭제하거나 참고 이미지를 교체하거나 삭제할 수 있습니다.
 태그 창의 저장 옆 관리에서 공용 태그의 이름과 순서를 변경하거나 모든 책에서 특정 태그를 삭제할 수 있습니다.
 서재의 태그 선택 메뉴에서 전체 태그, 미분류 또는 원하는 태그를 선택하세요.
-책 제목 옆 별을 눌러 즐겨찾기를 지정하세요.
+책 제목 왼쪽 별을 눌러 즐겨찾기를 지정하세요. 톱니바퀴에서 즐겨찾기 사용을 끌 수 있으며 등록한 즐겨찾기는 유지됩니다.
 
 표지를 우클릭하거나 길게 누르면 로어북 이름을 변경하거나 로어북 전체를 삭제할 수 있습니다.
 

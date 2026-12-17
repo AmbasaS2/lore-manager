@@ -311,7 +311,9 @@ test('Chromium: shelf filter palettes, untagged/empty results, and reader classi
      await checkShelf('all',2);
      await page.locator('[data-action="settings"]').click();
      const gearColors=await page.locator('#slb-library-settings-panel select').evaluateAll(els=>els.map(window.skinSample));
-     assert.equal(gearColors.length,3);
+     assert.equal(gearColors.length,2);
+     assert.ok(await page.locator("#slb-library-favorites-enabled").isChecked());
+     assert.equal(await page.locator("#slb-library-memory-view").count(),0);
      for(const c of gearColors)assert.deepEqual(c,[...p.slice(0,3),scheme],theme);
      const themePicker=page.locator('#slb-library-settings-panel #slb-library-theme-mode');
      assert.ok(await themePicker.isVisible());

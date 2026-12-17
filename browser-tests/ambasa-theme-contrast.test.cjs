@@ -82,7 +82,7 @@ test('four shelf themes and every reader use legible theme colors and the same s
                     assert.ok(await glyph.evaluate(e=>e.isConnected),label+' same icon node');
                     await star.click();
                     await page.waitForFunction(()=>document.querySelector('.slb-library-heading-star')?.getAttribute('aria-pressed')==='false');
-                    if(type==='people'||(type==='general'&&['ebook','antique'].includes(theme))) await page.locator('[data-action="entry"]').first().click();
+                    if(type==='people'||type==='general') await page.locator('[data-action="entry"]').first().click();
                     await page.waitForSelector('.slb-library-detail');
                     for(const selector of ['.slb-library-language-mark','.slb-library-keyword-chip','.slb-library-entry-stepper > span','[data-action="catalog-back"]']){
                         const target=page.locator(selector).first();
@@ -108,6 +108,81 @@ test('four shelf themes and every reader use legible theme colors and the same s
                     await page.waitForSelector('.slb-library-shelf-toolbar');
                 }
                 assert.equal(await page.evaluate(()=>window.favoriteSaves),8,msg);
+            }finally{await page.close();}
+        }
+    }finally{await browser.close();}
+});
+
+test('entry tools use readable ink in all six reader formats; favorites can be hidden and restored without erasing them',async()=>{
+    const browser=await chromium.launch({headless:true});
+    try {
+        for(const theme of ['mac','blackberry','ebook','antique']){
+            const page=await browser.newPage({viewport:{width:360,height:780}});
+            try{
+                await page.setContent('<!doctype html><html><body></body></html>');
+                await page.addStyleTag({content:css});
+                await page.addScriptTag({content:library});
+                await page.evaluate(theme=>{
+                    const books=['general','memory','world','people'];
+                    const entries=Object.fromEntries(Array.from({length:7},(_,i)=>[i,{uid:i,displayIndex:i,comment:'Record '+i,content:'**Scene**\nExample entry '+i,key:['tag']}]));
+                    const prefs=window.prefs={mode:'page',favorites:['world'],enabled:true};
+                    window.lib=window.createStandaloneLibrary({document,listBooks:()=>books,linkedBooks:()=>new Set(books),
+                        getType:b=>b,getTheme:()=>theme,getLinkedOnly:()=>false,getListPageSize:()=>5,
+                        getMemoryView:()=>prefs.mode,setMemoryView:async mode=>prefs.mode=mode,
+                        getFavoritesEnabled:()=>prefs.enabled,setFavoritesEnabled:async enabled=>{prefs.enabled=enabled;},
+                        getFavorites:()=>prefs.favorites,setFavorites:async next=>prefs.favorites=next,
+                        loadBook:async()=>({entries}),loadTranslations:async()=>{},translationFor:()=>({}),notify:()=>{}});
+                    lib.open();
+                },theme);
+                const lang=page.locator('.slb-library-header-actions [data-action="book-language"]');
+                assert.equal(await lang.isVisible(),false,theme);
+                for(const [type,mode] of [['general','page'],['memory','page'],['memory','continuous'],['memory','timeline'],['world','page'],['people','page']]){
+                    await page.evaluate(mode=>window.prefs.mode=mode,mode);
+                    await page.locator('[data-action="select-book"][data-book="'+type+'"]').click();
+                    await page.waitForSelector('.slb-library-reader-frame');
+                    assert.ok(await lang.isVisible(),theme);
+                    assert.ok(await lang.evaluate(e=>e.nextElementSibling.dataset.action==='minimize'),theme);
+                    const star=page.locator('.slb-library-heading-star');
+                    assert.ok(await star.evaluate(e=>e.nextElementSibling.classList.contains('slb-library-reader-book-title')),theme);
+                    if(type==='general'||type==='people')await page.locator('[data-action="entry"]').first().click();
+                    const more=page.locator('[data-action="more-tools"]').first();
+                    await more.waitFor();
+                    const glyph=more.locator('i');
+                    assert.ok(await contrast(glyph)>=4.5,theme+'/'+type+'/'+mode+' ellipsis '+await contrast(glyph));
+                    await more.hover();
+                    assert.ok(await contrast(glyph)>=4.5,theme+'/'+type+'/'+mode+' hover');
+                    await more.click();
+                    const menu=page.locator('.slb-library-tools-popover:not([hidden])');
+                    await menu.waitFor();
+                    assert.ok(await contrast(menu.locator('button').first())>=4.5,theme+'/'+type+'/'+mode+' menu');
+                    await more.click();
+                    if(type==='world'){
+                        await page.locator('[data-action="settings"]').click();
+                        const check=page.locator('#slb-library-favorites-enabled');
+                        assert.equal(await check.isChecked(),true,theme);
+                        assert.equal(await page.locator('#slb-library-memory-view').count(),0,theme);
+                        await check.uncheck();
+                        await page.waitForFunction(()=>!prefs.enabled);
+                        assert.equal(await star.isVisible(),false,theme);
+                        assert.deepEqual(await page.evaluate(()=>prefs.favorites),['world'],theme);
+                        await page.locator('[data-action="settings"]').click();
+                    }
+                    await page.locator('[data-action="books"]').first().click();
+                    await page.waitForSelector('.slb-library-shelf-toolbar');
+                    assert.equal(await lang.isVisible(),false,theme);
+                    if(type==='world'){
+                        assert.equal(await page.locator('.slb-library-scope-favorite').count(),0,theme);
+                        await page.locator('[data-action="settings"]').click();
+                        await page.locator('#slb-library-favorites-enabled').check();
+                        await page.waitForSelector('.slb-library-scope-favorite');
+                        await page.locator('[data-action="settings"]').click();
+                        await page.locator('[data-action="select-book"][data-book="world"]').click();
+                        await page.waitForSelector('.slb-library-reader-frame');
+                        assert.equal(await page.locator('.slb-library-heading-star').getAttribute('aria-pressed'),'true',theme);
+                        await page.locator('[data-action="books"]').first().click();
+                        await page.waitForSelector('.slb-library-shelf-toolbar');
+                    }
+                }
             }finally{await page.close();}
         }
     }finally{await browser.close();}

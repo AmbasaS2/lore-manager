@@ -65,7 +65,7 @@ async function fixture({ theme = 'antique', type = 'world', size = 5, records = 
     return { dom, win, q, all, click, change, load, state, stats };
 }
 
-test('settings theme picker and linked-book, shelf row and memory preferences remain available', async () => {
+test('settings theme picker and linked-book, shelf row and favorites preferences remain available', async () => {
     const f = await fixture();
     try {
         const panel = f.q('.slb-library-settings-panel');
@@ -83,9 +83,10 @@ test('settings theme picker and linked-book, shelf row and memory preferences re
         assert.equal(panel.querySelector('.slb-library-linked-hint'), null);
         assert.equal(panel.querySelector('#slb-library-page-size'), null);
         assert.equal(panel.querySelector('.slb-library-page-size-select'), null);
-        assert.equal(panel.querySelectorAll('select').length, 3);
+        assert.equal(panel.querySelectorAll('select').length, 2);
         assert.equal(f.all('#slb-library-theme-mode').length, 1);
-        assert.deepEqual([...panel.querySelector('#slb-library-memory-view').options].map(x=>x.value), ['continuous','timeline','page']);
+        assert.equal(panel.querySelector('#slb-library-memory-view'),null);
+        assert.equal(panel.querySelector('#slb-library-favorites-enabled').checked,true);
         assert.deepEqual([...panel.querySelector('#slb-library-shelf-rows').options].map(x=>x.value), ['1','2','3']);
         assert.equal(theme.value, 'antique');
         assert.equal(f.stats.settingWrites, 0);
