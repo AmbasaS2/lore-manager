@@ -140,6 +140,8 @@ test('in all 4 skins, selecting an individual reveals an actual directory TOC + 
             const detail = f.q('.slb-library-person-profile .slb-library-detail-people');
             assert.ok(toggle && toc && detail, theme);
             assert.equal(toggle.getAttribute('aria-controls'), toc.id);
+            assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+            toggle.click();
             assert.equal(toggle.getAttribute('aria-expanded'), 'true');
             assert.ok(toc.querySelector('.slb-library-people-pages'));
             const initialReads = f.stats.reads;
@@ -160,12 +162,12 @@ test('in all 4 skins, selecting an individual reveals an actual directory TOC + 
     }
 });
 
-test('profile table of contents remains collapsed across paging, but is visible on fresh book visit', async () => {
+test('profile table of contents remains collapsed across paging, and remains available on fresh book visit', async () => {
     const f = await fixture({ theme: 'ebook', type: 'people', nEntries: 240 });
     try {
         await f.openBook();
         f.click('[data-action="entry"]');
-        f.click('[data-action="people-toc-toggle"]');
+        assert.equal(f.q('#slb-library-people-contents').hidden, true);
         f.click('[data-action="people-next"]');
         assert.equal(f.q('#slb-library-people-contents').hidden, true);
         assert.ok(f.q('.slb-library-detail-people'));
@@ -176,7 +178,8 @@ test('profile table of contents remains collapsed across paging, but is visible 
         f.click('[data-action="select-book"]');
         await tick();
         f.click('[data-action="entry"]');
-        assert.equal(f.q('#slb-library-people-toc').hidden, false);
+        assert.equal(f.q('#slb-library-people-contents').hidden, true);
+        assert.ok(f.q('[data-action="people-toc-toggle"]'));
         assert.equal(f.stats.writes, 0);
     } finally { f.dom.window.close(); }
 });

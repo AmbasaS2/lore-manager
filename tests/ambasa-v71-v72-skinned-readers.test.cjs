@@ -103,6 +103,8 @@ test('240 memory entries remain paginated: five TOC rows, no eager translation/A
             f.click('[data-action="memory-list-next"]');
             assert.equal(f.win.document.querySelectorAll('.slb-library-diary-toc .slb-library-index-item').length, 5);
             f.click('[data-action="memory-toc-toggle"]');
+            assert.equal(f.q('#slb-library-memory-contents').hidden, false);
+            f.click('[data-action="memory-toc-toggle"]');
             assert.equal(f.q('#slb-library-memory-contents').hidden, true);
             assert.ok(f.q('.slb-library-detail-memory'));
             assert.equal(f.stats.writes, 0);

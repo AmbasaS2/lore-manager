@@ -31,6 +31,7 @@ test('Mac general cards expand with long titles on portrait/landscape resize', a
                 window.fixture.open();
             });
             assert.equal(await page.evaluate(() => window.fixture.openEntry('Journal', '0')), true);
+            await page.locator('.slb-library-catalog-toc summary').click();
             const cards = page.locator('.slb-library-clean-list-row');
             await cards.first().waitFor();
             const reads = await page.evaluate(() => window.bookReads);

@@ -140,6 +140,8 @@ test('world search displays readable stable index numbers when filtered',async()
   assert.deepEqual(f.qa('.slb-library-index-initial').map(e=>e.textContent),['10']);
   assert.equal(f.q('[data-action="world-menu"]'),null,'no redundant folding row');
   assert.match(f.q('.slb-library-world-pages').getAttribute('aria-label'),/1개 항목/);
+  assert.equal(f.q('[data-action="world-toc-toggle"]').getAttribute('aria-expanded'),'false');
+  f.click('[data-action="world-toc-toggle"]');
   assert.ok(f.q('.slb-library-index-layout.is-index-open'));
   assert.match(css,/\.slb-library-index-initial\s*\{[^}]*color:\s*#384655/s);
  }finally{f.dom.window.close()}

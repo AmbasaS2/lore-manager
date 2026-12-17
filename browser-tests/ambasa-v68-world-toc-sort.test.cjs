@@ -49,6 +49,7 @@ test('Chromium: all 4 world themes keep the article and use 62px sort in narrow/
                         const paper=q('.slb-library-index-paper');
                         const toggle=q('[data-action="world-toc-toggle"]');
                         const sort=q('.slb-library-order-select');
+                        if (toggle.getAttribute('aria-expanded')==='false') toggle.click();
                         // Sort lives inside the TOC: measure while it is visible,
                         // BEFORE collapsing the TOC intentionally hides it.
                         const sortWidth=sort.getBoundingClientRect().width;

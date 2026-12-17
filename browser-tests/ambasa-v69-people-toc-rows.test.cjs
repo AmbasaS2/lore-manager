@@ -61,6 +61,7 @@ test('Chromium 4 themes x 3 viewports x 3 shelf row settings retain layout and l
                             const layout = document.querySelector('.slb-library-people-detail-layout');
                             const button = document.querySelector('[data-action="people-toc-toggle"]');
                             if (!toc || !detail || !button) return { missing: true, initial, cols, configuredRows };
+                            if (button.getAttribute('aria-expanded')==='false') button.click();
                             const before = detail.getBoundingClientRect();
                             const shell = document.querySelector('.slb-library-shell');
                             button.click();

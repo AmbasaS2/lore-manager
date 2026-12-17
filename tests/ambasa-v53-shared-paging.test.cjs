@@ -134,6 +134,8 @@ test('memory TOC is truly bounded (no 240-option select) while journal spread st
         const f = await fixture({ theme: 'antique', kind: 'memory', n: 240, width });
         try {
             await f.load();
+            assert.equal(f.q('#slb-library-memory-contents').hidden,true);
+            f.click('[data-action="memory-toc-toggle"]');
             const count = width < 710 ? 1 : 2;
             assert.equal(f.q('#slb-library-diary-select'), null);
             assert.equal(f.all('.slb-library-diary-toc .slb-library-index-item').length, 5);
@@ -160,6 +162,8 @@ test('encyclopedia contents use the shared page size without overwriting selecte
         try {
             await f.load();
             assert.equal(f.all('.slb-library-index-item').length, 5);
+            assert.equal(f.q('[data-action="world-toc-toggle"]').getAttribute('aria-expanded'),'false');
+            f.click('[data-action="world-toc-toggle"]');
             assert.match(f.q('.slb-library-world-pages').getAttribute('aria-label'), /240개 항목/);
             assert.equal(f.q('.slb-library-world-pages small').textContent, '1 / 48');
             await f.setSize(10);

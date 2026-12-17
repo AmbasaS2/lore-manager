@@ -155,6 +155,8 @@ test('world reference keeps the vertical searchable index visible beside its det
  try{
    await f.load();
    assert.equal(f.all('.slb-library-index-item').length,5);
+   assert.equal(f.q('[data-action="world-toc-toggle"]').getAttribute('aria-expanded'),'false');
+   f.click('[data-action="world-toc-toggle"]');
    assert.ok(f.q('.slb-library-index-layout.is-index-open'));
    assert.equal(f.q('.slb-library-detail-world').dataset.uid,'0');
    f.input('#slb-library-search','Entry 17');
@@ -162,7 +164,7 @@ test('world reference keeps the vertical searchable index visible beside its det
    assert.equal(f.all('.slb-library-index-item').length,1);
    f.click('[data-action="entry"][data-uid="17"]');
    assert.equal(f.q('.slb-library-detail-world').dataset.uid,'17');
-   assert.ok(f.q('.slb-library-index-layout.is-index-open'),'world TOC no longer collapses');
+   assert.ok(f.q('.slb-library-index-layout.is-index-open'),'expanded world TOC stays open');
    assert.equal(f.q('[data-action="world-menu"]'),null);
    assert.equal(f.stats.bookReads,1);
  }finally{f.dom.window.close()}

@@ -118,7 +118,7 @@ test('long-press opens menu without opening book; scrolling gesture cancels hold
     } finally { f.dom.window.close(); }
 });
 
-test('world TOC stays visible with count in existing pager, no redundant heading, all themes', async () => {
+test('world TOC opens with count in existing pager, no redundant heading, all themes', async () => {
     for (const theme of ['antique', 'mac', 'blackberry', 'ebook']) {
         const f = await fixture({ theme, kind: 'world' });
         try {
@@ -130,6 +130,8 @@ test('world TOC stays visible with count in existing pager, no redundant heading
             assert.equal(f.q('.slb-library-reader-meta-row'), null);
             assert.equal(f.qa('.slb-library-index-item').length, 5);
             const record = f.q('.slb-library-detail-world');
+            assert.equal(f.q('[data-action="world-toc-toggle"]').getAttribute('aria-expanded'),'false');
+            f.click('[data-action="world-toc-toggle"]');
             assert.ok(f.q('.slb-library-index-layout.is-index-open'));
             assert.equal(f.q('.slb-library-detail-world'), record, 'no unnecessary detail rerender');
             assert.equal(f.stats.loads, 1);

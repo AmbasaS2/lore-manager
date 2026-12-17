@@ -108,11 +108,13 @@ test('all reader types in all four themes use one labelled compact submit-only s
  }
 });
 
-test('all encyclopedias keep the table of contents visible without a folding bar',async()=>{
+test('all encyclopedias expose the table of contents through a compact toggle',async()=>{
  for(const theme of ['antique','mac','blackberry','ebook']){
   const f=await fixture({theme,type:'world'});
   try{
    await f.load();
+   assert.equal(f.q('[data-action="world-toc-toggle"]').getAttribute('aria-expanded'),'false');
+   f.click('[data-action="world-toc-toggle"]');
    assert.ok(f.q('.slb-library-index-layout.is-index-open'));
    assert.equal(f.q('[data-action="world-menu"]'),null);
    assert.equal(f.qa('.slb-library-index-item').length,5);

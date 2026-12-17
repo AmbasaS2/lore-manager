@@ -135,13 +135,13 @@ test('classic journal and encyclopedia keep tag beside title with independent bo
    assert.equal(f.q('.slb-library-reader-meta-row'),null);
    if(kind==='memory'){
     assert.equal(f.q('[data-action="memory-menu"]'),null);
-    assert.equal(f.q('#slb-library-memory-contents').hidden,false);
+    assert.equal(f.q('#slb-library-memory-contents').hidden,true);
     assert.ok(f.q('[data-action="memory-list-next"]'));
     assert.equal(f.qa('[data-action="diary-entry"]').length,5);
     assert.ok(f.q('.slb-library-diary-page'));
    }else{
     assert.equal(f.q('[data-action="world-menu"]'),null);
-    assert.ok(f.q('.slb-library-reader-inner .slb-library-contents-frame .slb-library-index-layout.is-index-open'));
+    assert.equal(f.q('[data-action="world-toc-toggle"]').getAttribute('aria-expanded'),'false');
     assert.match(f.q('.slb-library-world-pages').getAttribute('aria-label'),/22개 항목/);
    }
    assert.equal(f.data.loads,1);
@@ -153,6 +153,7 @@ test('world contents pages exactly five records and forwards without scrolling o
  try{
   await f.load();
   assert.deepEqual(f.qa('.slb-library-index-initial').map(x=>x.textContent),['01','02','03','04','05']);
+  f.click('[data-action="world-toc-toggle"]');
   f.click('[data-action="world-next"]');
   assert.deepEqual(f.qa('.slb-library-index-initial').map(x=>x.textContent),['06','07','08','09','10']);
   f.click('[data-action="entry"][data-uid="7"]');

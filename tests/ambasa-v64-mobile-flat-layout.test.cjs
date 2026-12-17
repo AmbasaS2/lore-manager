@@ -67,7 +67,7 @@ test('all 16 theme/type readers have no extra collapse heading, show actual entr
             assert.ok(pager.querySelector('.slb-library-order-select'));
             assert.ok(pager.querySelector('.slb-library-page-size-select'));
             assert.equal(f.q('#slb-library-catalog-contents')?.hidden ?? false,false);
-            assert.equal(f.q('#slb-library-memory-contents')?.hidden ?? false,false);
+            assert.equal(f.q('#slb-library-memory-contents')?.hidden ?? false,type==='memory');
             assert.equal(f.q('#slb-library-people-contents')?.hidden ?? false,false);
             assert.equal(f.all('.slb-library-book-meta').length,1,'book tags only once');
             assert.equal(f.stats.loads,1,'no extra data loads');
@@ -81,6 +81,7 @@ test('world contents remain permanently available after record switch and page c
         await f.load();
         const details=f.q('.slb-library-detail-world');
         assert.ok(details);
+        f.click('[data-action="world-toc-toggle"]');
         f.click('[data-action="world-next"]');
         f.click('[data-action="entry"][data-uid="7"]');
         assert.ok(f.q('.slb-library-index-layout.is-index-open'));
@@ -95,6 +96,7 @@ test('memory reading does not hide its TOC with no way to reopen it',async()=>{
     const f=await fixture({type:'memory',n:48});
     try {
         await f.load();
+        f.click('[data-action="memory-toc-toggle"]');
         f.click('[data-action="memory-list-next"]');
         f.click('[data-action="diary-entry"][data-uid="8"]');
         assert.equal(f.q('.slb-library-diary-page').dataset.uid,'8');
@@ -131,6 +133,7 @@ test('book-level tag drafts are kept through page turns even after deleting reco
         const input=f.q('#slb-library-book-tag-input');
         input.value='world,unsaved';
         input.dispatchEvent(new f.win.Event('input',{bubbles:true}));
+        f.click('[data-action="world-toc-toggle"]');
         f.click('[data-action="world-next"]');
         assert.equal(f.q('#slb-library-book-tag-input'),input);
         assert.equal(input.value,'world,unsaved');

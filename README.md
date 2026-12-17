@@ -4,6 +4,8 @@ A lightweight fork of [Lorebook Manager](https://github.com/foreverharibo-boop/l
 
 Read, search, edit and translate lorebooks in a standalone library, or use the integrated World Info editor.
 
+The search field stays visible. Reading contents start collapsed; expand them to browse the list, page size and sorting. Use the arrows to move between entries. Directory-only views keep their lists available.
+
 Select the icon beside an entry title to choose Always on, Keywords, Vector or No injection. This saves the change to that entry immediately.
 
 Use the language icon beside search to switch the whole book between originals and saved translations. Untranslated entries show their original; toggling never calls AI. The ellipsis is beside each entry title. The full entry shows its original token count and UID at the bottom; quoted dialogue and italics use the library skin’s colors.
@@ -68,6 +70,8 @@ Licensed under **AGPL-3.0-only**. See [LICENSE](LICENSE), [NOTICE](NOTICE), the 
 원작자님의 허락을 받아 수정한 실리태번 [로어북 매니저](https://github.com/foreverharibo-boop/lore-manager) 포크입니다.
 
 독립 서재에서 로어북을 읽고 검색하거나 번역할 수 있습니다. 통합 편집 화면에서는 로어북 편집과 일괄 작업도 할 수 있어요.
+
+검색창은 항상 표시됩니다. 읽기 화면의 목차는 접힌 상태로 시작하며, 펼치면 목록·표시 개수·정렬을 사용할 수 있습니다. 좌우 화살표로 기록을 이동하고, 목록 탐색 화면은 그대로 표시됩니다.
 
 항목 제목 옆 아이콘을 눌러 상시, 키워드, 벡터, 주입 안 함 중 하나를 선택하세요. 해당 항목에 바로 저장됩니다.
 
