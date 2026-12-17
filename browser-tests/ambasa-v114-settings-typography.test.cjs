@@ -41,7 +41,9 @@ test('gear-only theme selector, isolated slider and compact nonoverlapping headi
                     const slider=panel.locator('#slb-library-launcher-level');
                     assert.ok(await slider.isVisible());
                     assert.equal(await top.locator('.slb-library-header-actions select').count(),0);
-                    assert.equal(await panel.locator('select').count(),3);
+                    assert.equal(await panel.locator('select').count(),2);
+                    assert.ok(await panel.locator('#slb-library-favorites-enabled').isChecked());
+                    assert.equal(await panel.locator('#slb-library-memory-view').count(),0);
                     const geometry=await panel.evaluate(el=>{
                         const range=el.querySelector('#slb-library-launcher-level'),s=getComputedStyle(range);
                         const picker=el.querySelector('#slb-library-theme-mode');
