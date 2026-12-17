@@ -3477,6 +3477,19 @@
     max-height: 100% !important;
 }
 
+/* Each filter row is exactly one text line. Retain real checkboxes and
+   native scrolling while letting supported browsers skip offscreen layout. */
+#WorldInfo.slb-active .slb-themed-filter-chunk {
+    display: flex;
+    flex-direction: column;
+    flex: 0 0 auto;
+    min-width: 0;
+    width: 100%;
+    line-height: 1.2;
+    content-visibility: auto;
+    contain-intrinsic-block-size: calc(var(--slb-filter-chunk-rows) * 1lh);
+}
+
 #WorldInfo.slb-active .slb-themed-filter-row {
     position: relative;
     display: flex !important;

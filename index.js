@@ -8120,6 +8120,7 @@ function useNativeConnectionFilterLists(root) {
         select.insertAdjacentElement('afterend', list);
         let signature = '';
         let applyingSelection = false;
+        let inputs = [];
         const sync = () => {
             const options = Array.from(select.options);
             const next = JSON.stringify(options.map(option => [option.value, option.text, option.disabled]));
@@ -8127,8 +8128,22 @@ function useNativeConnectionFilterLists(root) {
                 signature = next;
                 const scrollTop = list.scrollTop;
                 list.replaceChildren();
+                inputs = [];
+                // Let the browser skip layout/paint for offscreen batches without
+                // virtualizing the checkboxes, scrollbar, keyboard focus or saves.
+                // Keep the original flat list on older engines and small lists.
+                const chunked = options.length >= 256
+                    && globalThis.CSS?.supports('content-visibility', 'auto')
+                    && globalThis.CSS.supports('contain-intrinsic-block-size', '1lh');
+                let chunk;
+                const chunks = [];
                 options.forEach((option, index) => {
                     if (option.disabled || option.value === '') return;
+                    if (chunked && inputs.length % 32 === 0) {
+                        chunk = document.createElement('div');
+                        chunk.className = 'slb-themed-filter-chunk';
+                        chunks.push(chunk);
+                    }
                     const label = document.createElement('label');
                     label.className = 'slb-themed-filter-row';
                     label.title = option.text;
@@ -8138,12 +8153,18 @@ function useNativeConnectionFilterLists(root) {
                     const title = document.createElement('span');
                     title.textContent = option.text;
                     label.append(input, title);
-                    list.append(label);
+                    inputs.push(input);
+                    (chunked ? chunk : list).append(label);
                 });
+                for (const batch of chunks) {
+                    batch.style.setProperty('--slb-filter-chunk-rows', String(batch.childElementCount));
+                }
+                if (chunks.length) list.append(...chunks);
                 list.scrollTop = scrollTop;
             }
-            list.querySelectorAll('input').forEach(input => {
-                input.checked = Boolean(options[Number(input.dataset.optionIndex)]?.selected);
+            inputs.forEach(input => {
+                const checked = Boolean(options[Number(input.dataset.optionIndex)]?.selected);
+                if (input.checked !== checked) input.checked = checked;
             });
         };
         list.addEventListener('change', event => {
