@@ -288,3 +288,90 @@ test('reader position uses the heading font scale and borderless arrows without 
         }
     }finally{await browser.close()}
 });
+
+test('flat reader surfaces, compact heading gaps and a single card directory at all supported widths',async()=>{
+    const browser=await chromium.launch({headless:true});
+    try{
+        for(const width of [280,460,820]){
+            const page=await browser.newPage({viewport:{width,height:820}});
+            try{
+                await page.setContent('<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><body></body>');
+                await page.addStyleTag({content:css});
+                await page.addScriptTag({content:script});
+                for(const theme of ['mac','blackberry','ebook','antique'])for(const [type,view] of [
+                    ['general','page'],['memory','timeline'],['memory','continuous'],['memory','page'],['world','page'],['people','page']
+                ]){
+                    const msg=[width,theme,type,view].join('/');
+                    await page.evaluate(({theme,type,view,width})=>{
+                        window.fixture?.close();window.reads=0;
+                        const entries=Object.fromEntries(Array.from({length:17},(_,i)=>[i,{uid:i,order:i,comment:'Entry '+i,content:'Unique prose '+i,constant:true}]));
+                        window.fixture=window.createStandaloneLibrary({
+                            document,listBooks:()=>['Book'],linkedBooks:()=>new Set(['Book']),
+                            loadBook:async()=>{reads++;return{entries}},loadTranslations:async()=>{},translationFor:()=>null,notify:()=>{},
+                            getType:()=>type,getTheme:()=>theme,getMemoryView:()=>view,getListPageSize:()=>5,
+                            getWindowSize:narrow=>narrow?null:{width:Math.min(790,width),height:760}
+                        });
+                        fixture.open();document.querySelector('[data-action="select-book"]').click();
+                    },{theme,type,view,width});
+                    await page.locator('.slb-library-reader-inner').waitFor();
+                    const checkFlat=async()=>{
+                        const surfaces=await page.locator('.slb-library-reader-frame :is(.slb-library-diary-toc,.slb-library-person-directory,.slb-library-index,.slb-library-index-layout,.slb-library-catalog-toc,.slb-library-catalog-frame,.slb-library-clean-list,.slb-library-paged-contents)').evaluateAll(els=>els.map(el=>{
+                            const s=getComputedStyle(el);return {cls:el.className,borders:[s.borderTopWidth,s.borderRightWidth,s.borderBottomWidth,s.borderLeftWidth],radius:s.borderRadius};
+                        }));
+                        for(const surface of surfaces)assert.ok(surface.borders.every(w=>w==='0px')&&surface.radius==='0px',msg+JSON.stringify(surface));
+                        assert.ok(await page.locator('.slb-library-screen-scroll').evaluate(e=>e.scrollWidth-e.clientWidth<=2),msg+' horizontal overflow');
+                    };
+                    await checkFlat();
+                    if(type==='general'){
+                        const toc=page.locator('.slb-library-catalog-toc');
+                        const cards=page.locator('.slb-library-catalog-card,.slb-library-clean-list-row');
+                        assert.equal(await cards.count(),5,msg);
+                        assert.equal(await page.locator('[data-action="catalog-jump"]').count(),0,msg);
+                        if(['mac','blackberry'].includes(theme)){
+                            assert.equal(await toc.count(),1,msg);
+                            assert.equal(await cards.first().isVisible(),false,msg);
+                            await toc.locator('summary').click();
+                            assert.equal(await toc.locator('.slb-library-clean-list-row').count(),5,msg);
+                            await cards.nth(1).click();
+                            assert.equal(await page.locator('.slb-library-detail').getAttribute('data-uid'),'1',msg);
+                            if(await toc.evaluate(e=>e.open))await toc.locator('summary').click();
+                            assert.equal(await page.locator('.slb-library-detail').isVisible(),true,msg);
+                        }else{
+                            assert.equal(await toc.count(),0,msg);
+                            await cards.nth(1).click();
+                            assert.equal(await page.locator('.slb-library-catalog-pager > small,.slb-library-catalog-pager > span').count(),0,msg);
+                            assert.equal(await page.locator('.slb-library-catalog-pager > button').count(),4,msg);
+                            assert.equal(await page.locator('[data-action="catalog-back"]').count(),1,msg);
+                        }
+                        assert.equal(await page.locator('.slb-library-entry-stepper > span').count(),1,msg);
+                        if(['ebook','antique'].includes(theme)){
+                            await page.locator('[data-action="catalog-back"]').click();
+                            assert.equal(await cards.count(),5,msg);
+                        }
+                    }else if(type==='world'){
+                        const gap=await page.locator('.slb-library-reader-inner').evaluate(e=>e.querySelector('.slb-library-detail-head h3').getBoundingClientRect().top-e.querySelector('#slb-library-world-contents').getBoundingClientRect().bottom);
+                        assert.ok(gap>=0&&gap<=18,msg+' heading gap '+gap);
+                        await page.locator('[data-action="world-toc-toggle"]').click();await checkFlat();
+                        await page.locator('[data-action="world-toc-toggle"]').click();
+                    }else if(type==='people'){
+                        await page.locator('[data-action="entry"]').first().click();
+                        assert.equal(await page.locator('[data-action="people-back"],.slb-library-person-back').count(),0,msg);
+                        await checkFlat();
+                        await page.locator('[data-action="people-toc-toggle"]').click();await checkFlat();
+                    }else{
+                        const toc=page.locator('[data-action="memory-toc-toggle"]');
+                        await toc.click();await checkFlat();await toc.click();
+                        if(view==='page'){
+                            assert.equal(await page.locator('.slb-library-entry-stepper > span').count(),1,msg);
+                            assert.equal(await page.locator('.slb-library-diary-page-number,.slb-library-diary-pager > span').count(),0,msg);
+                        }else if(view==='timeline'){
+                            const open=page.locator('[data-action="memory-toggle-full"]').first();
+                            await open.click();await checkFlat();await open.click();
+                        }
+                    }
+                    assert.equal(await page.evaluate(()=>reads),1,msg);
+                }
+            }finally{await page.close()}
+        }
+    }finally{await browser.close()}
+});

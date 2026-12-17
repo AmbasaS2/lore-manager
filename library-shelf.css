@@ -8720,10 +8720,10 @@
 #slb-library-overlay .slb-library-cover-type-people.slb-library-type-variant-2 { --cover-paper: #8e9eab; --cover-ink: #23333f; }
 #slb-library-overlay[data-library-theme="ebook"] .slb-library-cover-image { z-index: 3; }
 #slb-library-overlay .slb-library-reader-frame.slb-library-reader-classic {
-    padding: 7px clamp(5px,1.3cqw,12px) !important; border: 0 !important; box-shadow: none !important;
+    padding: 3px 5px !important; border: 0 !important; box-shadow: none !important;
 }
 #slb-library-overlay .slb-library-reader-classic .slb-library-classic-banner { padding: 0 clamp(5px,1.5cqw,14px); }
-#slb-library-overlay .slb-library-reader-classic .slb-library-reader-inner { width: 100%; margin: 5px auto; }
+#slb-library-overlay .slb-library-reader-classic .slb-library-reader-inner { width: 100%; margin: 0 auto; padding: 4px 6px !important; }
 #slb-library-overlay .slb-library-reader-classic .slb-library-memory-record-heading h3 { font: 700 clamp(19px,3cqw,24px)/1.35 Georgia,serif; margin-block: 6px 3px; }
 #slb-library-overlay .slb-library-reader-classic .slb-library-memory-date { border-bottom: 1px solid #b6a68d; padding-bottom: 5px; font: 600 11px/1.4 Georgia,serif; letter-spacing: .06em; }
 
@@ -8928,7 +8928,7 @@
     color: #232529;
 }
 #slb-library-overlay[data-library-theme="mac"] .slb-library-reader-mac .slb-library-reader-inner {
-    padding: 12px 17px 16px !important;
+    padding: 4px 6px !important;
 }
 #slb-library-overlay[data-library-theme="mac"] .slb-library-reader-mac :is(.slb-library-prose,.slb-library-memory-summary,.slb-library-memory-preview) {
     font: 14px/1.75 -apple-system,BlinkMacSystemFont,"Segoe UI","Malgun Gothic",Arial,sans-serif;
@@ -9086,12 +9086,12 @@
 /* Archive: preserve the four approved bindings, make the journal's silver
    edge and the record paper read as one bound volume. */
 #slb-library-overlay[data-library-theme="antique"] .slb-library-reader-classic .slb-library-classic-banner {
-    margin: 4px 5px 0;
+    margin: 0;
 }
 #slb-library-overlay[data-library-theme="antique"] .slb-library-reader-classic[data-book-type="memory"] .slb-library-memory-stream {
     border-radius: 2px 5px 5px 2px !important;
     box-shadow: inset 3px 0 #b5ab9a,3px 2px #d9d1c3,4px 3px #8d8175,6px 4px #e7dfd0,7px 5px #918b84,9px 7px #292020,0 0 0 6px #302729,0 0 0 7px #766d68 !important;
-    padding: 15px clamp(17px,4cqw,39px) 18px !important;
+    padding: 8px clamp(10px,2cqw,22px) 12px !important;
     margin: 8px auto 10px;
 }
 #slb-library-overlay[data-library-theme="antique"] .slb-library-reader-classic[data-book-type="memory"] .slb-library-memory-record {
@@ -9119,7 +9119,6 @@
 }
 @container (max-width: 500px) {
     #slb-library-overlay[data-library-theme] .slb-library-body[data-type="books"] { padding: 10px 9px 6px; }
-    #slb-library-overlay[data-library-theme="mac"] .slb-library-reader-mac .slb-library-reader-inner { padding: 10px 12px !important; }
     #slb-library-overlay[data-library-theme="ebook"] .slb-library-reader-ebook :is(.slb-library-detail-head h3,.slb-library-memory-record-heading h3,.slb-library-diary-heading h3) { font-size: 21px; }
     #slb-library-overlay[data-library-theme="ebook"] .slb-library-reader-ebook :is(.slb-library-prose,.slb-library-memory-summary,.slb-library-memory-preview),
     #slb-library-overlay[data-library-theme="antique"] .slb-library-reader-classic[data-book-type="memory"] :is(.slb-library-prose,.slb-library-memory-preview,.slb-library-memory-summary) { font-size: 14px; }
@@ -10643,6 +10642,92 @@
     top: 4px;
     inset-inline-end: 5px;
 }
-#slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-catalog-toc-bar:has(.slb-library-catalog-toc:not([open])) + .slb-library-paged-contents {
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-catalog-toc .slb-library-paged-contents {
+    margin: 0;
+    padding: 0;
+}
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-catalog-toc:not([open]) > .slb-library-paged-contents {
     display: none !important;
+}
+
+/* Flat functional lists and compact reading insets across the four skins.
+   Device bezels and the antique paper/binding artwork are not UI outlines. */
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame :is(
+    .slb-library-diary-toc, .slb-library-person-directory, .slb-library-index,
+    .slb-library-index-layout, .slb-library-catalog-toc, .slb-library-catalog-frame,
+    .slb-library-clean-list, .slb-library-paged-contents
+),
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame #slb-library-world-contents {
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+}
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame button.slb-library-clean-list-row,
+#slb-library-overlay[data-library-theme="ebook"] .slb-library-reader-ebook button.slb-library-catalog-card {
+    border: 0 !important;
+    box-shadow: none !important;
+}
+#slb-library-overlay[data-library-theme]:not([data-library-theme="antique"]) .slb-library-reader-frame .slb-library-person-profile {
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 5px 6px !important;
+}
+#slb-library-overlay[data-library-theme]:not([data-library-theme="antique"]) .slb-library-reader-frame :is(
+    .slb-library-clean-preview, .slb-library-diary-page, .slb-library-memory-stream
+) {
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+}
+#slb-library-overlay[data-library-theme]:not([data-library-theme="antique"]) .slb-library-reader-frame :is(
+    .slb-library-clean-preview, .slb-library-diary-page
+) {
+    padding: 8px 10px !important;
+    margin-top: 0 !important;
+}
+#slb-library-overlay[data-library-theme="mac"] .slb-library-reader-frame #slb-library-world-contents {
+    background: #f4f6f9 !important;
+}
+#slb-library-overlay[data-library-theme="mac"] .slb-library-reader-frame .slb-library-catalog-toc {
+    background: #f4f6f9;
+}
+#slb-library-overlay[data-library-theme="ebook"] .slb-library-reader-frame .slb-library-diary-toc {
+    background: #f0f1ea !important;
+}
+#slb-library-overlay[data-library-theme="blackberry"] .slb-library-reader-blackberry .slb-library-reader-inner {
+    padding: 4px 6px !important;
+}
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-toc-heading {
+    margin-bottom: 0;
+}
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame :is(.slb-library-diary-toc,.slb-library-person-directory) {
+    margin-bottom: 4px;
+}
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame :is(
+    .slb-library-index-layout:not(.is-index-open), .slb-library-people-detail-layout:not(.is-people-toc-open)
+) {
+    gap: 5px !important;
+}
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame :is(
+    .slb-library-index-layout:not(.is-index-open) > #slb-library-world-contents,
+    .slb-library-people-detail-layout:not(.is-people-toc-open) > .slb-library-person-directory,
+    .slb-library-diary-toc:has(#slb-library-memory-contents[hidden])
+) {
+    padding: 4px 6px !important;
+    margin-bottom: 0 !important;
+}
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame[data-book-type="world"] .slb-library-index-paper {
+    padding-block: 6px !important;
+}
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame[data-book-type="world"] .slb-library-index-paper .slb-library-detail-world {
+    padding: 0 !important;
+}
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-diary-toc + .slb-library-journal {
+    margin-top: 0;
+}
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-catalog-detail-nav {
+    margin-bottom: 4px;
+}
+#slb-library-overlay[data-library-theme="ebook"] .slb-library-reader-ebook .slb-library-detail-general {
+    padding: 8px 10px !important;
 }

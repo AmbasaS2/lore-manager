@@ -71,9 +71,12 @@ test('V10 book artwork, identity, language and navigation stay usable in a resiz
                 await choice.click();
                 assert.equal(await choice.getAttribute('aria-pressed'), 'false');
                 const toc = screen.locator('.slb-library-catalog-toc');
-                if (!await toc.evaluate(el => el.open)) await toc.locator('summary').click();
-                assert.equal(await toc.evaluate(el => el.open), true);
-                const jump = toc.locator('[data-action="catalog-jump"][data-uid="8"]');
+                if (await toc.count()) {
+                    if (!await toc.evaluate(el => el.open)) await toc.locator('summary').click();
+                    assert.equal(await toc.evaluate(el => el.open), true);
+                }
+                assert.equal(await screen.locator('[data-action="catalog-jump"]').count(), 0);
+                const jump = screen.locator('[data-action="entry"][data-uid="8"]');
                 assert.match(await jump.textContent(), /Harbor/);
                 await jump.click();
                 assert.equal(await screen.locator('.slb-library-detail[data-uid="8"] .slb-library-prose').textContent(), 'Original harbor '.repeat(350).trim());

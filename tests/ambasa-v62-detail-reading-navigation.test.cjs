@@ -47,7 +47,7 @@ async function fixture({ kind = 'general', theme = 'antique', n = 24, width = 39
     return { dom, win, lib, q, all, click, load, stats, state };
 }
 
-test('catalogue detail in antique and ebook has « ‹ record/total › » with first/last actions', async () => {
+test('catalogue detail in antique and ebook has one top record position and four bottom arrows', async () => {
     for (const theme of ['antique', 'ebook']) {
         const f = await fixture({ theme });
         try {
@@ -56,7 +56,9 @@ test('catalogue detail in antique and ebook has « ‹ record/total › » with 
             f.click('[data-action="entry"][data-uid="7"]');
             const pager = f.q('.slb-library-catalog-pager');
             assert.ok(pager);
-            assert.equal(pager.querySelector('small').textContent, '8 / 24');
+            assert.equal(f.q('.slb-library-entry-stepper > span').textContent, '08 / 24');
+            assert.equal(pager.querySelector('small,span'),null);
+            assert.equal(f.q('.slb-library-catalog-toc'),null);
             const arrows = ['first','prev','next','last'].map(k => f.q('[data-action="catalog-'+k+'"]'));
             assert.deepEqual(arrows.map(e => e.textContent), ['«','‹','›','»']);
             assert.deepEqual(arrows.map(e => e.disabled), [false,false,false,false]);

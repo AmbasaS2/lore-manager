@@ -51,7 +51,7 @@ test('Chromium 4 themes x 4 readers x 3 widths: pager, settings layer and mini l
                         }, { theme, kind });
                         await page.waitForSelector('.slb-library-page-navigation', { timeout: 4000, state: 'attached' });
                         if (!await page.locator('.slb-library-page-navigation').first().isVisible()) {
-                            if (kind==='general') await page.locator('.slb-library-catalog-toc summary').click();
+                            if (kind==='general' && await page.locator('.slb-library-catalog-toc summary').count()) await page.locator('.slb-library-catalog-toc summary').click();
                             else await page.locator('[data-action="'+kind+'-toc-toggle"]').click();
                         }
                         await page.waitForSelector('.slb-library-page-navigation', { timeout: 4000 });
