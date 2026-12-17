@@ -72,9 +72,19 @@ test('V10 book artwork, identity, language and navigation stay usable in a resiz
                 assert.equal(await choice.getAttribute('aria-pressed'), 'false');
                 assert.equal(await screen.locator('.slb-library-catalog-toc,[data-action="catalog-jump"]').count(),0);
                 assert.equal(await screen.locator('#slb-library-catalog-contents').isVisible(),true);
+                if (theme === 'ebook') {
+                    const cards = await screen.locator('.slb-library-catalog-card').evaluateAll(rows => rows.map(row => {
+                        const s = getComputedStyle(row);
+                        return {background:s.backgroundColor,borders:[s.borderTopWidth,s.borderRightWidth,s.borderBottomWidth,s.borderLeftWidth]};
+                    }));
+                    assert.deepEqual(cards,[0,1].map(()=>({background:'rgb(238, 240, 231)',borders:['0px','0px','0px','0px']})));
+                }
                 const jump = screen.locator('[data-action="entry"][data-uid="8"]');
                 assert.match(await jump.textContent(), /Harbor/);
                 await jump.click();
+                if (theme === 'ebook') {
+                    assert.equal(await screen.locator('.slb-library-catalog-card.is-active').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(220, 228, 212)');
+                }
                 assert.equal(await screen.locator('.slb-library-detail[data-uid="8"] .slb-library-prose').textContent(), 'Original harbor '.repeat(350).trim());
                 const geometry = await screen.evaluate(el => {
                     const top = el.previousElementSibling;

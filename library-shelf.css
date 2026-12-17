@@ -6874,7 +6874,7 @@
     border: 1px solid #c2c8bf !important;
     border-left: 3px solid #828d84 !important;
     border-radius: 0 !important;
-    background: #fdfdf9 !important;
+    background: #eef0e7 !important;
     color: #323a33 !important;
     padding: 9px 11px !important;
     margin: 0 !important;
@@ -10728,7 +10728,7 @@
     padding-block: 4px;
 }
 #slb-library-overlay[data-library-theme="ebook"] .slb-library-reader-ebook button.slb-library-catalog-card.is-active {
-    background: #e7ebdf !important;
+    background: #dce4d4 !important;
 }
 #slb-library-overlay[data-library-theme="antique"] .slb-library-reader-classic button.slb-library-catalog-card.is-active::before {
     background: var(--archive-binding);
