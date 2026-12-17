@@ -1,5 +1,7 @@
 // Extension-authored library UI only. Variants: en, ja, zh-CN, zh-TW, es; missing variants fall back to English.
 export const LIBRARY_UI = Object.freeze({
+  "캐릭터, 태그, 페르소나별로 조건을 고르세요. OR은 하나 이상, AND는 모두 일치해야 하며 NOT은 일치하면 제외합니다.": ["Choose conditions for characters, tags and personas. Match at least one OR item and all AND items. A matching NOT item rules the entry out.", "キャラクター、タグ、ペルソナごとに指定します。OR はいずれか、AND はすべてに一致、NOT は一致すると除外します。", "可为角色、标签和用户角色设置条件。OR 至少匹配一项，AND 必须全部匹配，NOT 匹配即排除。", "可為角色、標籤和使用者角色設定條件。OR 至少符合一項，AND 必須全部符合，NOT 符合即排除。", "Elige condiciones por personaje, etiqueta y persona. Deben coincidir al menos un OR y todos los AND. Un NOT coincidente excluye la entrada."],
+  "페르소나": ["Persona", "ペルソナ", "用户角色", "使用者角色", "Persona"],
   "원문 토큰": ["Original tokens", "原文のトークン", "原文词元", "原文權杖", "Tokens del original"],
   "사용 설명": ["User guide", "使い方", "使用说明", "使用說明", "Guía de uso"],
   "발동 설정": ["Activation settings", "発動設定", "触发设置", "觸發設定", "Ajustes de activación"],

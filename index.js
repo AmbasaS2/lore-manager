@@ -18,6 +18,8 @@ import {
 import { extension_settings } from '../../../extensions.js';
 import { getTokenCountAsync, getTokenizerBestMatch, getTokenizerModel, tokenizers } from '../../../tokenizers.js';
 import { power_user } from '../../../power-user.js';
+import * as nativeWorldInfo from '../../../world-info.js';
+const hasTargetRules = nativeWorldInfo.newWorldInfoEntryDefinition?.characterFilter?.type === 'array';
 import { getTextGenModel } from '../../../textgen-settings.js';
 import { loadWorldInfo, splitKeywordsAndRegexes, saveWorldInfo, setWIOriginalDataValue, deleteWIOriginalDataValue, updateWorldInfoList, worldInfoFilter, sortWorldInfoEntries, world_names, world_info, world_info_position, worldInfoCache, showWorldEditor, deleteWorldInfo, selected_world_info, setWorldInfoButtonClass, METADATA_KEY } from '../../../world-info.js';
 import { Popup, POPUP_TYPE, POPUP_RESULT } from '../../../popup.js';
@@ -8102,6 +8104,10 @@ function hasCompleteEnhancedEditor(edit) {
 function useNativeConnectionFilterLists(root) {
     root.querySelectorAll('.slb-filter-selection-slot').forEach(summary => summary.remove());
     root.querySelectorAll('.slb-filter-control-slot select[multiple]').forEach(select => {
+        // Keep the host's three-state Select2 choices and their click handler.
+        // Mobile ST skips Select2, so expose the same states in our existing list.
+        const rules = select.name === 'characterFilter' && select.classList.contains('select2_choice_clickable');
+        if (rules && select.nextElementSibling?.classList.contains('select2-container')) return;
         const existing = nativeConnectionFilterLists.get(select);
         if (existing) {
             existing.resume();
@@ -8117,7 +8123,7 @@ function useNativeConnectionFilterLists(root) {
         const list = document.createElement('div');
         list.className = 'slb-themed-filter-list';
         list.setAttribute('role', 'group');
-        list.setAttribute('aria-label', select.name === 'characterFilter' ? uiText("캐릭터 및 태그 연결 필터") : uiText("생성 유형 연결 필터"));
+        list.setAttribute('aria-label', rules ? uiText("적용 대상") : select.name === 'characterFilter' ? uiText("캐릭터 및 태그 연결 필터") : uiText("생성 유형 연결 필터"));
         select.classList.add('slb-themed-filter-source');
         select.insertAdjacentElement('afterend', list);
         let signature = '';
@@ -8149,11 +8155,15 @@ function useNativeConnectionFilterLists(root) {
                     const label = document.createElement('label');
                     label.className = 'slb-themed-filter-row';
                     label.title = option.text;
-                    const input = document.createElement('input');
-                    input.type = 'checkbox';
+                    const input = document.createElement(rules ? 'select' : 'input');
+                    if (rules) {
+                        for (const [value, text] of [['','—'],['oneOf','OR'],['required','AND'],['excluded','NOT']])
+                            input.add(new Option(text, value));
+                        input.setAttribute('aria-label', option.parentElement.label + ' · ' + option.text);
+                    } else input.type = 'checkbox';
                     input.dataset.optionIndex = String(index);
                     const title = document.createElement('span');
-                    title.textContent = option.text;
+                    title.textContent = rules ? option.parentElement.label + ' · ' + option.text : option.text;
                     label.append(input, title);
                     inputs.push(input);
                     (chunked ? chunk : list).append(label);
@@ -8164,13 +8174,37 @@ function useNativeConnectionFilterLists(root) {
                 if (chunks.length) list.append(...chunks);
                 list.scrollTop = scrollTop;
             }
+            const filter = rules && entryData(jQuery(select).data('uid'))?.characterFilter;
             inputs.forEach(input => {
-                const checked = Boolean(options[Number(input.dataset.optionIndex)]?.selected);
+                const option = options[Number(input.dataset.optionIndex)];
+                if (rules) {
+                    input.value = option.selected ? filter?.find?.(item => item.type === option.dataset.type && item.name === option.value)?.state || 'oneOf' : '';
+                    return;
+                }
+                const checked = Boolean(option?.selected);
                 if (input.checked !== checked) input.checked = checked;
             });
         };
-        list.addEventListener('change', event => {
+        list.addEventListener('change', async event => {
             const input = event.target;
+            if (rules && input instanceof HTMLSelectElement) {
+                const option = select.options[Number(input.dataset.optionIndex)];
+                const book = currentBookName();
+                const original = entryData(jQuery(select).data('uid'));
+                if (!option || book !== state.currentBook || !original || list.inert) { sync(); return; }
+                const type = option.dataset.type, name = option.value;
+                const items = [...(original.characterFilter || [])];
+                const at = items.findIndex(item => item.type === type && item.name === name);
+                if (at >= 0 && !input.value) items.splice(at, 1);
+                else if (at >= 0) items[at] = { ...items[at], state: input.value };
+                else if (input.value) items.push({ type, name, state: input.value });
+                else return;
+                list.inert = true;
+                try { await saveLibraryLoreSettings(book, original, { characterFilter: items }); }
+                catch (error) { sync(); notify(uiText(error.message), 'error'); }
+                finally { list.inert = false; }
+                return;
+            }
             if (!(input instanceof HTMLInputElement)) return;
             const option = select.options[Number(input.dataset.optionIndex)];
             if (!option || option.disabled) return;
@@ -8382,7 +8416,7 @@ function attachLoreEntryHelp(panels) {
         addLoreInfoIcon(label, help);
     }
     for (const [selector, help] of [
-        ['.slb-filter-title-slot-1','이 로어를 사용할 캐릭터 또는 태그를 지정합니다. 아무것도 선택하지 않으면 캐릭터에 따른 제한이 없습니다.'],
+        ['.slb-filter-title-slot-1',panels.filter.querySelector('select[name="characterFilter"].select2_choice_clickable') ? '캐릭터, 태그, 페르소나별로 조건을 고르세요. OR은 하나 이상, AND는 모두 일치해야 하며 NOT은 일치하면 제외합니다.' : '이 로어를 사용할 캐릭터 또는 태그를 지정합니다. 아무것도 선택하지 않으면 캐릭터에 따른 제한이 없습니다.'],
         ['.slb-filter-title-slot-2','일반 답변, 스와이프, 재생성 등 어떤 생성 상황에서 사용할지 지정합니다. 선택하지 않으면 생성 상황을 제한하지 않습니다.'],
     ]) {
         const label = panels.filter.querySelector(selector + ' > .slb-filter-title');
@@ -11302,7 +11336,7 @@ function matchesInjectionEntry(view, disk) {
     const expected = { ...disk };
     if (disk.position !== world_info_position.atDepth && disk.role === 0 && view.role === null) expected.role = null;
     if (disk.characterFilter == null && view.characterFilter) {
-        expected.characterFilter = { isExclude: false, names: [], tags: [] };
+        expected.characterFilter = Array.isArray(view.characterFilter) ? [] : { isExclude: false, names: [], tags: [] };
     }
     return sameLorebook(view, expected);
 }
@@ -11402,7 +11436,7 @@ function applyLibraryLoreSettings(book, next, entry, patch) {
         setWIOriginalDataValue(next, entry.uid, 'position', changes.position === 0 ? 'before_char' : 'after_char');
     }
     for (const [field, value] of Object.entries(changes)) {
-        if (field === 'characterFilter' && !value.names.length && !value.tags.length && !value.isExclude) {
+        if (field === 'characterFilter' && !Array.isArray(value) && !value.names.length && !value.tags.length && !value.isExclude) {
             // Preserve extension-provided fields of a nonstandard filter.
             if (Object.keys(value).every(key => ['names', 'tags', 'isExclude'].includes(key))) {
                 delete entry.characterFilter;
@@ -12352,6 +12386,8 @@ function initStandaloneLibrary({ createStandaloneLibrary, LIBRARY_BOOK_TYPES, ca
         saveInjection: saveLibraryInjection,
         saveLoreSettings: saveLibraryLoreSettings,
         getLoreTargets: () => ({
+            modern: hasTargetRules,
+            personas: hasTargetRules ? Object.entries(power_user.personas || {}).map(([value, label]) => ({ value, label })) : [],
             names: (characters || []).filter(character => character?.avatar)
                 .map(character => ({ value: character.avatar.replace(/\.[^/.]+$/, ''), label: character.avatar.replace(/\.[^/.]+$/, '') })),
             tags: (globalThis.SillyTavern?.getContext?.()?.tags || [])

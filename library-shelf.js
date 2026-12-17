@@ -2152,8 +2152,10 @@ export function createStandaloneLibrary({
                     ["clock", "첫 발동 지연", "채팅이 몇 개 쌓인 뒤부터 발동할지 정해요.\n10 = 10개 쌓인 뒤부터. 비우면 제한 없어요."],
                 ],
                 scope: [
+                    ...(modern ? [["users", "적용 대상", "캐릭터, 태그, 페르소나별로 조건을 고르세요. OR은 하나 이상, AND는 모두 일치해야 하며 NOT은 일치하면 제외합니다."]] : [
                     ["users", "캐릭터", "드롭다운에서 원하는 캐릭터나 태그를 선택해요. ×로 제거할 수 있어요.\n아무것도 고르지 않으면 캐릭터 제한이 없습니다."],
                     ["user-slash", "선택 대상 제외", "끄면 선택한 캐릭터·태그에만 적용해요.\n켜면 선택한 대상을 제외해요."],
+                    ]),
                     ["comment-dots", "생성 유형", "일반 답변, 이어쓰기, 스와이프, 재생성, 사용자 대사, 백그라운드 중 체크한 상황에서만 사용해요.\n아무것도 체크하지 않으면 모두 허용해요."],
                     ["search-plus", "추가 검색 대상", "대화 외에도 키워드를 찾을 곳을 골라요.\n체크한 페르소나, 캐릭터 설명·성격·깊이 프롬프트, 시나리오, 제작자 노트도 검색해요."],
                 ],
@@ -2374,9 +2376,18 @@ export function createStandaloneLibrary({
         const scope = panel.scope;
         const filter = original.characterFilter || {};
         const options = getLoreTargets?.() || {};
+        const modern = Array.isArray(filter) || options.modern;
+        const draft = { characterFilter: structuredClone(filter) };
+        if (options.modern && original.characterFilter && (!Array.isArray(filter) || filter.some(item => !item.state))) {
+            const { migrateCharacterFilter } = await import('../../../world-info-character-filter.js');
+            migrateCharacterFilter(draft);
+        }
+        const rules = Array.isArray(draft.characterFilter) ? draft.characterFilter : [];
         const selected = { names: [...(filter.names || [])], tags: [...(filter.tags || [])] };
         const targetControls = [];
-        for (const [key, label] of [['names', '캐릭터'], ['tags', '태그']]) {
+        const kinds = [['names', '캐릭터', 'character'], ['tags', '태그', 'tag']];
+        if (modern) kinds.push(['personas', '페르소나', 'persona']);
+        for (const [key, label, type] of kinds) {
             const wrap = element(doc, 'div', 'slb-library-lore-field');
             wrap.append(element(doc, 'span', '', uiText(label)));
             const list = element(doc, 'div', 'slb-library-lore-chips');
@@ -2388,36 +2399,60 @@ export function createStandaloneLibrary({
                 const empty = element(doc, 'option', '', uiText("선택"));
                 empty.value = '';
                 picker.replaceChildren(empty);
-                for (const value of selected[key]) {
-                    const chip = button(doc, '', (labels.get(value) || value) + ' ×');
+                const values = modern ? rules.filter(item => item.type === type).map(item => item.name) : selected[key];
+                const chosen = new Set(values);
+                for (const value of values) {
+                    const name = labels.get(value) || value;
+                    const rule = modern && rules.find(item => item.type === type && item.name === value);
+                    const chip = button(doc, '', modern ? '×' : name + ' ×');
                     chip.disabled = editor.saving;
-                    chip.setAttribute('aria-label', (labels.get(value) || value) + ' · ' + uiText("삭제"));
+                    chip.setAttribute('aria-label', name + ' · ' + uiText("삭제"));
                     chip.addEventListener('click', () => {
-                        selected[key] = selected[key].filter(item => item !== value);
+                        if (rule) rules.splice(rules.indexOf(rule), 1);
+                        else selected[key] = selected[key].filter(item => item !== value);
                         renderTargets(); update();
                     });
-                    list.append(chip);
+                    if (rule) {
+                        const row = element(doc, 'div', 'slb-library-lore-rule');
+                        const condition = element(doc, 'select');
+                        condition.setAttribute('aria-label', uiText(label) + ' · ' + name);
+                        for (const [state, text] of [['oneOf','OR'],['required','AND'],['excluded','NOT']]) {
+                            const opt = element(doc, 'option', '', text);
+                            opt.value = state; condition.append(opt);
+                        }
+                        condition.value = rule.state;
+                        condition.disabled = editor.saving;
+                        condition.addEventListener('change', () => { rule.state = condition.value; update(); });
+                        row.append(element(doc, 'span', '', name), condition, chip);
+                        list.append(row);
+                    } else list.append(chip);
                 }
-                for (const [value, label] of labels) if (!selected[key].includes(value)) {
+                for (const [value, label] of labels) if (!chosen.has(value)) {
                     const option = element(doc, 'option', '', label); option.value = value; picker.append(option);
                 }
                 list.hidden = !list.childElementCount;
             }
             picker.addEventListener('change', () => {
-                if (picker.value && !selected[key].includes(picker.value)) selected[key].push(picker.value);
+                if (modern && picker.value) rules.push({type, name: picker.value, state:'oneOf'});
+                else if (picker.value && !selected[key].includes(picker.value)) selected[key].push(picker.value);
                 renderTargets(); update();
             });
             targetControls.push({ picker, list, renderTargets });
             controls.push(picker);
             wrap.append(picker, list); scope.append(wrap); renderTargets();
         }
-        const exclude = check(scope, 'characterFilterExclude', '선택 대상 제외', Boolean(filter.isExclude));
-        editors.delete('characterFilterExclude');
-        const snapshotFilter = () => JSON.stringify([selected.names, selected.tags, exclude.checked]);
-        editors.set('characterFilter', {
-            snapshot: snapshotFilter, initial: snapshotFilter(),
-            read: () => ({...filter, names: selected.names, tags: selected.tags, isExclude: exclude.checked}),
-        });
+        if (modern) {
+            const snapshot = () => JSON.stringify(rules);
+            editors.set('characterFilter', { snapshot, initial: snapshot(), read: () => rules });
+        } else {
+            const exclude = check(scope, 'characterFilterExclude', '선택 대상 제외', Boolean(filter.isExclude));
+            editors.delete('characterFilterExclude');
+            const snapshotFilter = () => JSON.stringify([selected.names, selected.tags, exclude.checked]);
+            editors.set('characterFilter', {
+                snapshot: snapshotFilter, initial: snapshotFilter(),
+                read: () => ({...filter, names: selected.names, tags: selected.tags, isExclude: exclude.checked}),
+            });
+        }
         const triggersTitle = element(doc, 'span', 'slb-library-lore-section-label', uiText("생성 유형"));
         scope.append(triggersTitle);
         const triggerGrid = grid(scope);
