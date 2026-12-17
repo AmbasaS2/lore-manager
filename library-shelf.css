@@ -10731,3 +10731,13 @@
 #slb-library-overlay[data-library-theme="ebook"] .slb-library-reader-ebook .slb-library-detail-general {
     padding: 8px 10px !important;
 }
+
+/* The absolute book settings disclosure must stay inside the reading body
+   even when a short entry no longer supplies enough content height. */
+#slb-library-overlay[data-library-theme] .slb-library-screen-scroll > .slb-library-body:has(.slb-library-book-meta[open]) {
+    box-sizing: border-box;
+    min-height: 100%;
+}
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame:has(.slb-library-book-meta[open]) {
+    overflow: visible;
+}
