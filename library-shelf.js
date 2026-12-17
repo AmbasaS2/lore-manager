@@ -2019,7 +2019,7 @@ export function createStandaloneLibrary({
         closeReaderTools();
         if (edit) { const previous = edit; resetEdit(); replaceEditSurface(previous.uid, previous.field); }
         const shell = overlay.querySelector('.slb-library-shell');
-        const backdrop = element(doc, 'div', 'slb-library-cover-backdrop');
+        const backdrop = element(doc, 'div', 'slb-library-cover-backdrop slb-library-lore-backdrop');
         const dialog = element(doc, 'section', 'slb-library-cover-dialog slb-library-lore-dialog');
         dialog.setAttribute('role', 'dialog');
         dialog.setAttribute('aria-modal', 'true');
@@ -2198,6 +2198,7 @@ export function createStandaloneLibrary({
         ]) {
             const keywords = textField(a, key, label, (original[key] || []).join('\n'), true,
                 value => [...new Set(value.split(/\r?\n/).map(word => word.trim()).filter(Boolean))]);
+            keywords.rows = Math.min(4, Math.max(2, (original[key] || []).length));
             keywords.placeholder = uiText("한 줄에 하나씩");
             if (record[key]?.trim()) {
                 const translated = element(doc, 'div', 'slb-library-lore-translation');
@@ -2229,9 +2230,9 @@ export function createStandaloneLibrary({
         tri(weightRow, 'useGroupScoring', '그룹 점수 사용');
         check(g, 'groupOverride', '그룹 우선 선택');
         const timing = grid(g, 3);
-        numeric(timing, 'sticky', '유지', null, 1, 10000, true);
-        numeric(timing, 'cooldown', '재발동 대기', null, 1, 10000, true);
-        numeric(timing, 'delay', '첫 발동 지연', null, 1, 10000, true);
+        numeric(timing, 'sticky', '유지', null, 1, 10000, true).placeholder = uiText("사용 안 함");
+        numeric(timing, 'cooldown', '재발동 대기', null, 1, 10000, true).placeholder = uiText("사용 안 함");
+        numeric(timing, 'delay', '첫 발동 지연', null, 1, 10000, true).placeholder = uiText("사용 안 함");
         const scope = panel.scope;
         const filter = original.characterFilter || {};
         const options = getLoreTargets?.() || {};

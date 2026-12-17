@@ -10106,6 +10106,11 @@
 }
 
 /* The entry's native activation settings are an on-demand internal sheet. */
+/* Reader sticky headings and tool menus may use z-index up to 90. Keep the
+   editor above them, with its own discard confirmation above the editor. */
+#slb-library-overlay .slb-library-lore-backdrop { z-index: 100; }
+#slb-library-overlay .slb-library-lore-backdrop ~ .slb-library-confirm-backdrop { z-index: 110; }
+
 #slb-library-overlay .slb-library-lore-dialog {
     box-sizing: border-box;
     display: flex;

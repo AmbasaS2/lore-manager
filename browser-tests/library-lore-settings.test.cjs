@@ -53,6 +53,15 @@ test('compact activation settings edit only the selected entry, isolate Azure te
             assert.equal(await page.locator('#host').evaluate(e=>getComputedStyle(e).textShadow),'rgb(0, 0, 0) 0px 0px 5px');
             for(const locator of [dialog.locator('h3'), page.locator('.slb-library-entry-title').first(), dialog.locator('[data-lore-field="key"]')])
                 assert.equal(await locator.evaluate(e=>getComputedStyle(e).textShadow),'none',label);
+            // A low-z-index modal can pass DOM geometry checks while the
+            // sticky reader header actually paints over it. Test hit order.
+            for (const selector of ['h3','[role="tab"]','[data-lore-field="position"]']) {
+                const topmost = await dialog.locator(selector).first().evaluate(node => {
+                    const rect = node.getBoundingClientRect();
+                    return node.contains(document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2));
+                });
+                assert.equal(topmost,true,label+' '+selector+' is unobscured');
+            }
             assert.equal(await dialog.locator('.slb-library-lore-translation').count(),2);
             assert.equal(await dialog.locator('[data-lore-field="key"]').inputValue(),'Alice\n/a{1,2}/');
             assert.equal(await dialog.locator('.slb-library-cover-save').isDisabled(),true);
