@@ -146,7 +146,7 @@ test('all four people readers show five names then paginated arrows, preserving 
    assert.deepEqual(f.qa('.slb-library-person-row').map(x=>x.dataset.uid),['5','6','7','8','9']);
    assert.ok(f.q('[data-action="people-toc-toggle"]'));
    assert.equal(f.q('.slb-library-detail-people').dataset.uid,'7');
-   f.click('[data-action="people-back"]');
+   f.click('[data-action="people-toc-toggle"]');
    assert.deepEqual(f.qa('.slb-library-person-row').map(x=>x.dataset.uid),['5','6','7','8','9']);
    f.click('[data-action="people-next"]');
    f.click('[data-action="people-next"]');

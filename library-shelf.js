@@ -4796,7 +4796,6 @@ export function createStandaloneLibrary({
             const layout = element(doc, 'div', 'slb-library-people-detail-layout');
             layout.classList.toggle('is-people-toc-open', !peopleTocCollapsed);
             const detailPage = element(doc, 'div', 'slb-library-person-profile');
-            detailPage.append(button(doc, 'slb-library-person-back', uiText("‹ 인물록"), 'people-back'));
             detailPage.append(renderDetail(selected, 'people'));
             layout.append(directory, detailPage);
             body.append(layout);
@@ -5662,12 +5661,6 @@ export function createStandaloneLibrary({
             peoplePage = action === 'people-first' ? 0
                 : action === 'people-last' ? lastPage
                 : Math.max(0, Math.min(peoplePage + (action === 'people-next' ? 1 : -1), lastPage));
-            renderBook();
-        } else if (action === 'people-back') {
-            const decision = discardOrStay({ allowTags: true });
-            if (decision !== true && !await decision) return;
-            selectedUid = null;
-            resetEdit();
             renderBook();
         } else if (action === 'entry' || action === 'catalog-jump') showEntry(uid);
         else if (action === 'book-language') {

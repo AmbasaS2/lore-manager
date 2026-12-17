@@ -223,6 +223,35 @@ test('reader position uses the heading font scale and borderless arrows without 
                     await stepper.waitFor();
                     const counter=stepper.locator('span');
                     const first=await counter.textContent();
+                    if(type==='people'){
+                        assert.equal(await page.locator('.slb-library-person-back,[data-action="people-back"]').count(),0);
+                        const detail=await page.locator('.slb-library-detail-people').elementHandle();
+                        const toc=page.locator('[data-action="people-toc-toggle"]');
+                        await toc.click();
+                        assert.equal(await page.locator('#slb-library-people-contents').isVisible(),true);
+                        await toc.click();
+                        assert.ok(await detail.evaluate(el=>el.isConnected));
+                    }
+                    if(theme==='ebook'){
+                        const area=await page.locator('.slb-library-reader-frame').evaluate(el=>{
+                            const inner=el.querySelector('.slb-library-reader-inner');
+                            const paper=el.querySelector('.slb-library-ebook-paper');
+                            const header=el.querySelector('.slb-library-reader-bookline');
+                            const screen=el.closest('.slb-library-screen-scroll');
+                            const r=n=>n.getBoundingClientRect();
+                            return {outerPadding:getComputedStyle(el).padding,paperPadding:getComputedStyle(paper).padding,
+                                innerPadding:getComputedStyle(inner).padding,innerW:r(inner).width,paperW:r(paper).width,
+                                headerTop:r(header).top-r(screen).top,headerLeft:r(header).left-r(screen).left,
+                                detailTop:el.querySelector('.slb-library-detail-people')?r(el.querySelector('.slb-library-detail-people')).top-r(screen).top:null,
+                                overflow:screen.scrollWidth-screen.clientWidth};
+                        });
+                        assert.equal(area.outerPadding,'0px');
+                        assert.equal(area.paperPadding,'0px');
+                        assert.equal(area.innerPadding,'4px 6px');
+                        assert.ok(Math.abs(area.innerW-area.paperW)<1,JSON.stringify(area));
+                        assert.ok(area.headerTop<=24&&area.headerLeft<=26&&area.overflow<=2,JSON.stringify(area));
+                        if(area.detailTop!==null)assert.ok(area.detailTop<=130,JSON.stringify(area));
+                    }
                     const same=await stepper.elementHandle();
                     for(const scale of [.9,1,1.25]){
                         await page.locator('#slb-library-overlay').evaluate((el,v)=>el.style.setProperty('--slb-font-scale',String(v)),scale);

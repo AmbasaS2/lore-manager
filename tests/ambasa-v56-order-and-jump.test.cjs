@@ -142,7 +142,7 @@ test('reverse order shows most recent memory entry in BOTH the TOC and journal r
     }
 });
 
-test('reverse cardfile and people pages show last original record first; back preserves the page', async () => {
+test('reverse cardfile and people pages show last original record first; returning to the list preserves the page', async () => {
     for (const theme of ['antique', 'mac', 'blackberry', 'ebook']) {
         for (const kind of ['general', 'people']) {
             const f = await fixture({ theme, kind, n: 23 });
@@ -167,7 +167,7 @@ test('reverse cardfile and people pages show last original record first; back pr
                     f.click('[data-action="people-next"]');
                     f.click('[data-action="entry"][data-uid="17"]');
                     assert.equal(f.q('.slb-library-detail-people').dataset.uid, '17');
-                    f.click('[data-action="people-back"]');
+                    f.click('[data-action="people-toc-toggle"]');
                     assert.equal(f.q('.slb-library-page-jump').textContent, '2 / 5');
                 }
                 assert.equal(f.stats.orderSaves, 1);

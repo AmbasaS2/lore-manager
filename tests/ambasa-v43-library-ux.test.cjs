@@ -170,7 +170,7 @@ test('world reference keeps the vertical searchable index visible beside its det
  }finally{f.dom.window.close()}
 });
 
-test('contacts keep their searchable TOC beside a selected profile and retain back navigation',async()=>{
+test('contacts keep their searchable TOC beside a selected profile without duplicate back navigation',async()=>{
  const f=await setup({type:'people'});
  try{
    await f.load();
@@ -183,9 +183,11 @@ test('contacts keep their searchable TOC beside a selected profile and retain ba
    assert.equal(f.all('.slb-library-person-row').length,1);
    assert.ok(f.q('[data-action="people-toc-toggle"]'));
    assert.equal(f.q('.slb-library-detail-people').dataset.uid,'18');
-   f.click('[data-action="people-back"]');
+   assert.equal(f.q('.slb-library-person-back'),null);
+   f.click('[data-action="people-toc-toggle"]');
+   assert.equal(f.q('#slb-library-people-contents').hidden,false);
    assert.equal(f.all('.slb-library-person-row').length,1);
-   assert.equal(f.q('.slb-library-detail-people'),null);
+   assert.equal(f.q('.slb-library-detail-people').dataset.uid,'18');
  }finally{f.dom.window.close()}
 });
 

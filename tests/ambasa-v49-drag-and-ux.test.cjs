@@ -198,7 +198,8 @@ test('no redundant PERSONAL INDEX, no fabricated status controls, only BlackBerr
    assert.equal(f.q('.slb-library-screen-scroll .slb-library-device-nav-symbol'),null);
   assert.equal(f.q('.slb-library-person-back'),null);
   f.click('[data-action="entry"][data-uid="4"]');
-  assert.equal(f.q('.slb-library-person-back').textContent,'‹ 인물록');
+  assert.equal(f.q('.slb-library-person-back'),null);
+  assert.ok(f.q('[data-action="people-toc-toggle"]'));
  }finally{f.dom.window.close()}
 });
 test('native WorldInfo styling stays free of library typography and observers',()=>{

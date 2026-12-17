@@ -1714,7 +1714,6 @@
     background: var(--ll-warm);
     color: var(--ll-ink);
 }
-#slb-library-overlay .slb-library-person-back { margin-bottom: 13px; }
 #slb-library-overlay .slb-library-person-profile .slb-library-detail {
     min-width: 0;
     color: var(--ll-ink);
@@ -2750,7 +2749,6 @@
     min-height: 28px;
 }
 #slb-library-overlay .slb-library-nav-top > button,
-#slb-library-overlay .slb-library-person-back,
 #slb-library-overlay .slb-library-catalog-detail-nav > button,
 #slb-library-overlay .slb-library-catalog-pager > button,
 #slb-library-overlay .slb-library-diary-pager > button {
@@ -9030,12 +9028,19 @@
 #slb-library-overlay[data-library-theme="blackberry"] .slb-library-reader-frame :is(.slb-library-prose,.slb-library-memory-preview,.slb-library-memory-summary) {
     font: 13px/1.65 system-ui,Arial,sans-serif;
 }
-/* E-ink: paper is the reader, not a stack of dark application panels. */
+/* E-ink: keep the device bezel, not three stacked reading insets. */
+#slb-library-overlay[data-library-theme="ebook"] .slb-library-reader-frame.slb-library-reader-ebook,
+#slb-library-overlay[data-library-theme="ebook"] .slb-library-reader-ebook .slb-library-ebook-paper {
+    padding: 0 !important;
+}
 #slb-library-overlay[data-library-theme="ebook"] .slb-library-reader-ebook .slb-library-reader-inner {
-    width: min(100%, 674px);
+    width: 100%;
     margin-inline: auto;
-    padding: 12px 24px !important;
+    padding: 4px 6px !important;
     background: #fbfaf6 !important;
+}
+#slb-library-overlay[data-library-theme="ebook"] .slb-library-reader-ebook[data-book-type="people"] :is(.slb-library-person-directory,.slb-library-person-profile) {
+    padding: 5px 6px !important;
 }
 #slb-library-overlay[data-library-theme="ebook"] .slb-library-reader-ebook :is(.slb-library-diary-toc,.slb-library-index,.slb-library-person-directory,.slb-library-catalog-toc) {
     border: 0;
@@ -9115,7 +9120,6 @@
 @container (max-width: 500px) {
     #slb-library-overlay[data-library-theme] .slb-library-body[data-type="books"] { padding: 10px 9px 6px; }
     #slb-library-overlay[data-library-theme="mac"] .slb-library-reader-mac .slb-library-reader-inner { padding: 10px 12px !important; }
-    #slb-library-overlay[data-library-theme="ebook"] .slb-library-reader-ebook .slb-library-reader-inner { padding: 10px 13px !important; }
     #slb-library-overlay[data-library-theme="ebook"] .slb-library-reader-ebook :is(.slb-library-detail-head h3,.slb-library-memory-record-heading h3,.slb-library-diary-heading h3) { font-size: 21px; }
     #slb-library-overlay[data-library-theme="ebook"] .slb-library-reader-ebook :is(.slb-library-prose,.slb-library-memory-summary,.slb-library-memory-preview),
     #slb-library-overlay[data-library-theme="antique"] .slb-library-reader-classic[data-book-type="memory"] :is(.slb-library-prose,.slb-library-memory-preview,.slb-library-memory-summary) { font-size: 14px; }

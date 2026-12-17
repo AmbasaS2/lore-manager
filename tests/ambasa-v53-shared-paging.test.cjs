@@ -196,7 +196,7 @@ test('people directory remains bounded and returns to the correct page after pro
             assert.equal(f.q('.slb-library-people-pages small').textContent, '3 / 48');
             f.click('[data-action="entry"][data-uid="12"]');
             assert.equal(f.q('.slb-library-detail-people').dataset.uid, '12');
-            f.click('[data-action="people-back"]');
+            f.click('[data-action="people-toc-toggle"]');
             assert.equal(f.q('.slb-library-people-pages small').textContent, '3 / 48');
             assert.ok(f.q('[data-action="entry"][data-uid="12"]'));
             await f.setSize(20);
