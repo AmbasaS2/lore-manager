@@ -407,6 +407,8 @@ export function createStandaloneLibrary({
     setCleanVariant = async () => {},
     getLinkedOnly = () => true,
     getCharacterName = () => '',
+    getFavoritesEnabled = () => true,
+    setFavoritesEnabled = async () => {},
     getFavorites = () => [],
     setFavorites = async () => {},
     getRecent = () => null,
@@ -821,7 +823,7 @@ export function createStandaloneLibrary({
         const prefix = input.dataset.prefix;
         if (prefix === 'catalog-list') {
             catalogPage = target - 1;
-            if (['mac', 'blackberry'].includes(libraryTheme())) selectedUid = null;
+            selectedUid = null;
         } else if (prefix === 'memory-list') {
             diaryTocPage = target - 1;
         } else if (prefix === 'world') {
@@ -1532,7 +1534,11 @@ export function createStandaloneLibrary({
         const closeButton = button(doc, 'slb-library-close', '', 'close');
         closeButton.append(faIcon(doc, 'xmark'));
         closeButton.setAttribute('aria-label', uiText("서재 닫기"));
-        headerActions.append(minimizeButton, settingsButton, closeButton);
+        const language = button(doc, 'slb-library-book-language', '', 'book-language');
+        language.append(faIcon(doc, 'language'));
+        language.setAttribute('aria-label', uiText("번역 보기"));
+        language.hidden = true;
+        headerActions.append(language, minimizeButton, settingsButton, closeButton);
         top.append(heading, headerActions);
         const navigation = element(doc, 'div', 'slb-library-navigation');
         const navTop = element(doc, 'div', 'slb-library-nav-top');
@@ -1559,10 +1565,6 @@ export function createStandaloneLibrary({
         const readerSearchAnchor = element(doc, 'div', 'slb-library-reader-search-anchor');
         readerSearchAnchor.append(search, searchToggle);
         navTools.append(readerSearchAnchor);
-        const language = button(doc, 'slb-library-book-language', '', 'book-language');
-        language.append(faIcon(doc, 'language'));
-        language.setAttribute('aria-label', uiText("번역 보기"));
-        navTools.insertBefore(language, readerSearchAnchor);
         const appearance = element(doc, 'div', 'slb-library-appearance');
         const appearanceLabel = element(doc, 'label', '', uiText("테마"));
         appearanceLabel.htmlFor = 'slb-library-theme-mode';
@@ -1618,19 +1620,6 @@ export function createStandaloneLibrary({
         }
         shelfRowsSelect.value = String([1, 2, 3].includes(Number(getShelfRows())) ? getShelfRows() : 3);
         shelfRowsLabel.append(shelfRowsSelect);
-        const memoryViewLabel = element(doc, 'label', 'slb-library-memory-view-setting');
-        memoryViewLabel.htmlFor = 'slb-library-memory-view';
-        memoryViewLabel.append(element(doc, 'span', '', uiText("메모리 보기 방식")));
-        const memoryViewSelect = element(doc, 'select', 'slb-library-memory-view-select');
-        memoryViewSelect.id = 'slb-library-memory-view';
-        memoryViewSelect.setAttribute('aria-label', uiText("메모리 보기 방식"));
-        for (const [value, label] of [['continuous', uiText("연속 기록장")], ['timeline', uiText("타임라인")], ['page', uiText("페이지 넘김")]]) {
-            const option = element(doc, 'option', '', label);
-            option.value = value;
-            memoryViewSelect.append(option);
-        }
-        memoryViewSelect.value = preferredMemoryView();
-        memoryViewLabel.append(memoryViewSelect);
         const linkedLabel = element(doc, 'label', 'slb-library-linked-setting');
         const linkedCheck = element(doc, 'input');
         linkedCheck.type = 'checkbox';
@@ -1644,7 +1633,13 @@ export function createStandaloneLibrary({
             guide.append(faIcon(doc, 'circle-question'));
             settingsHeading.append(guide);
         }
-        settingsPanel.append(settingsHeading, launcherLevelRow, fontScaleRow, appearance, shelfRowsLabel, memoryViewLabel, linkedLabel);
+        const favoritesLabel = element(doc, 'label', 'slb-library-linked-setting');
+        const favoritesCheck = element(doc, 'input');
+        favoritesCheck.type = 'checkbox';
+        favoritesCheck.id = 'slb-library-favorites-enabled';
+        favoritesCheck.checked = getFavoritesEnabled() !== false;
+        favoritesLabel.append(favoritesCheck, element(doc, 'span', '', uiText("즐겨찾기 사용")));
+        settingsPanel.append(settingsHeading, launcherLevelRow, fontScaleRow, appearance, shelfRowsLabel, linkedLabel, favoritesLabel);
         navigation.append(navTop, navTools);
         const body = element(doc, 'main', 'slb-library-body');
         const screen = element(doc, 'div', 'slb-library-screen-scroll');
@@ -1706,8 +1701,6 @@ export function createStandaloneLibrary({
             if (settingsOpen && launcherPicker && !launcherPicker.disabled) {
                 syncLauncherLevel(launcherPicker, launcherLevelForSize(launcherSize));
             }
-            const memoryPicker = panel.querySelector('#slb-library-memory-view');
-            if (memoryPicker && !appearanceSaving) memoryPicker.value = preferredMemoryView();
         }
         const opener = overlay.querySelector('[data-action="settings"]');
         if (opener) opener.setAttribute('aria-expanded', String(settingsOpen));
@@ -2744,6 +2737,8 @@ export function createStandaloneLibrary({
         if (rowsSelect) rowsSelect.value = String([1, 2, 3].includes(Number(getShelfRows())) ? getShelfRows() : 3);
         const linkedCheck = overlay.querySelector('#slb-library-linked-only');
         if (linkedCheck) linkedCheck.checked = Boolean(getLinkedOnly());
+        const favoritesCheck = overlay.querySelector('#slb-library-favorites-enabled');
+        if (favoritesCheck) favoritesCheck.checked = getFavoritesEnabled() !== false;
     }
     async function updateAppearance(value) {
         if (!isOpen() || appearanceSaving || coverEditor) return;
@@ -2898,6 +2893,30 @@ export function createStandaloneLibrary({
                 input.disabled = false;
                 input.checked = Boolean(getLinkedOnly());
             }
+        }
+    }
+    async function updateFavoritesEnabled(enabled, input) {
+        if (!isOpen() || appearanceSaving || coverEditor || saving) {
+            input.checked = getFavoritesEnabled() !== false;
+            return;
+        }
+        if ((getFavoritesEnabled() !== false) === enabled) return;
+        const owner = overlay;
+        appearanceSaving = true;
+        input.disabled = true;
+        try {
+            await setFavoritesEnabled(enabled);
+            if (!isOpen() || overlay !== owner) return;
+            if (!enabled) shelfFavorites = false;
+            const star = overlay.querySelector('[data-action="heading-favorite"]');
+            if (star) star.hidden = !enabled;
+            if (!currentBook) bookList();
+        } catch (error) {
+            notifyStatus(uiText("표시 설정 저장 실패: ") + uiText(String(error?.message || error)), 'error');
+        } finally {
+            appearanceSaving = false;
+            input.disabled = false;
+            input.checked = getFavoritesEnabled() !== false;
         }
     }
     function bookTags(book) {
@@ -3176,6 +3195,7 @@ export function createStandaloneLibrary({
         selectedUid = null;
         const nav = overlay.querySelector('.slb-library-navigation');
         nav.classList.remove('slb-library-has-book', 'is-search-open');
+        overlay.querySelector('[data-action="book-language"]').hidden = true;
         updateLibraryWindowTitle();
         nav.querySelector('.slb-library-current').textContent = uiText("로어북 서가");
         nav.querySelector('.slb-library-nav-tags')?.replaceChildren();
@@ -3185,6 +3205,8 @@ export function createStandaloneLibrary({
         }
 
         const hasLinks = linkedNames instanceof Set && linkedNames.size > 0;
+        const favoritesEnabled = getFavoritesEnabled() !== false;
+        if (!favoritesEnabled) shelfFavorites = false;
         const scope = shelfFavorites ? 'favorites' : shelfScope || (allBooks ? 'all' : 'linked');
         const linked = uniqueLibraryBooks(bookNames, linkedNames).filter(book =>
             scope === 'favorites' ? favorites.has(book.name) : scope === 'all' || !hasLinks || book.linked);
@@ -3269,7 +3291,7 @@ export function createStandaloneLibrary({
             if (mode === 'mac' && shelfType !== 'all' && savedTypeOf(book.name) !== shelfType) return false;
             return true;
         });
-        if (favorites.size) candidates = [
+        if (favoritesEnabled && favorites.size) candidates = [
             ...candidates.filter(book => favorites.has(book.name)),
             ...candidates.filter(book => !favorites.has(book.name)),
         ];
@@ -3294,7 +3316,7 @@ export function createStandaloneLibrary({
             if (mode === 'mac') {
                 const folder = button(doc, 'slb-library-folder-card', '', 'select-book');
                 folder.classList.toggle('is-recent-book', recent?.book === item.name);
-                folder.classList.toggle('is-favorite', favorites.has(item.name));
+                folder.classList.toggle('is-favorite', favoritesEnabled && favorites.has(item.name));
                 folder.dataset.book = item.name;
             if (renameBook || deleteBook) { folder.setAttribute("aria-haspopup", "menu"); folder.setAttribute("aria-expanded", "false"); }
                 folder.title = item.name;
@@ -3310,7 +3332,7 @@ export function createStandaloneLibrary({
             if (mode === 'blackberry') {
                 const app = button(doc, 'slb-library-app-card', '', 'select-book');
                 app.classList.toggle('is-recent-book', recent?.book === item.name);
-                app.classList.toggle('is-favorite', favorites.has(item.name));
+                app.classList.toggle('is-favorite', favoritesEnabled && favorites.has(item.name));
                 app.dataset.book = item.name;
             if (renameBook || deleteBook) { app.setAttribute("aria-haspopup", "menu"); app.setAttribute("aria-expanded", "false"); }
                 app.title = item.name;
@@ -3328,7 +3350,7 @@ export function createStandaloneLibrary({
                 const entry = element(doc, 'div', 'slb-library-cover-item');
                 const opener = button(doc, 'slb-library-cover-open', '', 'select-book');
                 opener.classList.toggle('is-recent-book', recent?.book === item.name);
-                opener.classList.toggle('is-favorite', favorites.has(item.name));
+                opener.classList.toggle('is-favorite', favoritesEnabled && favorites.has(item.name));
                 opener.dataset.book = item.name;
                 opener.setAttribute('aria-label', item.name + uiText(" · 로어북 열기"));
                 const art = element(doc, 'div', 'slb-library-cover-art slb-library-cover-type-' + type
@@ -3431,7 +3453,8 @@ export function createStandaloneLibrary({
         const toolbar = element(doc, 'div', 'slb-library-shelf-toolbar');
         shelfResumeControl = makeResumeControl();
         const filterRow = element(doc, 'div', 'slb-library-shelf-filter-row');
-        filterRow.append(scopeTabs, tagbar, favoriteTab);
+        filterRow.append(scopeTabs, tagbar);
+        if (favoritesEnabled) filterRow.append(favoriteTab);
         toolbar.append(filterRow, head);
         syncResumeControl();
         resolveLegacyRecent();
@@ -3494,7 +3517,7 @@ export function createStandaloneLibrary({
         const info = element(doc, 'div', 'slb-library-book-info');
         info.append(bookCountLine());
         const filters = element(doc, 'div', 'slb-library-filters');
-        const typeLabel = element(doc, 'label', '', uiText("보기 방식"));
+        const typeLabel = element(doc, 'label', '', uiText("분류 방식"));
         typeLabel.htmlFor = 'slb-library-book-type';
         const select = element(doc, 'select');
         select.id = 'slb-library-book-type';
@@ -3510,7 +3533,13 @@ export function createStandaloneLibrary({
         const memoryLabel = element(doc, 'label', 'slb-library-book-memory-setting');
         memoryLabel.htmlFor = 'slb-library-reader-memory-view';
         memoryLabel.append(element(doc, 'span', '', uiText("메모리 보기 방식")));
-        const readerMemoryView = overlay.querySelector('#slb-library-memory-view').cloneNode(true);
+        const readerMemoryView = element(doc, 'select', 'slb-library-memory-view-select');
+        readerMemoryView.setAttribute('aria-label', uiText("메모리 보기 방식"));
+        for (const [value, label] of [['continuous', "연속 기록장"], ['timeline', "타임라인"], ['page', "페이지 넘김"]]) {
+            const option = element(doc, 'option', '', uiText(label));
+            option.value = value;
+            readerMemoryView.append(option);
+        }
         readerMemoryView.id = 'slb-library-reader-memory-view';
         readerMemoryView.value = memoryView;
         readerMemoryView.disabled = appearanceSaving;
@@ -3695,6 +3724,7 @@ export function createStandaloneLibrary({
         const body = overlay?.querySelector('.slb-library-body');
         if (!body) return false;
         overlay.querySelector('.slb-library-navigation').classList.add('slb-library-has-book');
+        overlay.querySelector('[data-action="book-language"]').hidden = true;
         overlay.querySelector('.slb-library-current').textContent = book;
         overlay.querySelector('#slb-library-search').value = '';
         body.classList.remove('is-global-search');
@@ -3991,7 +4021,8 @@ export function createStandaloneLibrary({
         star.append(faIcon(doc, 'star'));
         star.setAttribute('aria-label', uiText("즐겨찾기"));
         star.setAttribute('aria-pressed', String(favorites.has(currentBook)));
-        line.append(title, tags, star);
+        star.hidden = getFavoritesEnabled() === false;
+        line.append(star, title, tags);
         return line;
     }
     function bookCountLine() {
@@ -4165,11 +4196,12 @@ export function createStandaloneLibrary({
         return inner;
     }
     function updateBookHeader(found) {
-        const nav = overlay.querySelector('.slb-library-navigation');
-        const language = nav.querySelector('[data-action="book-language"]');
+        const language = overlay.querySelector('[data-action="book-language"]');
+        language.hidden = false;
         const translated = bookReadView === 'translated';
         language.setAttribute('aria-pressed', String(translated));
         language.title = translated ? uiText("원문 보기") : uiText("번역 보기");
+        language.setAttribute('aria-label', language.title);
         const info = bookTagPanel?.querySelector('.slb-library-book-info');
         if (info) {
             if (renderedCounts !== activationCounts) info.querySelector('.slb-library-book-counts').replaceWith(bookCountLine());
@@ -4230,9 +4262,6 @@ export function createStandaloneLibrary({
         body.dataset.type = type;
         closeReaderTools();
         const found = filtered();
-        const priorCatalogToc = body.querySelector('.slb-library-catalog-toc');
-        const catalogTocOpen = type === 'general' && found.length > 0 && (priorCatalogToc
-            ? priorCatalogToc.open : false);
         const inner = prepareReaderPage(body, type);
         if (type === 'memory') inner.dataset.memoryView = memoryView;
         updateBookHeader(found);
@@ -4247,99 +4276,72 @@ export function createStandaloneLibrary({
         }
         else if (type === 'world') renderIndex(inner, found, 'world');
         else if (type === 'people') renderPeople(inner, found);
-        else {
-            if (['mac', 'blackberry'].includes(libraryTheme())) {
-                const toc = element(doc, 'details', 'slb-library-catalog-toc');
-                toc.append(element(doc, 'summary', '', uiText("목차")));
-                toc.open = Boolean(catalogTocOpen);
-                const header = element(doc, 'div', 'slb-library-catalog-toc-bar');
-                header.append(toc);
-                inner.append(header);
-                // The card list itself is the TOC. Do not construct a second
-                // list of the same entries above it.
-                renderCleanCatalog(inner, found, toc);
-                const chosen = found.findIndex(entry => String(entry.uid) === selectedUid);
-                header.append(entryStepper('general', Math.max(0, chosen), found.length));
-            } else {
-                // Archive and ebook already have a full card directory and a
-                // return action in the detail header. A separate TOC repeats it.
-                renderCatalog(inner, found);
-            }
-        }
+        else renderCatalog(inner, found);
         syncListThumbnails(inner);
         const selector = type === 'memory'
             ? (memoryView === 'page' ? '.slb-library-diary-page' : '.slb-library-memory-record')
-            : inner.querySelector('.slb-library-detail') ? '.slb-library-detail' : '.slb-library-person-row,.slb-library-catalog-card';
+            : inner.querySelector('.slb-library-detail') ? '.slb-library-detail' : '.slb-library-person-row,.slb-library-catalog-card,.slb-library-clean-list-row';
         readingNodes = [...inner.querySelectorAll(selector)];
         if (readingNodes.length) resumeReadingPosition(); else pauseReadingPosition();
         const uid = type === 'memory' ? found[diaryIndex]?.uid : selectedUid || readingNodes[0]?.dataset.uid;
         if (remember && uid != null) rememberEntry(uid);
     }
     function renderCatalog(body, found) {
+        const clean = ['mac', 'blackberry'].includes(libraryTheme());
         const selectedIndex = found.findIndex(item => String(item.uid) === selectedUid);
-        if (selectedIndex >= 0) {
-            const nav = element(doc, 'div', 'slb-library-catalog-detail-nav');
-            nav.append(button(doc, '', uiText("‹ 카드함"), 'catalog-back'));
-            nav.append(entryStepper('general', selectedIndex, found.length));
-            body.append(nav, renderDetail(found[selectedIndex], 'general'));
-            const pager = element(doc, 'nav', 'slb-library-catalog-pager');
-            pager.setAttribute('aria-label', uiText("카드 기록 탐색"));
-            const first = button(doc, '', '«', 'catalog-first');
-            const prev = button(doc, '', '‹', 'catalog-prev');
-            const next = button(doc, '', '›', 'catalog-next');
-            const last = button(doc, '', '»', 'catalog-last');
-            first.disabled = prev.disabled = selectedIndex === 0;
-            next.disabled = last.disabled = selectedIndex === found.length - 1;
-            for (const [control, caption] of [
-                [first, uiText("첫 기록")], [prev, uiText("이전 기록")], [next, uiText("다음 기록")], [last, uiText("마지막 기록")],
-            ]) control.setAttribute('aria-label', caption);
-            // The detail header already displays the current card number.
-            pager.append(first, prev, next, last);
-            body.append(pager);
-            return;
-        }
+        // The card directory is the actual reading index, not a separately
+        // collapsible TOC. An unopened book has no selected detail.
+        if (selectedIndex >= 0) catalogPage = Math.floor(selectedIndex / libraryPageSize());
         const info = pageData(found.length, catalogPage);
         catalogPage = info.page;
         const frame = element(doc, 'div', 'slb-library-catalog-frame slb-library-paged-contents');
         const contents = element(doc, 'div', 'slb-library-paged-list');
         contents.id = 'slb-library-catalog-contents';
-        const stack = element(doc, 'div', 'slb-library-catalog');
+        const stack = element(doc, 'div', clean ? 'slb-library-clean-list' : 'slb-library-catalog');
         for (const [index, entry] of found.slice(info.start, info.start + info.size).entries()) {
-            const item = button(doc, 'slb-library-catalog-card', '', 'entry', String(entry.uid));
-            item.dataset.filingNumber = String(info.start + index + 1).padStart(2, '0');
+            const active = String(entry.uid) === selectedUid;
+            const item = button(doc, (clean ? 'slb-library-clean-list-row' : 'slb-library-catalog-card') +
+                (active ? ' is-active' : ''), '', 'entry', String(entry.uid));
+            if (active) item.setAttribute('aria-current', 'true');
+            if (!clean) item.dataset.filingNumber = String(info.start + index + 1).padStart(2, '0');
             item.append(entryTitle('strong', entry));
             const excerpt = cardExcerpt(entry);
-            if (excerpt) item.append(element(doc, 'span', 'slb-library-card-excerpt', excerpt));
+            if (clean || excerpt) item.append(element(doc, 'span', 'slb-library-card-excerpt', excerpt));
+            if (clean) item.append(element(doc, 'span', 'slb-library-clean-list-chevron', '›'));
             stack.append(item);
         }
         contents.append(stack, pageButtons('catalog-list', info.page, found.length, uiText("카드 목록")));
         frame.append(contents);
         body.append(frame);
+        if (selectedIndex < 0) return;
+
+        const nav = element(doc, 'div', 'slb-library-catalog-detail-nav');
+        nav.append(button(doc, '', uiText("‹ 카드함"), 'catalog-back'));
+        nav.append(entryStepper('general', selectedIndex, found.length));
+        const detail = renderDetail(found[selectedIndex], 'general');
+        body.append(nav);
+        if (clean) {
+            const preview = element(doc, 'div', 'slb-library-clean-preview');
+            preview.append(detail);
+            body.append(preview);
+        } else body.append(detail);
+        const pager = element(doc, 'nav', 'slb-library-catalog-pager');
+        pager.setAttribute('aria-label', uiText("카드 기록 탐색"));
+        const first = button(doc, '', '«', 'catalog-first');
+        const prev = button(doc, '', '‹', 'catalog-prev');
+        const next = button(doc, '', '›', 'catalog-next');
+        const last = button(doc, '', '»', 'catalog-last');
+        first.disabled = prev.disabled = selectedIndex === 0;
+        next.disabled = last.disabled = selectedIndex === found.length - 1;
+        for (const [control, caption] of [
+            [first, uiText("첫 기록")], [prev, uiText("이전 기록")], [next, uiText("다음 기록")], [last, uiText("마지막 기록")],
+        ]) control.setAttribute('aria-label', caption);
+        pager.append(first, prev, next, last);
+        body.append(pager);
     }
-    function renderCleanCatalog(body, found, toc) {
-        const info = pageData(found.length, catalogPage);
-        catalogPage = info.page;
-        const visible = found.slice(info.start, info.start + info.size);
-        const chosen = visible.find(item => String(item.uid) === selectedUid) || visible[0];
-        selectedUid = String(chosen.uid);
-        const frame = element(doc, 'div', 'slb-library-paged-contents');
-        const contents = element(doc, 'div', 'slb-library-paged-list');
-        contents.id = 'slb-library-catalog-contents';
-        const list = element(doc, 'div', 'slb-library-clean-list');
-        for (const item of visible) {
-            const row = button(doc, 'slb-library-clean-list-row' +
-                (String(item.uid) === selectedUid ? ' is-active' : ''), '', 'entry', String(item.uid));
-            row.append(entryTitle('strong', item),
-                element(doc, 'span', 'slb-library-card-excerpt', cardExcerpt(item)),
-                element(doc, 'span', 'slb-library-clean-list-chevron', '›'));
-            list.append(row);
-        }
-        contents.append(list, pageButtons('catalog-list', info.page, found.length, uiText("카드 목록")));
-        frame.append(contents);
-        toc.append(frame);
-        const preview = element(doc, 'div', 'slb-library-clean-preview');
-        preview.append(renderDetail(chosen, 'general'));
-        body.append(preview);
+    function scrollCatalogReading() {
+        overlay?.querySelector('.slb-library-catalog-detail-nav')
+            ?.scrollIntoView?.({ block: 'start', behavior: 'auto' });
     }
     async function shiftCatalog(direction) {
         const found = filtered();
@@ -4353,7 +4355,7 @@ export function createStandaloneLibrary({
         selectedUid = String(found[next].uid);
         catalogPage = Math.floor(next / libraryPageSize());
         renderBook();
-        resetReaderScroll();
+        scrollCatalogReading();
         requestOpenTranslation(selectedUid);
     }
     function diaryStep() {
@@ -4559,7 +4561,7 @@ export function createStandaloneLibrary({
         if (!Number.isInteger(targetIndex) || targetIndex < 0 || targetIndex >= found.length) return;
         applyMemoryView(mode, targetIndex);
     }
-    async function updateMemoryViewPreference(mode, picker = overlay?.querySelector('#slb-library-memory-view')) {
+    async function updateMemoryViewPreference(mode, picker = overlay?.querySelector('#slb-library-reader-memory-view')) {
         if (!picker) return;
         const book = currentBook;
         const version = loadVersion;
@@ -4584,7 +4586,7 @@ export function createStandaloneLibrary({
             restorePicker(picker);
             return;
         }
-        // The shelf picker sets the default; a picker within a book remembers that book.
+        // The picker within a book remembers that book.
         // Only an open memory reader with a different view needs a rerender.
         const targetIndex = needsViewChange && filtered().length ? memoryAnchorIndex() : null;
         if (mode === preferred) {
@@ -5153,7 +5155,8 @@ export function createStandaloneLibrary({
         renderBook();
         requestOpenTranslation(uid);
         const selected = overlay?.querySelector('.slb-library-detail[data-uid="' + String(uid).replace(/[^a-zA-Z0-9_-]/g, '') + '"]');
-        if (selected) {
+        if (getType(currentBook) === 'general') scrollCatalogReading();
+        else if (selected) {
             const anchor = getType(currentBook) === 'world' ? selected.querySelector('.slb-library-detail-head') || selected : selected;
             anchor.scrollIntoView?.({ block: 'nearest', behavior: 'auto' });
         }
@@ -5449,7 +5452,7 @@ export function createStandaloneLibrary({
                     notifyStatus(uiText("마지막으로 읽은 항목을 찾지 못했습니다."), 'warning');
             });
         } else if (action === 'heading-favorite') {
-            if (saving || !currentBook) return;
+            if (saving || !currentBook || getFavoritesEnabled() === false) return;
             const book = currentBook;
             const next = new Set(favorites);
             if (next.has(book)) next.delete(book); else next.add(book);
@@ -5520,6 +5523,7 @@ export function createStandaloneLibrary({
         }
         else if (action === 'shelf-scope') {
             if (target.dataset.filter === 'favorites') {
+                if (getFavoritesEnabled() === false) return;
                 if (!shelfFavorites) shelfScope ||= allBooks ? 'all' : 'linked';
                 shelfFavorites = !shelfFavorites;
             } else {
@@ -5573,6 +5577,7 @@ export function createStandaloneLibrary({
             resetEdit();
             selectedUid = null;
             renderBook();
+            resetReaderScroll();
         } else if (/^(catalog-list|memory-list)-(first|prev|next|last)$/.test(action)) {
             const decision = discardOrStay({ allowTags: true });
             if (decision !== true && !await decision) return;
@@ -5583,8 +5588,7 @@ export function createStandaloneLibrary({
                 : direction === 'last' ? lastPage : current + (direction === 'next' ? 1 : -1);
             if (action.startsWith('catalog-list-')) {
                 catalogPage = Math.max(0, Math.min(jumpTo(catalogPage), lastPage));
-                // A clean reader always previews a row from the visible page.
-                if (['mac', 'blackberry'].includes(libraryTheme())) selectedUid = null;
+                selectedUid = null;
             } else {
                 diaryTocPage = Math.max(0, Math.min(jumpTo(diaryTocPage), lastPage));
             }
@@ -5619,7 +5623,7 @@ export function createStandaloneLibrary({
             selectedUid = String(found[targetIndex].uid);
             catalogPage = Math.floor(targetIndex / libraryPageSize());
             renderBook();
-            resetReaderScroll();
+            scrollCatalogReading();
             requestOpenTranslation(selectedUid);
         } else if (/^diary-(first|prev|next|last)$/.test(action)) {
             const decision = discardOrStay({ allowTags: true });
@@ -5706,6 +5710,10 @@ export function createStandaloneLibrary({
         }
         if (event.target?.id === 'slb-library-shelf-rows') {
             void updateShelfRows(event.target.value);
+            return;
+        }
+        if (event.target?.id === 'slb-library-favorites-enabled') {
+            void updateFavoritesEnabled(event.target.checked, event.target);
             return;
         }
         if (event.target?.id === 'slb-library-linked-only') {

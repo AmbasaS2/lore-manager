@@ -33,7 +33,7 @@ async function setup(page,theme,type='general',memoryView='page'){
   window.libraryFixture.open();document.querySelector('[data-action="select-book"]').click();
  },{theme,type,memoryView});
  await page.waitForSelector('.slb-library-reader-frame');
- if(type==='people'||(type==='general'&&['antique','ebook'].includes(theme))) await page.locator('[data-action="entry"]').first().click();
+ if(type==='people'||type==='general') await page.locator('[data-action="entry"]').first().click();
  if(type==='memory'&&memoryView==='timeline') await page.locator('[data-action="memory-toggle-full"]').first().click();
 }
 async function openTools(page,detail){

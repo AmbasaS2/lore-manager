@@ -50,7 +50,7 @@ test('new archive catalog shows title and bounded real excerpt without redundant
    assert.equal(d.querySelectorAll('.slb-library-detail').length,0);
    assert.equal(f.actions.imageGets,0,'card titles do not load 240 optional images');
    f.click('[data-action="entry"][data-uid="0"]');
-   assert.equal(d.querySelectorAll('.slb-library-catalog-card').length,0);
+   assert.equal(d.querySelectorAll('.slb-library-catalog-card').length,5);
    assert.equal(d.querySelectorAll('.slb-library-detail').length,1);
    assert.equal(d.querySelector('.slb-library-catalog-position').textContent,'01 / 240');
    assert.equal(d.querySelector('.slb-library-section-head'),null);

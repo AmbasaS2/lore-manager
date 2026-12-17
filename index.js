@@ -162,6 +162,7 @@ const DEFAULT_SETTINGS = Object.freeze({
     libraryWindowSizes: {},
     libraryWindowPositions: {},
     libraryFavorites: [],
+    libraryFavoritesEnabled: true,
     libraryRecent: null,
     autoBackupEnabled: false,
     translateMissingOnOpen: true,
@@ -460,6 +461,7 @@ function getSettings() {
         || Array.isArray(settings.libraryWindowSizes)) settings.libraryWindowSizes = {};
     if (!settings.libraryWindowPositions || typeof settings.libraryWindowPositions !== 'object'
         || Array.isArray(settings.libraryWindowPositions)) settings.libraryWindowPositions = {};
+    settings.libraryFavoritesEnabled = settings.libraryFavoritesEnabled !== false;
     if (!Array.isArray(settings.libraryFavorites)) settings.libraryFavorites = [];
     if (settings.libraryRecent && (typeof settings.libraryRecent.book !== 'string'
         || !/^\d+$/.test(String(settings.libraryRecent.uid)))) settings.libraryRecent = null;
@@ -12530,6 +12532,12 @@ function initStandaloneLibrary({ createStandaloneLibrary, LIBRARY_BOOK_TYPES, ca
                 throw error;
             }
         },
+        getFavoritesEnabled: () => getSettings().libraryFavoritesEnabled !== false,
+        setFavoritesEnabled: async enabled => {
+            const settings = getSettings(), previous = settings.libraryFavoritesEnabled;
+            settings.libraryFavoritesEnabled = Boolean(enabled);
+            try { await saveSettings(); } catch (error) { settings.libraryFavoritesEnabled = previous; throw error; }
+        },
         getFavorites: () => getSettings().libraryFavorites,
         setFavorites: async value => {
             const settings = getSettings(), previous = settings.libraryFavorites;
@@ -12870,8 +12878,8 @@ function openQuickGuide(topic) {
             "Reading styles"
           ],
           "body": [
-            "책 제목 옆 …에서 항목 수, 발동 방식별 개수, 보기 방식과 태그를 확인하거나 설정합니다. 로어를 읽을 때 목차는 기본적으로 접혀 있고, 펼치면 목록·표시 개수·정렬을 사용할 수 있습니다. 백과사전은 선택한 로어 하나만 본문에 표시하며 좌우 화살표로 이동합니다.",
-            "Use the ellipsis beside the book title to see entry and activation counts, choose the reading format and manage tags. Contents start collapsed; expand them for the list, page size and sorting. Encyclopedia displays only the selected entry; use the arrows to move between entries."
+            "책 제목 옆 …에서 항목 수, 발동 방식별 개수, 분류 방식과 태그를 확인하거나 설정합니다. 카드파일은 항상 카드 목록을 펼쳐 두고 선택한 카드만 읽습니다. 다른 읽기 방식의 목차는 기본적으로 접혀 있고, 펼치면 목록·표시 개수·정렬을 사용할 수 있습니다. 백과사전은 선택한 로어 하나만 본문에 표시하며 좌우 화살표로 이동합니다.",
+            "Use the ellipsis beside the book title to see entry and activation counts, choose the classification and manage tags. Card file keeps its list open and displays only the selected entry. Other contents start collapsed; expand them for the list, page size and sorting. Encyclopedia displays only the selected entry; use the arrows to move between entries."
           ]
         },
         {
@@ -12881,8 +12889,8 @@ function openQuickGuide(topic) {
             "Memory views"
           ],
           "body": [
-            "타임라인, 연속 기록장, 페이지 넘김 중 읽기 편한 것을 선택합니다. 보기 방식과 정렬은 실제 주입 순서를 바꾸지 않습니다.",
-            "Choose Timeline, Continuous journal or Page turn. Display and sorting do not change injection order."
+            "메모리 책 제목 옆 …에서 타임라인, 연속 기록장, 페이지 넘김을 선택합니다. 보기 방식과 정렬은 실제 주입 순서를 바꾸지 않습니다.",
+            "Choose Timeline, Continuous journal or Page turn from the memory book’s ellipsis menu. Display and sorting do not change injection order."
           ]
         },
         {
@@ -12892,8 +12900,8 @@ function openQuickGuide(topic) {
             "Library settings"
           ],
           "body": [
-            "톱니바퀴에서 테마, 글씨 크기와 표시 방식을 설정할 수 있습니다. 현재 캐릭터에 연결된 로어북이 없으면 모든 책이 표시됩니다.",
-            "Use the gear menu for the theme, text size and reading display. All books are shown if the current character has no linked lorebooks."
+            "톱니바퀴에서 테마, 글씨 크기와 즐겨찾기 사용 여부를 설정할 수 있습니다. 즐겨찾기를 꺼도 등록한 책은 유지됩니다. 현재 캐릭터에 연결된 로어북이 없으면 모든 책이 표시됩니다.",
+            "Use the gear menu for the theme, text size and favorites toggle. Turning favorites off keeps the saved favorites. All books are shown if the current character has no linked lorebooks."
           ]
         }
       ],
@@ -13079,8 +13087,8 @@ function openQuickGuide(topic) {
             "Original / translation"
           ],
           "body": [
-            "검색창 옆 번역 아이콘을 켜면 책 전체의 저장된 번역을, 끄면 원문을 읽습니다. 번역이 없으면 원문이 표시되며 AI를 호출하지 않습니다. 항목 제목 오른쪽 …에서 수정하거나 AI 번역을 요청하세요. 본문 아래에는 원문 토큰과 UID가 표시됩니다.",
-            "Use the language icon beside search to show saved translations across the book or switch back to originals. Untranslated entries show their source, without AI calls. Use the ellipsis beside an entry title to edit or request AI translation. Original token count and UID appear below the full entry."
+            "최소화 버튼 왼쪽 번역 아이콘을 켜면 책 전체의 저장된 번역을, 끄면 원문을 읽습니다. 번역이 없으면 원문이 표시되며 AI를 호출하지 않습니다. 항목 제목 오른쪽 …에서 수정하거나 AI 번역을 요청하세요. 본문 아래에는 원문 토큰과 UID가 표시됩니다.",
+            "Use the language icon to the left of Minimize to show saved translations across the book or switch back to originals. Untranslated entries show their source, without AI calls. Use the ellipsis beside an entry title to edit or request AI translation. Original token count and UID appear below the full entry."
           ]
         },
         {

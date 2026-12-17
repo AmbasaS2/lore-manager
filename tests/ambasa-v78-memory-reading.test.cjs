@@ -38,12 +38,13 @@ async function fixture(theme = 'mac', width = 390, initial = 'timeline', openBoo
     const all = sel => [...win.document.querySelectorAll(sel)];
     const click = sel => { const el = q(sel); assert.ok(el, 'Missing '+sel); el.click(); };
     const mode = async name => {
-        if (q('#slb-library-settings-panel').hidden) click('[data-action="settings"]');
-        const select = q('#slb-library-memory-view');
+        const select = q('#slb-library-reader-memory-view');
+        assert.ok(select);
+        q('.slb-library-book-meta').open = true;
         select.value = name;
         select.dispatchEvent(new win.Event('change', { bubbles: true }));
         await tick();
-        if (!q('#slb-library-settings-panel').hidden) click('[data-action="settings"]');
+        q('.slb-library-book-meta').open = false;
     };
     const records = () => all('.slb-library-memory-record');
     lib.open(); if (openBook) { click('[data-action="select-book"]'); await tick(); }
@@ -77,7 +78,7 @@ test('all four skins: 240 entries use bounded initial batches and append without
         try {
             assert.equal(f.records().length,5);
             assert.equal(f.all('.slb-library-detail').length,0);
-            assert.equal(f.q('#slb-library-memory-view').value,'timeline');
+            assert.equal(f.q('#slb-library-reader-memory-view').value,'timeline');
             assert.equal(f.all('[data-action="memory-view"], .slb-library-memory-views').length,0);
             assert.ok(f.q('#slb-library-memory-contents .slb-library-page-size-select'));
             assert.equal(f.q('#slb-library-memory-contents').hidden,true);
@@ -135,7 +136,7 @@ test('timeline expands only the selected record, and page/view navigation folds 
         assert.deepEqual(f.records(),oldRecords);
         assert.equal(f.all('.slb-library-detail').length,1);
         assert.equal(f.state.mode,'timeline');
-        assert.equal(f.q('#slb-library-memory-view').value,'timeline');
+        assert.equal(f.q('#slb-library-reader-memory-view').value,'timeline');
         toggle.click();
         assert.equal(toggle.getAttribute('aria-expanded'),'false');
         assert.equal(target.querySelector('.slb-library-memory-summary').hidden,false);
@@ -178,25 +179,26 @@ test('unsaved edits block changing reader mode', async () => {
         assert.equal(f.state.mode,'continuous');
         assert.equal(f.q('.slb-library-editor-text').value,'unsaved text');
         assert.equal(f.state.viewWrites,0);
-        assert.equal(f.q('#slb-library-memory-view').value,'continuous');
+        assert.equal(f.q('#slb-library-reader-memory-view').value,'continuous');
     } finally {f.dom.window.close();}
 });
 
-test('settings can persist a reader preference on the shelf, reopen it, and recover from save failure', async () => {
+test('book menu persists a reader preference, reopens it, and recovers from save failure', async () => {
     const f=await fixture('mac',390,'timeline',false);
     try {
-        await f.mode('continuous');
-        assert.equal(f.state.mode,'continuous');
+        assert.equal(f.q('#slb-library-memory-view'),null);
         assert.equal(f.state.reads,0);
         f.click('[data-action="select-book"]'); await tick();
+        await f.mode('continuous');
+        assert.equal(f.state.mode,'continuous');
         assert.equal(f.records().length,5);
         assert.ok(f.q('.slb-library-memory-continuous'));
         const first=f.records()[0];
         f.state.rejectView=true;
         await f.mode('page');
         assert.equal(f.state.mode,'continuous');
-        assert.equal(f.q('#slb-library-memory-view').value,'continuous');
-        assert.equal(f.q('#slb-library-memory-view').disabled,false);
+        assert.equal(f.q('#slb-library-reader-memory-view').value,'continuous');
+        assert.equal(f.q('#slb-library-reader-memory-view').disabled,false);
         assert.equal(f.records()[0],first);
         f.state.rejectView=false;
         await f.mode('page');
@@ -204,7 +206,7 @@ test('settings can persist a reader preference on the shelf, reopen it, and reco
         f.lib.close();
         f.lib.open(); f.click('[data-action="select-book"]'); await tick();
         assert.ok(f.q('.slb-library-diary-page'));
-        assert.equal(f.q('#slb-library-memory-view').value,'page');
+        assert.equal(f.q('#slb-library-reader-memory-view').value,'page');
         assert.equal(f.state.writes,0);
     } finally {f.dom.window.close();}
 });

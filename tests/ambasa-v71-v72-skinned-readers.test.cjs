@@ -69,8 +69,9 @@ test('v72 visual identity: all 16 real reader combinations render their existing
                         assert.equal(excerpt?.textContent, '번역문 0');
                         f.click('[data-action="book-language"]');
                         assert.match(f.q('.slb-library-card-excerpt').textContent, /^Original story text/);
-                        f.click('[data-action="entry"]');
                     }
+                    assert.equal(f.q('.slb-library-detail'),null);
+                    f.click('[data-action="entry"]');
                 } else if (type === 'memory') {
                     assert.equal(f.win.document.querySelectorAll('.slb-library-diary-toc .slb-library-index-item').length, 5);
                     assert.ok(f.q('[data-action="memory-toc-toggle"]'));

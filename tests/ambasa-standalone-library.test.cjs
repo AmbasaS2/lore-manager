@@ -181,8 +181,8 @@ test('catalog applies its language control to bounded excerpts and opens one det
         assert.match(f.w.document.querySelector('.slb-library-card-excerpt').textContent, /Original line 0/);
         f.click('[data-action="book-language"]');
         f.click('[data-action="entry"][data-uid="0"]');
-        assert.equal(f.w.document.querySelectorAll('.slb-library-catalog-card').length, 0,
-            'list disappears while selected record is open');
+        assert.equal(f.w.document.querySelectorAll('.slb-library-catalog-card').length, 3,
+            'the card directory remains above the selected record');
         assert.equal(f.w.document.querySelectorAll('.slb-library-detail').length, 1);
         assert.equal(f.w.document.querySelector('.slb-library-catalog-position').textContent, '01 / 03');
         assert.match(f.w.document.querySelector('.slb-library-prose').textContent, /한국어 번역 첫째/);

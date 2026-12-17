@@ -110,18 +110,21 @@ test('cardfile archive/ebook shows a bounded five-card list with next and back r
     }
 });
 
-test('Mac/BlackBerry card lists paginate with preview always bound to visible selection', async () => {
+test('Mac/BlackBerry card lists paginate without automatically opening a detail', async () => {
     for (const theme of ['mac', 'blackberry']) {
         const f = await fixture({ theme, kind: 'general', n: 72 });
         try {
             await f.load();
             assert.equal(f.all('.slb-library-clean-list-row').length, 5);
-            assert.equal(f.q('.slb-library-clean-preview .slb-library-detail').dataset.uid, '0');
+            assert.equal(f.q('.slb-library-clean-preview .slb-library-detail'), null);
             f.click('[data-action="catalog-list-next"]');
             assert.equal(f.all('.slb-library-clean-list-row').length, 5);
-            assert.equal(f.q('.slb-library-clean-preview .slb-library-detail').dataset.uid, '5');
+            assert.equal(f.q('.slb-library-clean-preview .slb-library-detail'), null);
             f.click('[data-action="entry"][data-uid="8"]');
             assert.equal(f.q('.slb-library-clean-preview .slb-library-detail').dataset.uid, '8');
+            assert.equal(f.all('.slb-library-clean-list-row').length, 5);
+            f.click('[data-action="catalog-back"]');
+            assert.equal(f.q('.slb-library-detail'), null);
             assert.equal(f.q('.slb-library-list-pages small').textContent, '2 / 15');
             assert.equal(f.stats.loads, 1);
             assert.equal(f.stats.contentWrites, 0);

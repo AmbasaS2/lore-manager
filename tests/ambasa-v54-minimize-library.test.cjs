@@ -57,7 +57,7 @@ test('the minimize button keeps its existing order, with a hidden static-art lau
     const f = await fixture();
     try {
         const actions = f.all('.slb-library-header-actions > button').map(el => el.dataset.action);
-        assert.deepEqual(actions, ['minimize', 'settings', 'close']);
+        assert.deepEqual(actions, ['book-language', 'minimize', 'settings', 'close']);
         const minimize = f.q('[data-action="minimize"]');
         const restore = f.q('[data-action="restore"]');
         assert.ok(minimize.querySelector('.fa-minus'));

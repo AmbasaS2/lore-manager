@@ -116,10 +116,12 @@ test('one-line header at minimum width, book settings in the disclosure, and enc
                     const nodes=[...el.querySelectorAll(':scope > button, :scope > strong, :scope > .slb-library-reader-book-tags summary, :scope > .slb-library-nav-tools > button, :scope > .slb-library-nav-tools > .slb-library-reader-search-anchor')];
                     return {height:h.height,rects:nodes.map(n=>{const r=n.getBoundingClientRect();return {l:r.left-h.left,r:r.right-h.left,y:r.top+r.height/2-h.top,w:r.width,tag:n.className}}),width:h.width,whiteSpace:getComputedStyle(el.querySelector('strong')).whiteSpace};
                 });
-                assert.equal(geo.rects.length,6,msg+JSON.stringify(geo));
+                assert.equal(geo.rects.length,5,msg+JSON.stringify(geo));
                 assert.ok(geo.rects.every(r=>r.l>=-1&&r.r<=geo.width+1&&r.w>0&&Math.abs(r.y-geo.height/2)<=2),msg+JSON.stringify(geo));
                 assert.equal(geo.whiteSpace,'nowrap',msg);
-                const lang=header.locator('[data-action="book-language"]');
+                const lang=page.locator('.slb-library-header-actions [data-action="book-language"]');
+                assert.ok(await lang.evaluate(e=>e.nextElementSibling.dataset.action==='minimize'),msg);
+                assert.ok(await header.locator('.slb-library-heading-star').evaluate(e=>e.nextElementSibling.classList.contains('slb-library-reader-book-title')),msg);
                 const readIconStyle=loc=>loc.evaluate(el=>{
                     const st=getComputedStyle(el),b=el.getBoundingClientRect(),i=el.querySelector('i').getBoundingClientRect();
                     return {background:st.backgroundColor,border:st.borderTopWidth,shadow:st.boxShadow,color:st.color,
@@ -131,7 +133,7 @@ test('one-line header at minimum width, book settings in the disclosure, and enc
                 assert.ok(Math.abs(closedMenu.iconMidX-(closedMenu.x+closedMenu.w/2))<=.5,msg+JSON.stringify(closedMenu));
                 assert.equal(await lang.getAttribute('aria-pressed'),'true',msg);
                 const translated=await readIconStyle(lang);
-                assert.ok(plain(translated)&&translated.w===30&&translated.h>=24,msg+JSON.stringify(translated));
+                assert.ok(plain(translated)&&translated.w===27&&translated.h>=24,msg+JSON.stringify(translated));
                 await lang.click();
                 const original=await readIconStyle(lang);
                 assert.equal(await lang.getAttribute('aria-pressed'),'false',msg);
@@ -218,7 +220,7 @@ test('reader position uses the heading font scale and borderless arrows without 
                         window.fixture.open();
                         document.querySelector('[data-action="select-book"]').click();
                     },{theme,type});
-                    if(type==='people'||(type==='general'&&['ebook','antique'].includes(theme)))await page.locator('[data-action="entry"]').first().click();
+                    if(type==='people'||type==='general')await page.locator('[data-action="entry"]').first().click();
                     const stepper=page.locator('.slb-library-entry-stepper');
                     await stepper.waitFor();
                     const counter=stepper.locator('span');
@@ -323,31 +325,32 @@ test('flat reader surfaces, compact heading gaps and a single card directory at 
                     };
                     await checkFlat();
                     if(type==='general'){
-                        const toc=page.locator('.slb-library-catalog-toc');
-                        const cards=page.locator('.slb-library-catalog-card,.slb-library-clean-list-row');
+                        const cards=page.locator('#slb-library-catalog-contents [data-action="entry"]');
+                        const detail=page.locator('.slb-library-detail');
+                        assert.equal(await page.locator('.slb-library-catalog-toc,[data-action="catalog-jump"]').count(),0,msg);
                         assert.equal(await cards.count(),5,msg);
-                        assert.equal(await page.locator('[data-action="catalog-jump"]').count(),0,msg);
-                        if(['mac','blackberry'].includes(theme)){
-                            assert.equal(await toc.count(),1,msg);
-                            assert.equal(await cards.first().isVisible(),false,msg);
-                            await toc.locator('summary').click();
-                            assert.equal(await toc.locator('.slb-library-clean-list-row').count(),5,msg);
-                            await cards.nth(1).click();
-                            assert.equal(await page.locator('.slb-library-detail').getAttribute('data-uid'),'1',msg);
-                            if(await toc.evaluate(e=>e.open))await toc.locator('summary').click();
-                            assert.equal(await page.locator('.slb-library-detail').isVisible(),true,msg);
-                        }else{
-                            assert.equal(await toc.count(),0,msg);
-                            await cards.nth(1).click();
-                            assert.equal(await page.locator('.slb-library-catalog-pager > small,.slb-library-catalog-pager > span').count(),0,msg);
-                            assert.equal(await page.locator('.slb-library-catalog-pager > button').count(),4,msg);
-                            assert.equal(await page.locator('[data-action="catalog-back"]').count(),1,msg);
-                        }
+                        assert.equal(await cards.first().isVisible(),true,msg);
+                        assert.equal(await detail.count(),0,msg);
+                        await page.locator('[data-action="catalog-list-next"]').click();
+                        assert.equal(await cards.first().getAttribute('data-uid'),'5',msg);
+                        assert.equal(await detail.count(),0,msg);
+                        await cards.nth(1).click();
+                        assert.equal(await detail.count(),1,msg);
+                        assert.equal(await detail.getAttribute('data-uid'),'6',msg);
+                        assert.equal(await cards.count(),5,msg);
+                        assert.equal(await cards.first().isVisible(),true,msg);
+                        assert.equal(await cards.nth(1).getAttribute('aria-current'),'true',msg);
+                        assert.ok(await detail.evaluate(e=>e.getBoundingClientRect().top>document.querySelector('#slb-library-catalog-contents').getBoundingClientRect().bottom),msg);
+                        assert.equal(await page.locator('.slb-library-catalog-pager > small,.slb-library-catalog-pager > span').count(),0,msg);
+                        assert.equal(await page.locator('.slb-library-catalog-pager > button').count(),4,msg);
                         assert.equal(await page.locator('.slb-library-entry-stepper > span').count(),1,msg);
-                        if(['ebook','antique'].includes(theme)){
-                            await page.locator('[data-action="catalog-back"]').click();
-                            assert.equal(await cards.count(),5,msg);
-                        }
+                        await page.locator('[data-action="reader-entry-next"]').click();
+                        assert.equal(await detail.getAttribute('data-uid'),'7',msg);
+                        await page.locator('[data-action="catalog-back"]').click();
+                        assert.equal(await detail.count(),0,msg);
+                        assert.equal(await cards.count(),5,msg);
+                        assert.equal(await cards.first().getAttribute('data-uid'),'5',msg);
+                        assert.equal(await cards.first().isVisible(),true,msg);
                     }else if(type==='world'){
                         const gap=await page.locator('.slb-library-reader-inner').evaluate(e=>e.querySelector('.slb-library-detail-head h3').getBoundingClientRect().top-e.querySelector('#slb-library-world-contents').getBoundingClientRect().bottom);
                         assert.ok(gap>=0&&gap<=18,msg+' heading gap '+gap);

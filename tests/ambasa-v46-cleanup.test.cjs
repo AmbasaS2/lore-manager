@@ -107,7 +107,7 @@ test('classic general retains distinct cards, then opens one independent detail'
   const card=f.q('.slb-library-catalog-card');
   assert.ok(card.querySelector('strong'));
   f.click('[data-action="entry"][data-uid="3"]');
-  assert.equal(f.qa('.slb-library-catalog-card').length,0);
+  assert.equal(f.qa('.slb-library-catalog-card').length,5);
   assert.equal(f.q('.slb-library-detail-general').dataset.uid,'3');
   f.click('[data-action="catalog-back"]');
   assert.equal(f.qa('.slb-library-catalog-card').length,5);

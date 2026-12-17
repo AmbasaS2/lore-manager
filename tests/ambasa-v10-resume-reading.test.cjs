@@ -138,10 +138,12 @@ test('a late resume cannot take over a different book and a pending position is 
         f.click(resumeButton);
         f.click('[data-action="select-book"][data-book="B"]');
         await tick();
-        assert.equal(f.query('.slb-library-detail').dataset.uid, '0');
+        assert.equal(f.query('.slb-library-detail'), null);
+        assert.match(f.query('[data-action="entry"]').textContent, /B entry 0/);
         finish();
         await tick();
-        assert.match(f.query('.slb-library-detail h3').textContent, /B entry 0/);
+        assert.equal(f.query('.slb-library-detail'), null);
+        assert.match(f.query('[data-action="entry"]').textContent, /B entry 0/);
         assert.equal(f.writes.at(-1).book, 'B');
 
         f.setDurable({ book: 'A', uid: '1', title: 'A entry 1', updatedAt: Date.now() + 1000 });

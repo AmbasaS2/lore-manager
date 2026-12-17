@@ -45,10 +45,10 @@ test('Chromium: 3 memory views, all 4 themes, 3 widths; append and exact UID nav
                     await page.waitForSelector('.slb-library-memory-record');
                     for(const mode of ['timeline','continuous','page']){
                         if(mode!=='timeline'){
-                            await page.locator('[data-action="settings"]').click();
-                            await page.locator('#slb-library-memory-view').selectOption(mode);
-                            await page.waitForFunction(mode=>window.mode===mode && !document.querySelector('#slb-library-memory-view').disabled,mode);
-                            await page.locator('[data-action="settings"]').click();
+                            await page.locator('.slb-library-book-meta summary').click();
+                            await page.locator('#slb-library-reader-memory-view').selectOption(mode);
+                            await page.waitForFunction(mode=>window.mode===mode && !document.querySelector('#slb-library-reader-memory-view').disabled,mode);
+                            if(await page.locator('.slb-library-book-meta').evaluate(e=>e.open))await page.locator('.slb-library-book-meta summary').click();
                             await page.waitForSelector(mode==='page'?'.slb-library-diary-page':'.slb-library-memory-'+mode);
                         }
                         const result=await page.evaluate(({mode})=>{

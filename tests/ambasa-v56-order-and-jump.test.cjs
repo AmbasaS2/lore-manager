@@ -150,17 +150,15 @@ test('reverse cardfile and people pages show last original record first; returni
                 await f.load();
                 await f.setOrder('reverse');
                 if (kind === 'general') {
-                    if (['mac', 'blackberry'].includes(theme)) {
-                        assert.equal(f.q('.slb-library-clean-list-row').textContent.includes('Record 22'), true);
-                        assert.equal(f.q('.slb-library-clean-preview .slb-library-detail').dataset.uid, '22');
-                    } else assert.match(f.q('.slb-library-catalog-card').textContent, /Record 22/);
+                    assert.match(f.q('.slb-library-catalog-card,.slb-library-clean-list-row').textContent, /Record 22/);
+                    assert.equal(f.q('.slb-library-detail'),null);
                     f.click('[data-action="catalog-list-next"]');
-                    if (['mac', 'blackberry'].includes(theme))
-                        assert.equal(f.q('.slb-library-clean-preview .slb-library-detail').dataset.uid, '17');
-                    else {
-                        f.click('[data-action="entry"][data-uid="17"]');
-                        f.click('[data-action="catalog-back"]');
-                    }
+                    assert.match(f.q('.slb-library-catalog-card,.slb-library-clean-list-row').textContent, /Record 17/);
+                    assert.equal(f.q('.slb-library-detail'),null);
+                    f.click('[data-action="entry"][data-uid="17"]');
+                    assert.equal(f.q('.slb-library-detail').dataset.uid,'17');
+                    f.click('[data-action="catalog-back"]');
+                    assert.equal(f.q('.slb-library-detail'),null);
                     assert.equal(f.q('.slb-library-page-jump').textContent, '2 / 5');
                 } else {
                     assert.match(f.q('.slb-library-person-row').textContent, /Record 22/);

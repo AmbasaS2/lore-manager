@@ -121,7 +121,7 @@ test('titlebar controls are minimize-settings-close and anchored popover is not 
         f.lib.open();
         const top=f.q('.slb-library-top');
         assert.deepEqual([...f.w.document.querySelectorAll('.slb-library-header-actions > button')]
-          .map(x=>x.dataset.action),['minimize','settings','close']);
+          .map(x=>x.dataset.action),['book-language','minimize','settings','close']);
         const settings=f.q('#slb-library-settings-panel');
         assert.equal(settings.parentElement,top);
         assert.ok(settings.hasAttribute('data-no-drag'));
