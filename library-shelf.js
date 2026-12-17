@@ -4248,31 +4248,21 @@ export function createStandaloneLibrary({
         else if (type === 'world') renderIndex(inner, found, 'world');
         else if (type === 'people') renderPeople(inner, found);
         else {
-            const toc = element(doc, 'details', 'slb-library-catalog-toc');
-            toc.append(element(doc, 'summary', '', uiText("목차")));
-            toc.open = Boolean(catalogTocOpen);
-            const fillToc = event => {
-                if (!toc.open || toc.children.length > 1) return;
-                const info = pageData(found.length, catalogPage);
-                for (const entry of found.slice(info.start, info.start + info.size)) {
-                    const row = button(doc, 'slb-library-toc-entry', '', 'catalog-jump', String(entry.uid));
-                    row.append(entryTitle('span', entry));
-                    toc.append(row);
-                }
-                if (event) syncListThumbnails(toc);
-            };
-            toc.addEventListener('toggle', fillToc);
             if (['mac', 'blackberry'].includes(libraryTheme())) {
+                const toc = element(doc, 'details', 'slb-library-catalog-toc');
+                toc.append(element(doc, 'summary', '', uiText("목차")));
+                toc.open = Boolean(catalogTocOpen);
                 const header = element(doc, 'div', 'slb-library-catalog-toc-bar');
                 header.append(toc);
                 inner.append(header);
-                fillToc();
-                renderCleanCatalog(inner, found);
+                // The card list itself is the TOC. Do not construct a second
+                // list of the same entries above it.
+                renderCleanCatalog(inner, found, toc);
                 const chosen = found.findIndex(entry => String(entry.uid) === selectedUid);
                 header.append(entryStepper('general', Math.max(0, chosen), found.length));
             } else {
-                inner.append(toc);
-                fillToc();
+                // Archive and ebook already have a full card directory and a
+                // return action in the detail header. A separate TOC repeats it.
                 renderCatalog(inner, found);
             }
         }
@@ -4303,8 +4293,8 @@ export function createStandaloneLibrary({
             for (const [control, caption] of [
                 [first, uiText("첫 기록")], [prev, uiText("이전 기록")], [next, uiText("다음 기록")], [last, uiText("마지막 기록")],
             ]) control.setAttribute('aria-label', caption);
-            pager.append(first, prev, element(doc, 'small', '',
-                (selectedIndex + 1) + ' / ' + found.length), next, last);
+            // The detail header already displays the current card number.
+            pager.append(first, prev, next, last);
             body.append(pager);
             return;
         }
@@ -4326,7 +4316,7 @@ export function createStandaloneLibrary({
         frame.append(contents);
         body.append(frame);
     }
-    function renderCleanCatalog(body, found) {
+    function renderCleanCatalog(body, found, toc) {
         const info = pageData(found.length, catalogPage);
         catalogPage = info.page;
         const visible = found.slice(info.start, info.start + info.size);
@@ -4346,7 +4336,7 @@ export function createStandaloneLibrary({
         }
         contents.append(list, pageButtons('catalog-list', info.page, found.length, uiText("카드 목록")));
         frame.append(contents);
-        body.append(frame);
+        toc.append(frame);
         const preview = element(doc, 'div', 'slb-library-clean-preview');
         preview.append(renderDetail(chosen, 'general'));
         body.append(preview);
