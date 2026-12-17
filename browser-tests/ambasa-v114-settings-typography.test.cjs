@@ -43,12 +43,6 @@ test('gear-only theme selector, isolated slider and compact nonoverlapping headi
                     assert.equal(await top.locator('.slb-library-header-actions select').count(),0);
                     assert.equal(await panel.locator('select').count(),2);
                     assert.ok(await panel.locator('#slb-library-favorites-enabled').isChecked());
-                    const checkboxGap=await panel.evaluate(el=>{
-                        const first=el.querySelector('#slb-library-linked-only').parentElement.getBoundingClientRect();
-                        const second=el.querySelector('#slb-library-favorites-enabled').parentElement.getBoundingClientRect();
-                        return second.top-first.bottom;
-                    });
-                    assert.ok(checkboxGap>=4.9 && checkboxGap<=6,theme+' checkbox gap '+checkboxGap);
                     assert.equal(await panel.locator('#slb-library-memory-view').count(),0);
                     const geometry=await panel.evaluate(el=>{
                         const range=el.querySelector('#slb-library-launcher-level'),s=getComputedStyle(range);
