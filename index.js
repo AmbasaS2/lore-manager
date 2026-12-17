@@ -12939,8 +12939,8 @@ function openQuickGuide(topic) {
     {
       "key": "recall",
       "nav": [
-        "주입 방식",
-        "Recall mode"
+        "발동 설정",
+        "Activation settings"
       ],
       "heading": [
         "서재에서 발동 설정 바꾸기",
@@ -12981,8 +12981,8 @@ function openQuickGuide(topic) {
             "Source preservation"
           ],
           "body": [
-            "본문, 번역, 키워드, 순서 등 다른 데이터는 변경하지 않습니다. 기본 편집기에서도 같은 주입 방식을 확인할 수 있습니다.",
-            "The body, translation, keys and order stay unchanged. The native editor sees the same saved mode."
+            "아이콘으로 주입 방식만 바꾸면 키워드와 순서는 그대로입니다. 발동 설정 창에서는 수정한 설정만 저장하며, 저장된 키워드 번역은 읽기용입니다.",
+            "The title icon only changes the recall mode. The activation settings dialog saves only edited settings; stored keyword translations are read-only."
           ]
         }
       ],
