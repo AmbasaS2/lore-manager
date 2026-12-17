@@ -137,7 +137,7 @@ test('gear-only theme selector, isolated slider and compact nonoverlapping headi
     } finally { await browser.close(); }
 });
 
-test('activation marks stay immediately before entry titles across four skins and all reader modes', async () => {
+test('activation marks stay immediately before left-aligned entry titles across four skins and all reader modes', async () => {
     const browser = await chromium.launch({headless:true});
     try {
         for (const width of [320,900]) {
@@ -166,7 +166,13 @@ test('activation marks stay immediately before entry titles across four skins an
                         const geometry=async()=>page.locator('.slb-library-reader-frame').evaluate(frame=>[...frame.querySelectorAll('.slb-library-entry-title')].filter(el=>el.getClientRects().length).map(el=>{
                             const mark=el.firstElementChild,txt=el.lastElementChild;
                             const a=mark.getBoundingClientRect(),b=txt.getBoundingClientRect();
+                            const style=getComputedStyle(el),range=document.createRange();range.selectNodeContents(txt);
+                            const heading=el.closest('.slb-library-detail-head,.slb-library-memory-record-heading,.slb-library-diary-heading');
+                            const tint=heading?getComputedStyle(heading).backgroundColor:null;
+                            const lines=[...range.getClientRects()].filter(rect=>rect.width>0);
                             return {mode:mark.className,first:mark.classList.contains('slb-library-activation'),position:getComputedStyle(mark).position,gap:b.left-a.right,
+                                justify:style.justifyContent,align:getComputedStyle(txt).textAlign,tint,
+                                lineOffset:Math.max(0,...lines.map(rect=>Math.abs(rect.left-b.left))),
                                 vertical:Math.abs(a.top+a.height/2-(b.top+parseFloat(getComputedStyle(el).lineHeight)/2))};
                         }));
                         const check=async()=>{
@@ -174,6 +180,9 @@ test('activation marks stay immediately before entry titles across four skins an
                             assert.ok(rows.length>0,theme+'/'+kind+'/'+mode);
                             for(const r of rows) {
                                 assert.ok(r.first && r.position==='static' && r.gap>=0 && r.gap<=6 && r.vertical<=3,JSON.stringify({theme,kind,mode,width,r}));
+                                assert.ok(['start','flex-start','flow-start'].includes(r.justify),JSON.stringify({theme,kind,mode,width,r}));
+                                assert.ok(['start','left'].includes(r.align)&&r.lineOffset<=1,JSON.stringify({theme,kind,mode,width,r}));
+                                if(r.tint!==null)assert.match(r.tint,/^rgba\(\d+, \d+, \d+, 0\.0[89]\)$/,JSON.stringify({theme,kind,mode,width,r}));
                             }
                         };
                         await check();

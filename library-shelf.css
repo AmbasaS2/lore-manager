@@ -6894,7 +6894,6 @@
     box-shadow: none !important;
 }
 #slb-library-overlay .slb-library-reader-ebook[data-book-type="memory"] .slb-library-diary-heading h3 {
-    text-align: center;
     font-size: 1.35em;
 }
 /* Dictionary: ink lines, a real page, restrained native text. */
@@ -9299,6 +9298,8 @@
 #slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-entry-title {
     display: flex;
     align-items: flex-start;
+    justify-content: flex-start;
+    text-align: start;
     gap: 4px;
     min-width: 0;
 }
@@ -9330,9 +9331,7 @@
 #slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-title-text {
     min-width: 0;
     overflow-wrap: anywhere;
-}
-#slb-library-overlay[data-library-theme="ebook"] .slb-library-reader-ebook .slb-library-diary-heading .slb-library-entry-title {
-    justify-content: center;
+    text-align: start;
 }
 #slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-memory-timeline {
     padding-inline-start: 7px;
@@ -10314,24 +10313,36 @@
 /* Each library skin owns its reading colors, independently of the ST theme. */
 #slb-library-overlay[data-library-theme="mac"] .slb-library-reader-frame {
     --slb-reading-marker: #709ccc; --slb-reading-italic: #496984; --slb-reading-muted: #66717b;
+    --slb-entry-heading-tint: rgba(73, 105, 132, .09);
 }
 #slb-library-overlay[data-library-theme="blackberry"] .slb-library-reader-frame {
     --slb-reading-marker: #8fd2e8; --slb-reading-italic: #a7dbe8; --slb-reading-muted: #a7bcc5;
+    --slb-entry-heading-tint: rgba(143, 210, 232, .09);
 }
 #slb-library-overlay[data-library-theme="ebook"] .slb-library-reader-frame {
     --slb-reading-marker: #8fa984; --slb-reading-italic: #52674b; --slb-reading-muted: #646b5d;
+    --slb-entry-heading-tint: rgba(82, 103, 75, .08);
 }
 #slb-library-overlay[data-library-theme="antique"] .slb-library-reader-frame {
     --slb-reading-marker: #bd9b65; --slb-reading-italic: #735b3e; --slb-reading-muted: #706354;
+    --slb-entry-heading-tint: rgba(115, 91, 62, .08);
 }
 #slb-library-overlay[data-library-theme="antique"] .slb-library-reader-frame[data-book-type="memory"] {
     --slb-reading-marker: #c99b8d; --slb-reading-italic: #795d53;
+    --slb-entry-heading-tint: rgba(121, 93, 83, .08);
 }
 #slb-library-overlay[data-library-theme="antique"] .slb-library-reader-frame[data-book-type="world"] {
     --slb-reading-marker: #929f83; --slb-reading-italic: #53684f;
+    --slb-entry-heading-tint: rgba(83, 104, 79, .08);
 }
 #slb-library-overlay[data-library-theme="antique"] .slb-library-reader-frame[data-book-type="people"] {
     --slb-reading-marker: #9aaab7; --slb-reading-italic: #4b6275;
+    --slb-entry-heading-tint: rgba(75, 98, 117, .08);
+}
+/* A quiet tint separates the entry heading from its prose without adding
+   a callout, border, extra wrapper or another vertical spacing layer. */
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame :is(.slb-library-detail-head,.slb-library-memory-record-heading,.slb-library-diary-heading) {
+    background-color: var(--slb-entry-heading-tint) !important;
 }
 #slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-entry-meta {
     display: block;
