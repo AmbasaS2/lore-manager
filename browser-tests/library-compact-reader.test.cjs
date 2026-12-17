@@ -72,3 +72,95 @@ test('compact reader keeps search in-flow, preserves live detail, and moves betw
         }
     }finally{await browser.close()}
 });
+
+test('one-line header at minimum width, book settings in the disclosure, and encyclopedia shows only the selected entry',async()=>{
+    const browser=await chromium.launch({headless:true});
+    try{
+        for(const width of [280,320,490]){
+            const page=await browser.newPage({viewport:{width,height:760}});
+            await page.setContent('<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><body></body>');
+            await page.addStyleTag({content:css}); await page.addScriptTag({content:script});
+            for(const theme of ['mac','blackberry','ebook','antique']){
+                await page.evaluate(theme=>{
+                    window.fixture?.close();
+                    const name='A very long lorebook title that must never wrap';
+                    window.stats={reads:0,tagWrites:0,viewWrites:0,favorites:0};
+                    window.type='memory'; window.view='page';window.tags=['Original'];window.fav=[];
+                    const entries=Object.fromEntries(Array.from({length:12},(_,i)=>[i,{uid:i,order:i,comment:'Entry '+i,content:'Unique prose '+i,constant:i<4,vectorized:i>=4&&i<7,disable:i>=10}]));
+                    window.fixture=window.createStandaloneLibrary({
+                        document,listBooks:()=>[name],linkedBooks:()=>new Set([name]),
+                        loadBook:async()=>{window.stats.reads++;return{entries}},loadTranslations:async()=>{},translationFor:()=>null,notify:()=>{},
+                        getType:()=>window.type,setType:(_b,v)=>{window.type=v},
+                        getTheme:()=>theme,getMemoryView:()=>window.view,setMemoryView:async v=>{window.view=v;window.stats.viewWrites++},
+                        getTags:()=>window.tags,getTagMap:()=>({[name]:window.tags}),setTags:async(_b,t)=>{window.tags=t;window.stats.tagWrites++},
+                        getFavorites:()=>window.fav,setFavorites:async f=>{window.fav=f;window.stats.favorites++},
+                        getListPageSize:()=>5,getListOrder:()=> 'normal',getFontScale:()=>125,getWindowSize:()=>({width:innerWidth,height:700})
+                    });
+                    fixture.open(); document.querySelector('[data-action="select-book"]').click();
+                },theme);
+                const msg=theme+'/'+width;
+                const header=page.locator('.slb-library-reader-bookline');
+                await header.waitFor();
+                const search=page.locator('#slb-library-search');
+                const menu=page.locator('.slb-library-book-meta summary');
+                const panel=page.locator('.slb-library-book-tag-picker');
+                const type=page.locator('#slb-library-book-type');
+                const view=page.locator('#slb-library-reader-memory-view');
+                assert.equal(await panel.isVisible(),false,msg);
+                assert.equal(await type.isVisible(),false,msg);
+                assert.equal(await view.isVisible(),false,msg);
+                const geo=await header.evaluate(el=>{
+                    const h=el.getBoundingClientRect();
+                    const nodes=[...el.querySelectorAll(':scope > button, :scope > strong, :scope > .slb-library-reader-book-tags summary, :scope > .slb-library-nav-tools > button, :scope > .slb-library-nav-tools > .slb-library-reader-search-anchor')];
+                    return {height:h.height,rects:nodes.map(n=>{const r=n.getBoundingClientRect();return {l:r.left-h.left,r:r.right-h.left,y:r.top+r.height/2-h.top,w:r.width,tag:n.className}}),width:h.width,whiteSpace:getComputedStyle(el.querySelector('strong')).whiteSpace};
+                });
+                assert.equal(geo.rects.length,6,msg+JSON.stringify(geo));
+                assert.ok(geo.rects.every(r=>r.l>=-1&&r.r<=geo.width+1&&r.w>0&&Math.abs(r.y-geo.height/2)<=2),msg+JSON.stringify(geo));
+                assert.equal(geo.whiteSpace,'nowrap',msg);
+                const before=await search.boundingBox();
+                await search.fill('Entry');await search.fill('');
+                const after=await search.boundingBox();
+                assert.ok(Math.abs(before.x-after.x)<=1&&Math.abs(before.y-after.y)<=1,msg);
+                const inner=await page.locator('.slb-library-reader-inner').elementHandle();
+                await menu.click();
+                await panel.waitFor();
+                assert.equal(await type.inputValue(),'memory',msg);
+                assert.ok(await panel.locator('label[for="slb-library-book-type"]').evaluate(el=>{const r=el.getBoundingClientRect();return r.width>20&&r.height>5&&getComputedStyle(el).clipPath==='none'}),msg);
+
+                assert.equal(await view.inputValue(),'page',msg);
+                assert.ok(await view.isVisible(),msg);
+                assert.match(await panel.locator('.slb-library-book-counts').textContent(),/12개 항목.*상시 4.*키워드 3.*벡터 3.*주입 안 함 2/,msg);
+                assert.equal(await panel.getByText('A very long lorebook title that must never wrap',{exact:true}).count(),0,msg);
+                assert.equal(await inner.evaluate(el=>el.isConnected),true,msg);
+                const panelBox=await panel.boundingBox(), headerBox=await header.boundingBox();
+                assert.ok(panelBox.x>=headerBox.x-1&&panelBox.x+panelBox.width<=headerBox.x+headerBox.width+1,msg+JSON.stringify({panelBox,headerBox}));
+                await view.selectOption('timeline');
+                await page.waitForFunction(()=>window.view==='timeline');
+                if(!await panel.isVisible())await menu.click();
+                await type.selectOption('world');
+                await page.locator('.slb-library-detail-world').waitFor();
+                if(!await panel.isVisible())await menu.click();
+                assert.equal(await type.inputValue(),'world',msg);
+                assert.equal(await view.isVisible(),false,msg);
+                await page.locator('#slb-library-book-tag-input').fill('New tag');
+                await page.locator('[data-action="book-tag-save"]').click();
+                await page.waitForFunction(()=>window.stats.tagWrites===1&&window.tags[0]==='New tag');
+                if(await panel.isVisible())await menu.click();
+                await page.locator('[data-action="heading-favorite"]').click();
+                await page.waitForFunction(()=>window.stats.favorites===1);
+                const toggle=page.locator('[data-action="world-toc-toggle"]');
+                await toggle.click();
+                for(const uid of ['4','1','3']){
+                    await page.locator('.slb-library-index-item[data-uid="'+uid+'"]').click();
+                    const paper=page.locator('.slb-library-index-paper');
+                    assert.equal(await paper.locator('.slb-library-detail').count(),1,msg);
+                    assert.equal(await paper.locator('.slb-library-detail').getAttribute('data-uid'),uid,msg);
+                    assert.equal(await paper.locator(':scope > *').count(),1,msg);
+                    assert.equal(await toggle.getAttribute('aria-expanded'),'true',msg);
+                }
+                assert.deepEqual(await page.evaluate(()=>window.stats),{reads:1,tagWrites:1,viewWrites:1,favorites:1},msg);
+            }
+            await page.close();
+        }
+    }finally{await browser.close()}
+});

@@ -80,7 +80,7 @@ test('Chromium: compact shelf search, compact reader search and explicit bilingu
                     assert.equal((await readerAction.textContent()).trim(),'');
                     const checkReaderField = async()=>{
                         const a=await reader.boundingBox(),b=await readerAction.boundingBox(),wrap=await reader.locator('..').boundingBox();
-                        assert.ok(wrap.width<=124.5&&wrap.width>=85,msg+' reader width '+JSON.stringify(wrap));
+                        assert.ok(wrap.width<=96.5&&wrap.width>=63.5,msg+' reader width '+JSON.stringify(wrap));
                         assert.ok(b.x>=wrap.x&&b.x+b.width<=a.x+1&&a.x+a.width<=wrap.x+wrap.width&&Math.abs((a.y+a.height/2)-(b.y+b.height/2))<=1,msg+JSON.stringify({a,b,wrap}));
                         assert.equal(await reader.evaluate(e=>getComputedStyle(e).borderTopWidth),'0px',msg);
                         assert.equal(await readerAction.evaluate(e=>getComputedStyle(e).borderTopWidth),'0px',msg);

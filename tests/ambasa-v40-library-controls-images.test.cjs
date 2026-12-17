@@ -81,7 +81,7 @@ test('single tag dropdown and more books have styled, accessible and functional 
  assert.match(css,/button\.slb-library-shelf-more/);
 });
 
-test('opened book tags are collapsed to saved names or 미분류; expanded input keeps draft',async()=>{
+test('book information is collapsed behind the ellipsis; expanded tags show saved names and keep draft',async()=>{
  const f=await mock(new Set(['기억']));
  try{
    await f.load('기억');
@@ -89,7 +89,10 @@ test('opened book tags are collapsed to saved names or 미분류; expanded input
    assert.ok(details);
    assert.equal(details.open,false);
    const summary=details.querySelector('summary');
-   assert.equal(summary.textContent,'미분류');
+   assert.equal(summary.textContent,'');
+   assert.ok(summary.querySelector('.fa-ellipsis'));
+   assert.equal(summary.getAttribute('aria-label'),'로어북 정보 및 설정');
+   assert.equal(details.querySelector('.slb-library-book-tag-heading .slb-library-book-chips').textContent,'미분류');
    assert.equal(f.w.document.querySelector('.slb-library-meta-label'),null);
    details.open=true;
    details.dispatchEvent(new f.w.Event('toggle'));

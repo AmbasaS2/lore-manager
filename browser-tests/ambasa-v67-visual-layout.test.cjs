@@ -55,6 +55,7 @@ test('Chromium 4 themes x 4 readers x 3 widths: pager, settings layer and mini l
                             else await page.locator('[data-action="'+kind+'-toc-toggle"]').click();
                         }
                         await page.waitForSelector('.slb-library-page-navigation', { timeout: 4000 });
+                        await page.locator('.slb-library-book-meta summary').click();
                         const result = await page.evaluate(({ kind }) => {
                             const q = sel => document.querySelector(sel);
                             const pager = q(kind === 'world' ? '.slb-library-world-pages' :
@@ -65,7 +66,10 @@ test('Chromium 4 themes x 4 readers x 3 widths: pager, settings layer and mini l
                             const icons = q('.slb-library-type-arrows');
                             // Capture geometry BEFORE minimizing hides the shell.
                             const typeWidth = typeSelect?.getBoundingClientRect().width;
-                            const arrowsVisible = Boolean(icons && getComputedStyle(icons).display !== 'none');
+                            const arrowsVisible = Boolean(icons && icons.getClientRects().length && getComputedStyle(icons).display !== 'none');
+                            const menu = typeSelect.closest('.slb-library-book-tag-picker');
+                            const fitsMenu = typeWidth >= 60 && typeSelect.getBoundingClientRect().right <= menu.getBoundingClientRect().right + 1;
+                            q('.slb-library-book-meta summary').click();
                             const p1 = nav?.getBoundingClientRect(), p2 = options?.getBoundingClientRect();
                             const safePager = Boolean(pager && nav && options &&
                                 (p1.right <= p2.left + 1 || p2.top >= p1.bottom - 1) &&
@@ -83,7 +87,7 @@ test('Chromium 4 themes x 4 readers x 3 widths: pager, settings layer and mini l
                             const mini = q('.slb-library-minimized-launcher');
                             const miniStyle = getComputedStyle(mini);
                             return {
-                                safePager, typeWidth, arrowsVisible,
+                                safePager, typeWidth, arrowsVisible, fitsMenu,
                                 settingsFront,
                                 minNoShadow: miniStyle.boxShadow === 'none' && miniStyle.filter === 'none',
                                 memoryToc: kind !== 'memory' || Boolean(q('[data-action="memory-toc-toggle"]')),
@@ -91,7 +95,7 @@ test('Chromium 4 themes x 4 readers x 3 widths: pager, settings layer and mini l
                         }, { kind });
                         const context = width + 'px ' + theme + '/' + kind;
                         assert.ok(result.safePager, context + ' pager overlaps: ' + JSON.stringify(result));
-                        assert.ok(result.typeWidth >= 75 && result.typeWidth <= 77,
+                        assert.ok(result.fitsMenu,
                             context + ' select width: ' + result.typeWidth);
                         assert.ok(result.arrowsVisible, context + ' sort arrows missing');
                         assert.ok(result.settingsFront, context + ' settings behind toolbar');

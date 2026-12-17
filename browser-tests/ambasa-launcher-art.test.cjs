@@ -320,6 +320,8 @@ test('Chromium: shelf filter palettes, untagged/empty results, and reader classi
      await page.locator('[data-action="select-book"][data-book="Tagged"]').click();
      await page.waitForSelector('.slb-library-reader-frame');
      for(const type of ['general','memory','world','people']){
+      const bookMenu=page.locator('.slb-library-reader-book-tags summary');
+      if(!await page.locator('#slb-library-book-type').isVisible())await bookMenu.click();
       await page.locator('#slb-library-book-type').selectOption(type);
       const result=await page.evaluate(()=>{
        const q=s=>document.querySelector(s),frame=q('.slb-library-reader-frame'),type=q('#slb-library-book-type');
@@ -383,6 +385,8 @@ test('Chromium: book tag disclosure fits the whole reader header and remains cli
      await page.locator('[data-action="select-book"]').first().click();
      await page.waitForSelector('.slb-library-reader-frame');
      for(const type of ['general','memory','world','people']){
+      const bookMenu=page.locator('.slb-library-reader-book-tags summary');
+      if(!await page.locator('#slb-library-book-type').isVisible())await bookMenu.click();
       await page.locator('#slb-library-book-type').selectOption(type);
       const details=page.locator('.slb-library-reader-book-tags > details');
       const summary=details.locator('summary');
@@ -402,7 +406,7 @@ test('Chromium: book tag disclosure fits the whole reader header and remains cli
        const r=picker.getBoundingClientRect(),lr=line.getBoundingClientRect(),br=body.getBoundingClientRect(),fr=frame.getBoundingClientRect(),sr=shell.getBoundingClientRect(),trigger=picker.parentElement.querySelector('summary').getBoundingClientRect();
        const buttons=[picker.querySelector('#slb-library-book-tag-input'),picker.querySelector('[data-action="book-tag-save"]'),...picker.querySelectorAll('[data-action="book-tag-suggest"]')];
        const controls=buttons.map(el=>{const b=el.getBoundingClientRect();const hit=document.elementFromPoint(b.left+b.width/2,b.top+b.height/2);return {action:el.dataset.action||el.id,fits:b.width>0&&b.left>=r.left-1&&b.right<=r.right+1&&b.top>=r.top-1&&b.bottom<=r.bottom+1,hit:hit===el||el.contains(hit)};});
-       return {width:r.width,withinHeader:r.left>=lr.left-1&&r.right<=lr.right+1&&Math.abs(r.top-trigger.bottom-3)<=2,withinFrame:r.left>=fr.left-1&&r.right<=fr.right+1,withinBody:r.left>=br.left-1&&r.right<=br.right+1&&r.bottom<=br.bottom+1,withinShell:r.left>=sr.left-1&&r.right<=sr.right+1&&r.bottom<=sr.bottom+1,controls,anchor:picker.offsetParent===picker.parentElement,stable:window.savedReader===q('.slb-library-reader-inner')&&window.savedTitleRect.height===lr.height,bookReads:window.bookReads};
+       return {width:r.width,withinHeader:r.left>=lr.left-1&&r.right<=lr.right+1&&Math.abs(r.top-lr.bottom-3)<=2,withinFrame:r.left>=fr.left-1&&r.right<=fr.right+1,withinBody:r.left>=br.left-1&&r.right<=br.right+1&&r.bottom<=br.bottom+1,withinShell:r.left>=sr.left-1&&r.right<=sr.right+1&&r.bottom<=sr.bottom+1,controls,anchor:picker.offsetParent===line,stable:window.savedReader===q('.slb-library-reader-inner')&&window.savedTitleRect.height===lr.height,bookReads:window.bookReads};
       });
       assert.ok(geometry.anchor&&geometry.withinHeader&&geometry.withinFrame&&geometry.withinBody&&geometry.withinShell&&geometry.stable&&geometry.width>=100,JSON.stringify({theme,type,width,windowWidth,geometry}));
       assert.ok(geometry.controls.every(x=>x.fits&&x.hit),JSON.stringify({theme,type,width,windowWidth,geometry}));

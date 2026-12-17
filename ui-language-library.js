@@ -745,6 +745,7 @@ export const LIBRARY_UI = Object.freeze({
     "所選標籤篩選 / 顯示包含任一標籤的世界書",
     "Filtro de etiquetas seleccionadas / muestra los libros con alguna de ellas."
   ],
+  "로어북 정보 및 설정": ["Lorebook information and settings", "ロアブック情報と設定", "世界书信息与设置", "世界書資訊與設定", "Información y ajustes del lorebook"],
   "현재 로어북 태그": [
     "Current lorebook tags",
     "現在のロアブックのタグ",
