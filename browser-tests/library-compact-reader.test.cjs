@@ -193,3 +193,69 @@ test('one-line header at minimum width, book settings in the disclosure, and enc
         }
     }finally{await browser.close()}
 });
+
+test('reader position uses the heading font scale and borderless arrows without shrinking hit targets',async()=>{
+    const browser=await chromium.launch({headless:true});
+    try{
+        for(const width of [280,820]){
+            const page=await browser.newPage({viewport:{width,height:820}});
+            try{
+                await page.setContent('<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><body></body>');
+                await page.addStyleTag({content:css+'\n.fa-chevron-left::before {content:"‹"} .fa-chevron-right::before {content:"›"}'});
+                await page.addScriptTag({content:script});
+                for(const theme of ['mac','blackberry','ebook','antique'])for(const type of ['people','world','memory','general']){
+                    await page.evaluate(({theme,type})=>{
+                        window.fixture?.close();
+                        window.reads=0;
+                        const entries=Object.fromEntries(Array.from({length:141},(_,i)=>[i,{uid:i,order:i,comment:'Entry '+i,content:'Content '+i}]));
+                        window.fixture=window.createStandaloneLibrary({
+                            document,listBooks:()=>['Book'],linkedBooks:()=>new Set(['Book']),
+                            loadBook:async()=>{reads++;return{entries}},loadTranslations:async()=>{},
+                            translationFor:()=>null,notify:()=>{},getType:()=>type,getTheme:()=>theme,
+                            getMemoryView:()=> 'page',getListPageSize:()=>5,getFontScale:()=>90,
+                            getWindowSize:narrow=>narrow?null:{width:760,height:700},
+                        });
+                        window.fixture.open();
+                        document.querySelector('[data-action="select-book"]').click();
+                    },{theme,type});
+                    if(type==='people'||(type==='general'&&['ebook','antique'].includes(theme)))await page.locator('[data-action="entry"]').first().click();
+                    const stepper=page.locator('.slb-library-entry-stepper');
+                    await stepper.waitFor();
+                    const counter=stepper.locator('span');
+                    const first=await counter.textContent();
+                    const same=await stepper.elementHandle();
+                    for(const scale of [.9,1,1.25]){
+                        await page.locator('#slb-library-overlay').evaluate((el,v)=>el.style.setProperty('--slb-font-scale',String(v)),scale);
+                        const result=await stepper.evaluate(el=>{
+                            const font=n=>parseFloat(getComputedStyle(n).fontSize);
+                            const label=el.parentElement.querySelector('.slb-library-toc-label,.slb-library-catalog-toc summary');
+                            const rect=el.getBoundingClientRect(),parent=el.parentElement.getBoundingClientRect();
+                            return {counter:font(el.querySelector('span')),label:label?font(label):null,
+                                arrows:[...el.querySelectorAll('button')].map(b=>({
+                                    font:font(b.querySelector('i')),border:getComputedStyle(b).borderTopWidth,
+                                    width:b.getBoundingClientRect().width,height:b.getBoundingClientRect().height,
+                                    bg:getComputedStyle(b).backgroundColor,
+                                })),contained:rect.left>=parent.left-1&&rect.right<=parent.right+1};
+                        });
+                        const msg=JSON.stringify({width,theme,type,scale,result});
+                        assert.ok(Math.abs(result.counter-11*scale)<.05,msg);
+                        if(result.label!==null)assert.ok(Math.abs(result.label-result.counter)<.05,msg);
+                        assert.ok(result.contained,msg);
+                        for(const a of result.arrows){
+                            assert.ok(Math.abs(a.font-11*scale*.85)<.05,msg);
+                            assert.equal(a.border,'0px',msg);
+                            assert.equal(a.bg,'rgba(0, 0, 0, 0)',msg);
+                            assert.ok(a.width>=23&&a.height>=24,msg);
+                        }
+                        assert.ok(await same.evaluate(el=>el.isConnected),msg);
+                    }
+                    await stepper.locator('[data-action="reader-entry-next"]').click();
+                    assert.notEqual(await counter.textContent(),first);
+                    await stepper.locator('[data-action="reader-entry-prev"]').click();
+                    assert.equal(await counter.textContent(),first);
+                    assert.equal(await page.evaluate(()=>reads),1);
+                }
+            }finally{await page.close()}
+        }
+    }finally{await browser.close()}
+});

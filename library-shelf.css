@@ -10589,9 +10589,13 @@
     gap: 3px;
     min-width: 0;
     color: inherit;
-    font-size: 11px;
+    font-size: var(--slb-meta-font);
+    line-height: 1.2;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+}
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-entry-stepper > span {
+    font-size: inherit !important;
 }
 /* The antique people directory is dark even when the profile uses light paper. */
 #slb-library-overlay[data-library-theme="antique"] .slb-library-reader-classic .slb-library-person-directory .slb-library-entry-stepper {
@@ -10607,10 +10611,10 @@
     height: 24px !important;
     width: 23px !important;
     border-radius: 5px !important;
-    font-size: 10px !important;
+    font-size: calc(var(--slb-meta-font) * .85) !important;
     line-height: 1 !important;
     color: inherit !important;
-    border: 1px solid var(--ll-line) !important;
+    border: 0 !important;
     background: transparent !important;
     box-shadow: none !important;
 }
@@ -10628,6 +10632,7 @@
 #slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-catalog-toc-bar summary {
     padding: 4px 116px 4px 7px;
     min-height: 28px;
+    font-size: var(--slb-meta-font) !important;
 }
 #slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-catalog-toc-bar > .slb-library-entry-stepper {
     position: absolute;
