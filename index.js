@@ -13060,6 +13060,17 @@ function openQuickGuide(topic) {
         {
           "icon": "language",
           "label": [
+            "원문 / 번역 보기",
+            "Original / translation"
+          ],
+          "body": [
+            "검색창 옆 번역 아이콘을 켜면 책 전체의 저장된 번역을, 끄면 원문을 읽습니다. 번역이 없으면 원문이 표시되며 AI를 호출하지 않습니다. 항목 제목 오른쪽 …에서 수정하거나 AI 번역을 요청하세요.",
+            "Use the language icon beside search to show saved translations across the book or switch back to originals. Untranslated entries show their source, without AI calls. Use the ellipsis beside an entry title to edit or request AI translation."
+          ]
+        },
+        {
+          "icon": "language",
+          "label": [
             "항목 번역",
             "Translate an entry"
           ],

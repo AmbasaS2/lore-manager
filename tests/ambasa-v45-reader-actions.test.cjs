@@ -100,13 +100,16 @@ test('compact Font Awesome settings and close controls use solid icons',async()=
     }finally{f.dom.window.close()}
 });
 
-test('only source/translation toggle and ellipsis appear until record actions are opened',async()=>{
+test('one book language icon and title-aligned ellipsis reveal record actions',async()=>{
     const f=await setup();
     try{
         await f.load('기록 카드');
         f.click('[data-action="entry"][data-uid="17"]');
         const tools=f.q('.slb-library-detail .slb-library-reader-tools');
-        assert.deepEqual([...tools.querySelectorAll(':scope > button')].map(n=>n.dataset.action),['toggle-view','more-tools']);
+        assert.deepEqual([...tools.querySelectorAll(':scope > button')].map(n=>n.dataset.action),['more-tools']);
+        assert.ok(tools.closest('.slb-library-detail-head'));
+        assert.ok(f.q('[data-action="book-language"] .fa-language'));
+        assert.equal(f.q('[data-action="book-language"]').getAttribute('aria-pressed'),'true');
         assert.equal(f.q('.slb-library-tools-popover').hidden,true);
         f.click('[data-action="more-tools"]');
         assert.equal(f.q('.slb-library-tools-popover').hidden,false);

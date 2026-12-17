@@ -6,6 +6,8 @@ Read, search, edit and translate lorebooks in a standalone library, or use the i
 
 Select the icon beside an entry title to choose Always on, Keywords, Vector or No injection. This saves the change to that entry immediately.
 
+Use the language icon beside search to switch the whole book between originals and saved translations. Untranslated entries show their original; toggling never calls AI. The ellipsis is beside each entry title.
+
 Click the title in the reader to edit it. Original and translated title edits follow the configured synchronization options.
 
 Use **More → Activation settings** to edit keywords, insertion position, groups, timing and scope without opening the integrated editor. Existing translated keywords are shown separately.
@@ -68,6 +70,8 @@ Licensed under **AGPL-3.0-only**. See [LICENSE](LICENSE), [NOTICE](NOTICE), the 
 독립 서재에서 로어북을 읽고 검색하거나 번역할 수 있습니다. 통합 편집 화면에서는 로어북 편집과 일괄 작업도 할 수 있어요.
 
 항목 제목 옆 아이콘을 눌러 상시, 키워드, 벡터, 주입 안 함 중 하나를 선택하세요. 해당 항목에 바로 저장됩니다.
+
+검색창 옆 번역 아이콘을 켜거나 끄면 책 전체의 원문과 저장된 번역을 전환합니다. 번역이 없으면 원문이 표시되며 AI를 호출하지 않습니다. 각 항목의 제목 오른쪽에 더보기 메뉴가 있습니다.
 
 독립 서재에서 제목을 클릭하면 원문 또는 번역 제목을 수정할 수 있습니다. 자동 번역 및 원문 반영 설정을 따릅니다.
 

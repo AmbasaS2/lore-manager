@@ -54,7 +54,7 @@ for (const count of [25,240]) test('shelf '+count+' entries: stable input/IME, n
         await tick();await tick();
         const toc=f.q('#slb-library-memory-toc'), frame=f.q('.slb-library-reader-frame');
         const n=f.stats().translations;
-        f.click('[data-action="toggle-view"]');
+        f.click('[data-action="book-language"]');
         assert.equal(f.q('#slb-library-memory-toc'),toc);
         assert.equal(f.q('.slb-library-reader-frame'),frame);
         assert.ok(f.stats().translations-n<10);
@@ -135,7 +135,7 @@ test('external saves are coalesced during editing and applied after cancel witho
         assert.equal(await f.lib.openEntry('B','4'),true);
         const detail=f.q('.slb-library-detail');
         const uid=detail.dataset.uid;
-        f.click('[data-action="toggle-view"]');
+        f.click('[data-action="book-language"]');
         f.click('[data-action="edit"]');
         const draft=f.q('.slb-library-detail textarea');
         assert.ok(draft);

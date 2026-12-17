@@ -1,5 +1,6 @@
 // Extension-authored library UI only. Variants: en, ja, zh-CN, zh-TW, es; missing variants fall back to English.
 export const LIBRARY_UI = Object.freeze({
+  "사용 설명": ["User guide", "使い方", "使用说明", "使用說明", "Guía de uso"],
   "발동 설정": ["Activation settings", "発動設定", "触发设置", "觸發設定", "Ajustes de activación"],
   "언제 로어가 발동하고 프롬프트의 어디에 삽입될지 정해요.": ["Choose when the entry activates and where it is inserted in the prompt.", "発動条件とプロンプトへの挿入位置を設定します。", "设置条目触发条件及插入提示词的位置。", "設定條目觸發條件及插入提示詞的位置。", "Define cuándo se activa la entrada y dónde se inserta en el prompt."],
   "같은 그룹의 로어를 경쟁시키거나 발동 후 몇 메시지 동안 유지·대기할지 정해요.": ["Make entries in a group compete, or set how many messages they remain active or wait.", "同じグループ内の優先選択と、維持・待機するメッセージ数を設定します。", "设置同组条目的竞争及触发后持续或等待的消息数。", "設定同組條目的競爭及觸發後持續或等待的訊息數。", "Configura la competencia del grupo y cuántos mensajes dura o espera la entrada."],

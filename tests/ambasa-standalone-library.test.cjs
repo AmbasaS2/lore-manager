@@ -186,7 +186,7 @@ test('catalog applies its language control to bounded excerpts and opens one det
         assert.equal(f.w.document.querySelector('.slb-library-catalog-position').textContent, '01 / 03');
         assert.match(f.w.document.querySelector('.slb-library-prose').textContent, /한국어 번역 첫째/);
         assert.equal(f.w.document.querySelectorAll('[data-action="both"]').length, 0);
-        f.click('[data-action="toggle-view"]');
+        f.click('[data-action="book-language"]');
         assert.match(f.w.document.querySelector('.slb-library-prose').textContent, /Original line 0/);
         f.click('[data-action="catalog-next"]');
         assert.equal(f.w.document.querySelector('.slb-library-catalog-position').textContent, '02 / 03');
@@ -264,7 +264,7 @@ test('source edit saves only after explicit button, preserves original activatio
         lib.open();
         await f.load();
         f.click('[data-action="entry"][data-uid="0"]');
-        f.click('[data-action="toggle-view"]');
+        f.click('[data-action="book-language"]');
         f.click('[data-action="edit"]');
         const area = f.w.document.querySelector('.slb-library-editor-text');
         assert.ok(area);
@@ -365,7 +365,7 @@ test('untrusted lorebook text stays literal; modal does not inject markup or run
         f.click('[data-action="entry"][data-uid="0"]');
         assert.equal(f.w.document.querySelector('#slb-library-overlay img'), null);
         assert.equal(f.w.document.querySelector('#slb-library-overlay script'), null);
-        f.click('[data-action="toggle-view"]');
+        f.click('[data-action="book-language"]');
         assert.match(f.w.document.querySelector('.slb-library-prose').textContent, /<script>/);
     } finally { f.dom.window.close(); }
 });
@@ -389,10 +389,9 @@ test('translation with no saved record can be created manually with no paid AI c
         f.click('[data-action="entry"][data-uid="2"]');
         assert.match(f.w.document.querySelector('.slb-library-prose').textContent, /Original line 2/,
             'missing translation defaults to the original rather than a blank page');
-        f.click('[data-action="toggle-view"]');
-        assert.ok(f.w.document.querySelector('.slb-library-shell .slb-library-confirm-dialog'));
-        f.click('[data-action="confirm-cancel"]');
-        await new Promise(resolve => setImmediate(resolve));
+        f.click('[data-action="book-language"]');
+        f.click('[data-action="book-language"]');
+        assert.equal(f.w.document.querySelector('.slb-library-confirm-dialog'), null);
         assert.match(f.w.document.querySelector('.slb-library-prose').textContent, /Original line 2/);
         assert.equal(f.calls.ai.length, 0);
         f.click('[data-action="edit-translation"]');
@@ -452,7 +451,7 @@ test('old asynchronous book response cannot replace a newly selected book or cor
     } finally { f.dom.window.close(); }
 });
 
-test('diary entry source/translation buttons act on their own entries without side by side', async () => {
+test('diary book language switches all records; missing translation falls back without AI', async () => {
     const f = fixture({ count: 3, type: 'memory' });
     try {
         const lib = await f.build();
@@ -462,16 +461,20 @@ test('diary entry source/translation buttons act on their own entries without si
         assert.equal(pages.length, 2);
         assert.equal(pages[0].querySelector('.slb-library-reading').dataset.readView, 'translated');
         assert.equal(pages[1].querySelector('.slb-library-reading').dataset.readView, 'source');
-        pages[0].querySelector('[data-action="toggle-view"]').click();
+        f.click('[data-action="book-language"]');
         let updated = [...f.w.document.querySelectorAll('.slb-library-diary-page')];
         assert.equal(updated[0].querySelector('.slb-library-reading').dataset.readView, 'source');
         assert.equal(updated[1].querySelector('.slb-library-reading').dataset.readView, 'source');
-        updated[1].querySelector('[data-action="toggle-view"]').click();
-        assert.ok(f.w.document.querySelector('.slb-library-confirm-dialog'));
-        f.click('[data-action="confirm-accept"]');
+        f.click('[data-action="book-language"]');
+        assert.equal(updated[0].querySelector('.slb-library-reading').dataset.readView, 'translated');
+        assert.equal(updated[1].querySelector('.slb-library-reading').dataset.readView, 'source');
+        assert.equal(f.w.document.querySelector('.slb-library-confirm-dialog'), null);
+        assert.equal(f.calls.ai.length, 0);
+        assert.equal(f.w.document.querySelectorAll('[data-action="toggle-view"]').length, 0);
+        f.click('[data-action="translate"][data-uid="1"]');
         await new Promise(resolve => setImmediate(resolve));
         updated = [...f.w.document.querySelectorAll('.slb-library-diary-page')];
-        assert.equal(updated[0].querySelector('.slb-library-reading').dataset.readView, 'source');
+        assert.equal(updated[0].querySelector('.slb-library-reading').dataset.readView, 'translated');
         assert.equal(updated[1].querySelector('.slb-library-reading').dataset.readView, 'translated');
         assert.equal(f.w.document.querySelectorAll('[data-action="both"]').length, 0);
         assert.deepEqual(f.calls.ai, [['Memory Peter', 1]]);
@@ -635,7 +638,7 @@ test('unsaved book tags survive same-book controls and keep the modal open when 
         const input=f.w.document.querySelector('#slb-library-book-tag-input');
         input.value='미저장 태그';
         input.dispatchEvent(new f.w.Event('input',{bubbles:true}));
-        f.click('[data-action="toggle-view"]');
+        f.click('[data-action="book-language"]');
         assert.equal(f.w.document.querySelector('#slb-library-book-tag-input').value,'미저장 태그',
             'recreating the book reading pane preserves typed tag draft');
         f.click('[data-action="close"]');
@@ -653,7 +656,7 @@ test('unsaved book tags survive same-book controls and keep the modal open when 
 });
 
 
-test('missing translation prompts inside the reader, cancel preserves source, confirm translates once', async () => {
+test('book language never prompts for AI; explicit menu translates once', async () => {
     const f = fixture({ translate: false });
     try {
         const lib = await f.build();
@@ -661,22 +664,21 @@ test('missing translation prompts inside the reader, cancel preserves source, co
         await f.load();
         f.click('[data-action="entry"][data-uid="2"]');
         f.w.confirm = () => { throw Error('No native browser confirmation'); };
-        f.click('[data-action="toggle-view"]');
-        assert.ok(f.w.document.querySelector('.slb-library-shell .slb-library-confirm-dialog'));
+        f.click('[data-action="book-language"]');
+        assert.equal(f.w.document.querySelector('.slb-library-confirm-dialog'), null);
         assert.equal(f.calls.ai.length, 0);
-        f.click('[data-action="confirm-cancel"]');
-        await new Promise(resolve => setImmediate(resolve));
         assert.match(f.w.document.querySelector('.slb-library-prose').textContent, /Original line 2/);
-        f.click('[data-action="toggle-view"]');
-        f.click('[data-action="confirm-accept"]');
+        f.click('[data-action="book-language"]');
+        assert.equal(f.calls.ai.length, 0);
+        f.click('[data-action="translate"][data-uid="2"]');
         await new Promise(resolve => setImmediate(resolve));
         assert.deepEqual(f.calls.ai, [['Memory Peter', 2]]);
         const detail = f.w.document.querySelector('.slb-library-detail');
         assert.match(detail.querySelector('.slb-library-prose').textContent, /새 번역 내용/);
         assert.match(detail.querySelector('.slb-library-title-text').textContent, /새 번역 제목/);
         assert.match(detail.querySelector('.slb-library-entry-keywords').textContent, /번역 키워드/);
-        f.click('[data-action="toggle-view"]');
-        f.click('[data-action="toggle-view"]');
+        f.click('[data-action="book-language"]');
+        f.click('[data-action="book-language"]');
         assert.equal(f.calls.ai.length, 1);
         assert.equal(f.w.document.querySelector('.slb-library-confirm-dialog'), null);
         assert.deepEqual(f.entriesByBook['Memory Peter'].entries[2].key, ['keyword2']);

@@ -58,7 +58,7 @@ test('four reader skins: compact edit buttons, legible save, title and body edit
     assert.equal(await editor.locator('textarea').getAttribute('aria-label'),'번역 수정');
     const result=await detail.evaluate(node=>{
       const buttons=[...node.querySelectorAll('.slb-library-edit-actions > button')];
-      const base=node.querySelector('.slb-library-view-toggle');
+      const base=node.querySelector('.slb-library-more-tools');
       const rgb=s=>s.match(/[\d.]+/g).slice(0,3).map(Number);
       const light=c=>rgb(c).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((a,x,i)=>a+x*[.2126,.7152,.0722][i],0);
       const ratio=(a,b)=>(Math.max(light(a),light(b))+.05)/(Math.min(light(a),light(b))+.05);
@@ -83,7 +83,7 @@ test('four reader skins: compact edit buttons, legible save, title and body edit
     await page.waitForFunction(()=>window.calls.length===1);
     await page.waitForSelector('h3 [data-action="edit-title"]');
     assert.equal(await page.locator('h3 [data-action="edit-title"]').first().textContent(),'수정 제목');
-    await detail.locator('[data-action="toggle-view"]').click();
+    await page.locator('[data-action="book-language"]').click();
     await page.locator('h3 [data-action="edit-title"]').first().click();
     assert.equal(await input.getAttribute('aria-label'),'원문 제목 수정');
     assert.deepEqual(await page.locator('.slb-library-title-edit').evaluate(node=>[...node.children].map(el=>el.tagName)),['INPUT','SPAN']);
@@ -111,7 +111,7 @@ test('memory headings are editable in page, continuous and timeline views; entry
    await page.waitForSelector('h3 [data-action="edit-title"]');
    assert.equal(await page.locator('h3 [data-action="edit-title"]').first().textContent(),'기억 제목');
    if(view==='timeline'&&await page.locator('.slb-library-detail').count()===0) await page.locator('[data-action="memory-toggle-full"]').first().click();
-   let detail=page.locator('.slb-library-detail').first();
+   let detail=page.locator('.slb-library-memory-record,.slb-library-diary-page').first();
    await openTools(page,detail);
    await detail.locator('[data-action="delete-entry"]').click();
    await page.locator('[data-action="confirm-cancel"]').click();

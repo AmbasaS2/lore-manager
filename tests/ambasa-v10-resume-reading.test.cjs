@@ -81,7 +81,7 @@ test('shelf resumes the UID after reordering and restores the read position acro
         assert.equal(f.query(resumeButton).hidden, true);
         assert.deepEqual(f.reads, []);
         assert.equal(await lib.openEntry('A', '19'), true);
-        f.click('[data-action="toggle-view"]');
+        f.click('[data-action="book-language"]');
         f.scroll().scrollTop = 896;
         const event = 'onscrollend' in f.scroll() ? 'scrollend' : 'scroll';
         for (let n = 0; n < 20; n++) f.scroll().dispatchEvent(new f.window.Event(event));
