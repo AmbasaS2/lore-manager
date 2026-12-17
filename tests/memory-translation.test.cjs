@@ -8,6 +8,7 @@ test('only current changed fields are committed once, even across concurrent not
     const book={entries:{1:{uid:1,content:'first'}}},settings={translations:{}};
     let pending,requests=0,flush=0,enabled=true;
     const ctx={
+        slothDebug:{record(){},error(){}},uiText:x=>x,notify(){},
         state:{},STMBSlothBudget:{enabled:()=>enabled},worldInfoCache:new Map([['M',book]]),Map,
         EXTENSION_NAME:'lm',extension_settings:{lm:settings},getSettings:()=>settings,selectedTranslationFields:()=>['content'],
         canTranslate:()=>true,translationKey:(_,uid)=>uid,libraryEditSyncs:new Set(),getEntryTranslationSources:e=>({content:e.content}),

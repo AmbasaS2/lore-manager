@@ -375,6 +375,41 @@ try{
      },{aBook,bBook,memoryBook});
      await row(1).waitFor({state:'attached'});
      await row(3).waitFor({state:'attached'});
+     phase='native entry toggle and lazy filter tab';
+     const toggleDigest=digest(bookPath(aBook));
+     const openEntry=async uid=>page.evaluate(async uid=>{
+       const el=document.querySelector('#world_popup_entries_list .world_entry[uid="'+uid+'"]');
+       const toggle=el.querySelector('.slb-header-toggles .inline-drawer-toggle');
+       const start=performance.now();
+       toggle.click();
+       while(performance.now()-start<10000){
+         if(el.querySelector('.slb-tabbar')&&!el.dataset.slbEditorPending)return performance.now()-start;
+         await new Promise(requestAnimationFrame);
+       }
+       throw Error('Native entry did not open');
+     },uid);
+     const closeEntry=async uid=>{
+       await row(uid).locator('.slb-header-toggles .inline-drawer-toggle').evaluate(el=>el.click());
+       await row(uid).locator('.world_entry_edit').waitFor({state:'detached',timeout:10000});
+     };
+     await row(1).locator('.slb-header-toggles .inline-drawer-toggle').waitFor({state:'attached'});
+     const readyMs=[];
+     readyMs.push(await openEntry(1));
+     assert.equal(await row(1).locator('.slb-themed-filter-list').count(),0,'hidden filter must not construct custom option rows');
+     await row(1).locator('.slb-tabbar [data-tab="filter"]').evaluate(el=>el.click());
+     const nativeFilters=row(1).locator('.slb-filter-control-slot select[multiple]');
+     if(await nativeFilters.count())assert.equal(await row(1).locator('.slb-themed-filter-list').count(),await nativeFilters.count(),'filter tab lazily hydrates all native options');
+     await row(1).locator('.slb-tabbar [data-tab="content"]').evaluate(el=>el.click());
+     readyMs.push(await openEntry(2));
+     await row(2).locator('.world_entry_edit').evaluate(el=>el.dataset.fixtureIdentity='retained');
+     await closeEntry(1);
+     assert.equal(await row(2).locator('.world_entry_edit').getAttribute('data-fixture-identity'),'retained','other open editor stays mounted');
+     readyMs.push(await openEntry(1));
+     assert.equal(await row(1).locator('textarea[name="content"]').inputValue(),readBook(aBook).entries[1].content);
+     await closeEntry(1);
+     await closeEntry(2);
+     assert.equal(digest(bookPath(aBook)),toggleDigest,'opening, switching tabs and closing must not write lore data');
+     result.nativeToggle={readyMs,otherEditorRetained:true,lazyFilter:true};
      const memoryDigest=digest(bookPath(memoryBook)),alternateDigest=digest(bookPath(bBook));
      // Exercise the actual native sort dialog as well as startup. Cancel must
      // preserve the file, and the host's translation observer must not throw.

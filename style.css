@@ -3716,7 +3716,8 @@
     border: 1px solid var(--SmartThemeBorderColor);
     border-radius: 5px;
     background: var(--black30a, var(--SmartThemeBlurTintColor));
-    color: var(--SmartThemeBodyColor);
+    color: var(--SmartThemeBodyColor, currentColor) !important;
+    -webkit-text-fill-color: currentColor !important;
     font: inherit;
     font-size: inherit;
     line-height: normal;
