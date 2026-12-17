@@ -640,7 +640,7 @@ export const SETTINGS_UI = Object.freeze({
     "正文 · 翻譯",
     "Contenido · Traducción"
   ],
-  "등장 조건": [
+  "발동 조건": [
     "Activation",
     "発動条件",
     "触发条件",

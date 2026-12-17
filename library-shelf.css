@@ -10094,3 +10094,154 @@
     min-height: 29px !important;
     padding: 0 8px !important;
 }
+
+/* ST themes (Azure in particular) use a global text glow. These independent
+   paper/device skins supply their own contrast; reset only inherited shadows.
+   Explicit device-caption and favorite-star shadows remain intact. */
+#slb-library-overlay {
+    text-shadow: none;
+}
+#slb-library-overlay :where(.slb-library-shell, .slb-library-shell *) {
+    text-shadow: none;
+}
+
+/* The entry's native activation settings are an on-demand internal sheet. */
+/* Reader sticky headings and tool menus may use z-index up to 90. Keep the
+   editor above them, with its own discard confirmation above the editor. */
+#slb-library-overlay .slb-library-lore-backdrop { z-index: 100; }
+#slb-library-overlay .slb-library-lore-backdrop ~ .slb-library-confirm-backdrop { z-index: 110; }
+
+#slb-library-overlay .slb-library-lore-dialog {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    width: min(430px, 100%);
+    max-height: calc(100% - 4px);
+    min-height: 0;
+    overflow: hidden;
+    padding: 14px;
+    gap: 8px;
+    color: var(--ll-ink);
+    background: var(--ll-paper-light);
+}
+#slb-library-overlay .slb-library-lore-dialog .slb-library-cover-dialog-head { margin: 0; }
+#slb-library-overlay .slb-library-lore-subject {
+    color: var(--ll-muted);
+    font-size: .82em;
+    overflow-wrap: anywhere;
+    max-height: 2.8em;
+    overflow: auto;
+}
+#slb-library-overlay .slb-library-lore-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+}
+#slb-library-overlay .slb-library-lore-tabs button {
+    min-width: 0;
+    min-height: 30px;
+    padding: 4px 2px;
+    overflow-wrap: anywhere;
+    font-weight: 600;
+}
+#slb-library-overlay .slb-library-lore-tabs button[aria-selected="true"] {
+    background: var(--ll-warm);
+    border-color: var(--ll-brass);
+}
+#slb-library-overlay .slb-library-lore-scroll {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    padding: 2px 2px 6px;
+}
+#slb-library-overlay .slb-library-lore-panel {
+    display: grid;
+    gap: 9px;
+    min-width: 0;
+}
+#slb-library-overlay .slb-library-lore-dialog [hidden] { display: none !important; }
+#slb-library-overlay .slb-library-lore-info { display: flex; align-items: flex-start; gap: 5px; }
+#slb-library-overlay .slb-library-lore-info small { color: var(--ll-muted); line-height: 1.4; }
+#slb-library-overlay .slb-library-lore-dialog button.slb-library-lore-tip {
+    flex: 0 0 19px;
+    width: 19px;
+    min-width: 19px;
+    height: 19px;
+    min-height: 19px;
+    border-radius: 50%;
+    padding: 0;
+    font: italic bold 12px/1 Georgia, serif !important;
+}
+#slb-library-overlay .slb-library-lore-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+}
+#slb-library-overlay .slb-library-lore-grid[data-columns="3"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#slb-library-overlay .slb-library-lore-field {
+    display: grid;
+    align-content: start;
+    min-width: 0;
+    gap: 3px;
+    line-height: 1.35;
+}
+#slb-library-overlay .slb-library-lore-field > span,
+#slb-library-overlay .slb-library-lore-section-label { font-weight: 600; font-size: .9em; }
+#slb-library-overlay .slb-library-lore-field :is(input,select,textarea) {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    margin: 0;
+    color: var(--ll-ink);
+    background: var(--ll-paper);
+    border: 1px solid var(--ll-line);
+    border-radius: 5px;
+    padding: 5px 7px;
+    font: inherit;
+    line-height: 1.4;
+}
+#slb-library-overlay .slb-library-lore-field textarea { resize: vertical; min-height: 48px; }
+#slb-library-overlay .slb-library-lore-check {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    line-height: 1.35;
+}
+#slb-library-overlay .slb-library-lore-check input { flex: 0 0 auto; margin: 0; accent-color: var(--ll-brass); }
+#slb-library-overlay .slb-library-lore-translation {
+    border-left: 2px solid var(--ll-line);
+    color: var(--ll-ink);
+    padding: 2px 7px;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    font-size: .85em;
+}
+#slb-library-overlay .slb-library-lore-translation small { color: var(--ll-muted); }
+#slb-library-overlay .slb-library-lore-details {
+    border-top: 1px solid var(--ll-line);
+    padding-top: 7px;
+}
+#slb-library-overlay .slb-library-lore-details summary { cursor: pointer; font-weight: 600; }
+#slb-library-overlay .slb-library-lore-details > :not(summary) { margin-top: 8px; }
+#slb-library-overlay .slb-library-lore-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+#slb-library-overlay .slb-library-lore-chips button { min-height: 24px; padding: 2px 6px; max-width: 100%; overflow-wrap: anywhere; }
+#slb-library-overlay .slb-library-lore-error { color: #cb5050; font-size: .85em; overflow-wrap: anywhere; }
+#slb-library-overlay .slb-library-lore-dialog .slb-library-cover-dialog-actions { flex: 0 0 auto; margin: 0; padding-top: 7px; }
+@media (max-width: 400px) {
+    #slb-library-overlay .slb-library-lore-dialog { padding: 10px; }
+    #slb-library-overlay .slb-library-lore-grid[data-columns="3"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+#slb-library-overlay .slb-library-lore-tab-item {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+}
+#slb-library-overlay .slb-library-lore-tab-item > [role="tab"] { flex: 1 1 0; }
+#slb-library-overlay .slb-library-lore-tab-item > .slb-library-lore-tip { align-self: center; }

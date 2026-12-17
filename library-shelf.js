@@ -96,7 +96,7 @@ function element(doc, tag, className = '', text = '') {
 function button(doc, className, label, action, uid = null) {
     const node = element(doc, 'button', className, label);
     node.type = 'button';
-    node.dataset.action = action;
+    if (action) node.dataset.action = action;
     if (uid !== null) node.dataset.uid = String(uid);
     return node;
 }
@@ -302,6 +302,8 @@ export function createStandaloneLibrary({
     loadBook,
     saveContent,
     saveInjection,
+    saveLoreSettings = null,
+    getLoreTargets = null,
     openGuide,
     loadTranslations,
     probeTranslationFiles = null,
@@ -866,7 +868,7 @@ export function createStandaloneLibrary({
         });
     }
     function discardOrStay({ allowTags = false } = {}) {
-        if (confirmation) return false;
+        if (confirmation || coverEditor?.loreSettings) return false;
         if (saving || tagSaving || appearanceSaving || coverEditor?.saving) {
             notifyStatus(uiText("저장 작업이 완료된 후 이동할 수 있습니다."), 'warning');
             return false;
@@ -874,7 +876,7 @@ export function createStandaloneLibrary({
         return !hasPendingEdit({ allowTags }) || confirmInside(uiText("저장하지 않은 수정 사항이 있습니다. 변경 내용을 버리고 이동하시겠습니까?"));
     }
     function flushPendingExternalWorldUpdate() {
-        if (!isOpen() || minimized || edit || saving) return;
+        if (!isOpen() || minimized || edit || saving || coverEditor?.loreSettings) return;
         const pending = pendingExternalWorldUpdate;
         pendingExternalWorldUpdate = null;
         if (pending?.book === currentBook) onExternalWorldUpdate(pending.book, pending.data);
@@ -1180,6 +1182,19 @@ export function createStandaloneLibrary({
             } else if (event.key === 'Tab') {
                 event.preventDefault();
                 (doc.activeElement === confirmation.cancel ? confirmation.accept : confirmation.cancel).focus();
+            }
+            return;
+        }
+        if (coverEditor?.loreSettings) {
+            if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); dismissCoverEditor(); }
+            if (event.key === 'Tab') {
+                const nodes = [...coverEditor.backdrop.querySelectorAll('button, input, select, textarea, summary')]
+                    .filter(node => !node.disabled && node.tabIndex >= 0 && node.getClientRects().length > 0);
+                const first = nodes[0], last = nodes.at(-1);
+                if (first && (!coverEditor.backdrop.contains(doc.activeElement)
+                    || (!event.shiftKey && doc.activeElement === last) || (event.shiftKey && doc.activeElement === first))) {
+                    event.preventDefault(); (event.shiftKey ? last : first).focus();
+                }
             }
             return;
         }
@@ -1973,11 +1988,11 @@ export function createStandaloneLibrary({
         if (!coverEditor) return true;
         if (confirmation && !force) return false;
         if (coverEditor.saving && !force) {
-            notifyStatus(uiText("표지 저장이 완료된 후 이동할 수 있습니다."), 'warning');
+            notifyStatus(uiText("저장 작업이 완료된 후 이동할 수 있습니다."), 'warning');
             return false;
         }
-        if (!force && !confirmed && coverEditor.file) {
-            const decision = confirmInside(uiText("저장하지 않은 표지 이미지가 있습니다. 변경을 취소하시겠습니까?"));
+        if (!force && !confirmed && (coverEditor.file || coverEditor.dirty?.())) {
+            const decision = confirmInside(uiText(coverEditor.loreSettings ? "저장하지 않은 수정 사항이 있습니다. 변경 내용을 버리고 이동하시겠습니까?" : "저장하지 않은 표지 이미지가 있습니다. 변경을 취소하시겠습니까?"));
             if (decision !== false) void decision.then(ok => { if (ok) dismissCoverEditor(false, true); });
             return false;
         }
@@ -1985,9 +2000,363 @@ export function createStandaloneLibrary({
         coverEditor = null;
         if (previous.previewUrl) doc.defaultView.URL?.revokeObjectURL?.(previous.previewUrl);
         previous.backdrop.remove();
+        for (const node of previous.inertNodes || []) node.removeAttribute('inert');
         previous.focus?.focus?.();
+        if (previous.loreSettings) queuePendingExternalWorldUpdate();
         return true;
     }
+    // Mounted only on demand. The same verified write path as the native
+    // reader activation picker owns persistence; this dialog owns a draft.
+    async function openLoreSettings(uid) {
+        if (!saveLoreSettings || coverEditor || saving || confirmation) return;
+        const decision = discardOrStay({ allowTags: true });
+        if (decision !== true && !await decision) return;
+        const entry = findBookEntry(currentData, uid);
+        if (!entry || isArchivedLore(entry) || !isOpen() || minimized) return;
+        const original = structuredClone(entry), book = currentBook, version = loadVersion;
+        const record = translationFor(book, entry) || {};
+        const focus = [...overlay.querySelectorAll('[data-action="more-tools"]')].find(node => node.dataset.uid === String(uid));
+        closeReaderTools();
+        if (edit) { const previous = edit; resetEdit(); replaceEditSurface(previous.uid, previous.field); }
+        const shell = overlay.querySelector('.slb-library-shell');
+        const backdrop = element(doc, 'div', 'slb-library-cover-backdrop slb-library-lore-backdrop');
+        const dialog = element(doc, 'section', 'slb-library-cover-dialog slb-library-lore-dialog');
+        dialog.setAttribute('role', 'dialog');
+        dialog.setAttribute('aria-modal', 'true');
+        dialog.setAttribute('aria-label', uiText("발동 설정"));
+        const head = element(doc, 'div', 'slb-library-cover-dialog-head');
+        const closeButton = button(doc, 'slb-library-cover-dismiss', '×', 'cover-cancel');
+        closeButton.setAttribute('aria-label', uiText("닫기"));
+        head.append(element(doc, 'h3', '', uiText("발동 설정")), closeButton);
+        const subject = element(doc, 'div', 'slb-library-lore-subject', titleOf(entry));
+        const tabs = element(doc, 'div', 'slb-library-lore-tabs');
+        tabs.setAttribute('role', 'tablist');
+        const body = element(doc, 'div', 'slb-library-lore-scroll');
+        const panel = {};
+        const editors = new Map();
+        const controls = [];
+        const footer = element(doc, 'div', 'slb-library-cover-dialog-actions');
+        const cancel = button(doc, '', uiText("취소"), 'cover-cancel');
+        const save = button(doc, 'slb-library-cover-save', uiText("저장"));
+        const errorLine = element(doc, 'div', 'slb-library-lore-error');
+        errorLine.setAttribute('role', 'alert');
+        errorLine.hidden = true;
+        footer.append(cancel, save);
+        dialog.append(head, subject, tabs, body, errorLine, footer);
+        backdrop.append(dialog);
+        const editor = { book, backdrop, focus, saving: false, loreSettings: true,
+            dirty: () => [...editors.values()].some(field => field.initial !== field.snapshot()) };
+        function update() {
+            errorLine.hidden = true;
+            save.disabled = editor.saving || !editor.dirty();
+        }
+        const tabDefs = [
+            ['activation', '발동 조건', '언제 로어가 발동하고 프롬프트의 어디에 삽입될지 정해요.'],
+            ['group', '그룹·주기', '같은 그룹의 로어를 경쟁시키거나 발동 후 몇 메시지 동안 유지·대기할지 정해요.'],
+            ['scope', '적용 대상', '특정 캐릭터·태그 또는 생성 유형에만 이 로어를 적용해요.'],
+        ];
+        const tabButtons = new Map();
+        function showTab(name) {
+            for (const [key, tab] of tabButtons) {
+                tab.setAttribute('aria-selected', String(key === name));
+                tab.tabIndex = key === name ? 0 : -1;
+                panel[key].hidden = key !== name;
+            }
+            body.scrollTop = 0;
+        }
+        for (const [name, label, help] of tabDefs) {
+            const tab = button(doc, '', uiText(label));
+            tab.id = 'slb-library-lore-tab-' + name;
+            tab.setAttribute('role', 'tab');
+            tab.setAttribute('aria-controls', 'slb-library-lore-panel-' + name);
+            tab.addEventListener('click', () => showTab(name));
+            tab.addEventListener('keydown', event => {
+                if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+                event.preventDefault();
+                const index = tabDefs.findIndex(def => def[0] === name);
+                const next = tabDefs[event.key === 'Home' ? 0 : event.key === 'End' ? 2 : (index + (event.key === 'ArrowLeft' ? 2 : 1)) % 3][0];
+                showTab(next); tabButtons.get(next).focus();
+            });
+            const tabItem = element(doc, 'div', 'slb-library-lore-tab-item');
+            tabItem.setAttribute('role', 'presentation');
+            tabItem.append(tab); tabs.append(tabItem); tabButtons.set(name, tab);
+            const content = element(doc, 'section', 'slb-library-lore-panel');
+            content.id = 'slb-library-lore-panel-' + name;
+            content.setAttribute('role', 'tabpanel');
+            content.setAttribute('aria-labelledby', tab.id);
+            const infoRow = element(doc, 'div', 'slb-library-lore-info');
+            const tip = button(doc, 'slb-library-lore-tip', 'i');
+            tip.setAttribute('aria-label', uiText(label) + ' · ' + uiText("도움말"));
+            tip.setAttribute('aria-expanded', 'false');
+            tip.setAttribute('aria-controls', 'slb-library-lore-help-' + name);
+            const explanation = element(doc, 'small', '', uiText(help));
+            explanation.id = 'slb-library-lore-help-' + name;
+            explanation.hidden = infoRow.hidden = true;
+            tip.addEventListener('click', () => {
+                const wasSelected = tab.getAttribute('aria-selected') === 'true';
+                showTab(name);
+                infoRow.hidden = explanation.hidden = wasSelected && !explanation.hidden;
+                tip.setAttribute('aria-expanded', String(!explanation.hidden));
+            });
+            tabItem.append(tip);
+            infoRow.append(explanation);
+            content.append(infoRow);
+            body.append(content);
+            panel[name] = content;
+        }
+        function grid(parent, columns = 2) {
+            const row = element(doc, 'div', 'slb-library-lore-grid');
+            row.dataset.columns = String(columns);
+            parent.append(row); return row;
+        }
+        function field(parent, key, label, control, read, snapshot = () => JSON.stringify(control.value)) {
+            const wrap = element(doc, 'label', 'slb-library-lore-field');
+            wrap.append(element(doc, 'span', '', uiText(label)), control);
+            parent.append(wrap);
+            control.dataset.loreField = key;
+            control.addEventListener('input', update);
+            control.addEventListener('change', update);
+            controls.push(control);
+            editors.set(key, { read, snapshot, initial: snapshot() });
+            return control;
+        }
+        function choice(parent, key, label, value, options, parse = String) {
+            const control = element(doc, 'select', '');
+            const current = String(value);
+            for (const [keyValue, name] of options) {
+                const option = element(doc, 'option', '', uiText(name));
+                option.value = String(keyValue); control.append(option);
+            }
+            if (![...control.options].some(option => option.value === current)) {
+                const option = element(doc, 'option', '', current); option.value = current; control.append(option);
+            }
+            control.value = current;
+            return field(parent, key, label, control, () => parse(control.value));
+        }
+        function numeric(parent, key, label, fallback, min, max, nullable = false) {
+            const control = element(doc, 'input', '');
+            control.type = 'number'; control.min = String(min); control.max = String(max); control.step = '1';
+            control.value = String(original[key] ?? fallback ?? '');
+            if (nullable) control.placeholder = uiText("기본값");
+            return field(parent, key, label, control, () => {
+                if (nullable && control.value === '') return null;
+                const value = Number(control.value);
+                if (control.value === '' || !Number.isInteger(value) || value < min || value > max) {
+                    showTab(Object.keys(panel).find(name => panel[name].contains(control)));
+                    if (control.closest('details')) control.closest('details').open = true;
+                    control.reportValidity?.();
+                    throw new Error(uiText("숫자 범위를 확인해주세요."));
+                }
+                return value;
+            });
+        }
+        function textField(parent, key, label, value = original[key] ?? '', multiline = false, read = String) {
+            const control = element(doc, multiline ? 'textarea' : 'input', '');
+            if (multiline) control.rows = 2; else control.type = 'text';
+            control.value = String(value);
+            return field(parent, key, label, control, () => read(control.value));
+        }
+        function check(parent, key, label, value = Boolean(original[key])) {
+            const control = element(doc, 'input', ''); control.type = 'checkbox'; control.checked = value;
+            const wrap = element(doc, 'label', 'slb-library-lore-check');
+            wrap.append(control, element(doc, 'span', '', uiText(label))); parent.append(wrap);
+            control.dataset.loreField = key;
+            controls.push(control);
+            const snapshot = () => String(control.checked);
+            editors.set(key, { snapshot, initial: snapshot(), read: () => control.checked });
+            control.addEventListener('change', update);
+            return control;
+        }
+        function tri(parent, key, label) {
+            return choice(parent, key, label, original[key] ?? null,
+                [['null', '기본값'], ['true', '사용'], ['false', '사용 안 함']],
+                value => value === 'null' ? null : value === 'true');
+        }
+        function disclosure(parent, label) {
+            const details = element(doc, 'details', 'slb-library-lore-details');
+            details.append(element(doc, 'summary', '', uiText(label))); parent.append(details); return details;
+        }
+        const a = panel.activation;
+        const placement = grid(a);
+        choice(placement, 'mode', '발동 방식', activationMode(original), Object.entries(injectionLabels));
+        choice(placement, 'position', '삽입 위치', original.position ?? 0, [
+            [0, '캐릭터 설정 전'], [1, '캐릭터 설정 후'], [2, '작가 노트 전'], [3, '작가 노트 후'],
+            [4, '채팅 깊이'], [5, '예시 대화 전'], [6, '예시 대화 후'], [7, '아웃렛'],
+        ], Number);
+        const orderRow = grid(a);
+        numeric(orderRow, 'order', '순서', 100, -1000000, 1000000);
+        const probability = numeric(orderRow, 'probability', '발동 확률 (%)', 100, 0, 100, true);
+        const probabilityToggle = check(a, 'useProbability', '발동 확률 사용', original.useProbability ?? original.probability != null);
+        const syncProbability = () => { probability.disabled = editor.saving || !probabilityToggle.checked; };
+        probabilityToggle.addEventListener('change', syncProbability); syncProbability();
+        const depthRow = grid(a);
+        numeric(depthRow, 'depth', '삽입 깊이', 4, 0, 1000);
+        choice(depthRow, 'role', '역할', original.role ?? 0, [[0, '시스템'], [1, '사용자'], [2, '어시스턴트']], Number);
+        textField(a, 'outletName', '아웃렛 이름');
+        for (const [key, label, translatedLabel] of [
+            ['key', '기본 키워드', '번역된 기본 키워드'], ['keysecondary', '추가 키워드', '번역된 추가 키워드'],
+        ]) {
+            const keywords = textField(a, key, label, (original[key] || []).join('\n'), true,
+                value => [...new Set(value.split(/\r?\n/).map(word => word.trim()).filter(Boolean))]);
+            keywords.rows = Math.min(4, Math.max(2, (original[key] || []).length));
+            keywords.placeholder = uiText("한 줄에 하나씩");
+            if (record[key]?.trim()) {
+                const translated = element(doc, 'div', 'slb-library-lore-translation');
+                translated.append(element(doc, 'small', '', uiText(translatedLabel)),
+                    element(doc, 'div', '', record[key]));
+                a.append(translated);
+            }
+        }
+        const logic = grid(a);
+        choice(logic, 'selectiveLogic', '추가 키워드 조건', original.selectiveLogic ?? 0,
+            [[0, '하나 이상 일치'], [3, '모두 일치'], [1, '모두 일치하면 제외'], [2, '하나라도 일치하면 제외']], Number);
+        numeric(logic, 'scanDepth', '검색 깊이', null, 0, 1000, true);
+        check(a, 'selective', '추가 키워드 사용', original.selective ?? true);
+        const advanced = disclosure(a, '세부 발동 조건');
+        const matching = grid(advanced);
+        tri(matching, 'caseSensitive', '대소문자 구분');
+        tri(matching, 'matchWholeWords', '단어 전체 일치');
+        check(advanced, 'excludeRecursion', '재귀 발동 제외');
+        check(advanced, 'preventRecursion', '다른 로어의 재귀 발동 방지');
+        check(advanced, 'ignoreBudget', '토큰 예산 무시');
+        const recursion = numeric(advanced, 'delayUntilRecursion', '재귀 발동 단계 (0 = 끔)', 0, 0, 1000);
+        recursion.value = String(Number(original.delayUntilRecursion || 0));
+        editors.get('delayUntilRecursion').initial = editors.get('delayUntilRecursion').snapshot();
+        textField(advanced, 'automationId', '자동화 ID');
+        const g = panel.group;
+        textField(g, 'group', '포함 그룹');
+        const weightRow = grid(g);
+        numeric(weightRow, 'groupWeight', '그룹 가중치', 100, 1, 10000);
+        tri(weightRow, 'useGroupScoring', '그룹 점수 사용');
+        check(g, 'groupOverride', '그룹 우선 선택');
+        const timing = grid(g, 3);
+        numeric(timing, 'sticky', '유지', null, 1, 10000, true).placeholder = uiText("사용 안 함");
+        numeric(timing, 'cooldown', '재발동 대기', null, 1, 10000, true).placeholder = uiText("사용 안 함");
+        numeric(timing, 'delay', '첫 발동 지연', null, 1, 10000, true).placeholder = uiText("사용 안 함");
+        const scope = panel.scope;
+        const filter = original.characterFilter || {};
+        const options = getLoreTargets?.() || {};
+        const selected = { names: [...(filter.names || [])], tags: [...(filter.tags || [])] };
+        const targetControls = [];
+        for (const [key, label] of [['names', '캐릭터'], ['tags', '태그']]) {
+            const wrap = element(doc, 'div', 'slb-library-lore-field');
+            wrap.append(element(doc, 'span', '', uiText(label)));
+            const list = element(doc, 'div', 'slb-library-lore-chips');
+            const picker = element(doc, 'select', '');
+            picker.setAttribute('aria-label', uiText(label));
+            const labels = new Map((options[key] || []).map(item => [String(item.value), String(item.label)]));
+            function renderTargets() {
+                list.replaceChildren();
+                const empty = element(doc, 'option', '', uiText("선택"));
+                empty.value = '';
+                picker.replaceChildren(empty);
+                for (const value of selected[key]) {
+                    const chip = button(doc, '', (labels.get(value) || value) + ' ×');
+                    chip.disabled = editor.saving;
+                    chip.setAttribute('aria-label', (labels.get(value) || value) + ' · ' + uiText("삭제"));
+                    chip.addEventListener('click', () => {
+                        selected[key] = selected[key].filter(item => item !== value);
+                        renderTargets(); update();
+                    });
+                    list.append(chip);
+                }
+                for (const [value, label] of labels) if (!selected[key].includes(value)) {
+                    const option = element(doc, 'option', '', label); option.value = value; picker.append(option);
+                }
+                list.hidden = !list.childElementCount;
+            }
+            picker.addEventListener('change', () => {
+                if (picker.value && !selected[key].includes(picker.value)) selected[key].push(picker.value);
+                renderTargets(); update();
+            });
+            targetControls.push({ picker, list, renderTargets });
+            controls.push(picker);
+            wrap.append(picker, list); scope.append(wrap); renderTargets();
+        }
+        const exclude = check(scope, 'characterFilterExclude', '선택 대상 제외', Boolean(filter.isExclude));
+        editors.delete('characterFilterExclude');
+        const snapshotFilter = () => JSON.stringify([selected.names, selected.tags, exclude.checked]);
+        editors.set('characterFilter', {
+            snapshot: snapshotFilter, initial: snapshotFilter(),
+            read: () => ({...filter, names: selected.names, tags: selected.tags, isExclude: exclude.checked}),
+        });
+        const triggersTitle = element(doc, 'span', 'slb-library-lore-section-label', uiText("생성 유형"));
+        scope.append(triggersTitle);
+        const triggerGrid = grid(scope);
+        const triggerSet = new Set(original.triggers || []);
+        const triggerInputs = [];
+        for (const [key, label] of [['normal', '일반'], ['continue', '이어쓰기'], ['swipe', '스와이프'], ['regenerate', '재생성'], ['impersonate', '사용자 대사 생성'], ['quiet', '백그라운드 생성']]) {
+            const control = check(triggerGrid, 'trigger-' + key, label, triggerSet.has(key));
+            editors.delete('trigger-' + key); triggerInputs.push([key, control]);
+        }
+        const snapshotTriggers = () => JSON.stringify(triggerInputs.map(([, control]) => control.checked));
+        editors.set('triggers', { snapshot: snapshotTriggers, initial: snapshotTriggers(),
+            read: () => [...new Set([...triggerSet].filter(key => !triggerInputs.some(([value]) => value === key))
+                .concat(triggerInputs.filter(([, control]) => control.checked).map(([key]) => key)))] });
+        const sources = disclosure(scope, '추가 검색 대상');
+        for (const [key, label] of [
+            ['matchPersonaDescription', '페르소나 설명'], ['matchCharacterDescription', '캐릭터 설명'],
+            ['matchCharacterPersonality', '캐릭터 성격'], ['matchCharacterDepthPrompt', '캐릭터 깊이 프롬프트'],
+            ['matchScenario', '시나리오'], ['matchCreatorNotes', '제작자 노트'],
+        ]) check(sources, key, label);
+        // Only show position-specific controls; retain their existing values.
+        const position = placement.querySelector('[data-lore-field="position"]');
+        const syncPlacement = () => {
+            depthRow.hidden = position.value !== '4';
+            a.querySelector('[data-lore-field="outletName"]').closest('label').hidden = position.value !== '7';
+        };
+        position.addEventListener('change', syncPlacement); syncPlacement();
+        // Isolate the existing reader without adding any global event listeners.
+        const inertNodes = [...shell.children].filter(node => !node.hasAttribute('inert'));
+        for (const node of inertNodes) node.setAttribute('inert', '');
+        editor.inertNodes = inertNodes;
+        coverEditor = editor;
+        backdrop.addEventListener('click', event => {
+            if (event.target === backdrop) dismissCoverEditor();
+        });
+        function busy(value) {
+            editor.saving = value;
+            for (const control of controls) control.disabled = value;
+            syncProbability();
+            for (const target of targetControls) target.renderTargets();
+            cancel.disabled = closeButton.disabled = value;
+            save.disabled = value || !editor.dirty();
+        }
+        save.addEventListener('click', async () => {
+            if (editor.saving || coverEditor !== editor || !editor.dirty()) return;
+            const pendingBeforeSave = pendingExternalWorldUpdate;
+            try {
+                const patch = Object.fromEntries([...editors].filter(([, field]) => field.initial !== field.snapshot())
+                    .map(([key, field]) => [key, field.read()]));
+                if (!probabilityToggle.checked) delete patch.probability;
+                if (!Object.keys(patch).length) { dismissCoverEditor(true); return; }
+                busy(true);
+                injectionSaving = saving = true;
+                const data = await saveLoreSettings(book, original, patch);
+                if (currentReaderOperation(book, version) && coverEditor === editor) {
+                    pendingExternalWorldUpdate ??= { book, data };
+                    dismissCoverEditor(true);
+                }
+            } catch (error) {
+                if (coverEditor === editor) {
+                    if (error?.slbUnverifiedWorldUpdate) pendingExternalWorldUpdate = pendingBeforeSave;
+                    errorLine.textContent = uiText(String(error?.message || error));
+                    errorLine.hidden = false;
+                    busy(false);
+                }
+            } finally {
+                injectionSaving = false;
+                if (currentReaderOperation(book, version)) {
+                    saving = false;
+                    if (coverEditor !== editor) flushPendingExternalWorldUpdate();
+                }
+            }
+        });
+        shell.append(backdrop);
+        showTab('activation'); update();
+        tabButtons.get('activation').focus({ preventScroll: true });
+    }
+
     function openCoverEditor(book) {
         if (coverEditor || currentBook || !bookNames.includes(book) || !isOpen()) return;
         // Returning from the modal should focus the visible cover, not the
@@ -3271,6 +3640,9 @@ export function createStandaloneLibrary({
         const translation = translationFor(currentBook, entry, { titleOnly: true });
         return translation?.title?.trim() || name || uiText("항목 #") + entry.uid;
     }
+    function isArchivedLore(entry) {
+        return entry.STMB_slothLegacyArchive || entry.STMB_slothSceneMergedInto || entry.STMB_slothSceneSplitArchive || entry.STMB_slothWorkshopReplaced || entry.STMB_slothRetconRemoved;
+    }
     function activationMode(entry) {
         return entry.disable ? 'disabled' : entry.constant ? 'constant' : entry.vectorized ? 'vectorized' : 'normal';
     }
@@ -3279,9 +3651,7 @@ export function createStandaloneLibrary({
         const label = uiText(injectionLabels[mode]);
         const mark = element(doc, 'span', 'slb-library-activation slb-library-activation-' + mode);
         // Some titles are inside a native row button. Do not nest a button.
-        const changeable = saveInjection && entry?.uid != null && !entry.STMB_slothLegacyArchive &&
-            !entry.STMB_slothSceneMergedInto && !entry.STMB_slothSceneSplitArchive &&
-            !entry.STMB_slothWorkshopReplaced && !entry.STMB_slothRetconRemoved;
+        const changeable = saveInjection && entry?.uid != null && !isArchivedLore(entry);
         if (changeable) {
             mark.dataset.action = 'injection';
             mark.dataset.uid = String(entry.uid);
@@ -4257,6 +4627,7 @@ export function createStandaloneLibrary({
         menu.setAttribute('role', 'group');
         menu.setAttribute('aria-label', uiText("기록 추가 기능"));
         menu.append(button(doc, '', uiText("수정"), 'edit', uid));
+        if (saveLoreSettings && !isArchivedLore(entry)) menu.append(button(doc, '', uiText("발동 설정"), 'lore-settings', uid));
         if (!record.text?.trim() && String(entry.content || '').trim())
             menu.append(button(doc, '', uiText("번역문 직접 작성"), 'edit-translation', uid));
         menu.append(button(doc, '', uiText("AI 번역"), 'translate', uid));
@@ -4337,7 +4708,7 @@ export function createStandaloneLibrary({
         return isOpen() && loadVersion === version && currentBook === book;
     }
     function requestOpenTranslation(uid) {
-        if (!autoTranslateOne || uid == null || !isOpen() || minimized || edit || saving || !currentData) return;
+        if (!autoTranslateOne || uid == null || !isOpen() || minimized || edit || saving || coverEditor?.loreSettings || !currentData) return;
         const key = String(uid);
         if (bookReadView === 'source' || entryReadViews.get(key) === 'source') return;
         const entry = entries.find(item => String(item.uid) === key);
@@ -4372,7 +4743,7 @@ export function createStandaloneLibrary({
             invalidateTranslationSearch(book);
             // The user may have moved or started editing while the AI answered.
             // Keep the saved result, but do not replace a draft or another page.
-            if (minimized || edit || saving) { pendingTranslationRefresh = book; return; }
+            if (minimized || edit || saving || coverEditor?.loreSettings) { pendingTranslationRefresh = book; return; }
             if (!stillCurrent()) return;
             if (getType(book) === 'memory' && memoryView === 'timeline') {
                 replaceEntryDetail(uid);
@@ -5020,6 +5391,7 @@ export function createStandaloneLibrary({
         }
         else if (action === 'toggle-view') toggleView(uid);
         else if (action === 'edit') showEdit(uid);
+        else if (action === 'lore-settings') void openLoreSettings(uid);
         else if (action === 'edit-title') void showTitleEdit(uid);
         else if (action === 'delete-entry') void removeLoreEntry(uid);
         else if (action === 'edit-translation') showEdit(uid, 'translated');
@@ -5379,7 +5751,7 @@ export function createStandaloneLibrary({
             invalidateTranslationSearch(book);
             // Translation completion can arrive during bulk translation or
             // while the reader is minimized. Reuse its existing deferred flush.
-            if (minimized || edit || saving) pendingTranslationRefresh = book;
+            if (minimized || edit || saving || coverEditor?.loreSettings) pendingTranslationRefresh = book;
             else renderBook();
         }
     }
@@ -5389,7 +5761,7 @@ export function createStandaloneLibrary({
             if (recent?.book === book && !findBookEntry(data, recent.uid)) setReadingAnchor(null);
             return;
         }
-        if (minimized || edit || saving) {
+        if (minimized || edit || saving || coverEditor?.loreSettings) {
             // Coalesce to the newest authoritative update, even during an edit.
             // Never replace the active draft or redraw the minimized reader.
             pendingExternalWorldUpdate = { book, data };

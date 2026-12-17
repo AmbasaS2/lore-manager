@@ -8,6 +8,8 @@ Select the icon beside an entry title to choose Always on, Keywords, Vector or N
 
 Click the title in the reader to edit it. Original and translated title edits follow the configured synchronization options.
 
+Use **More → Activation settings** to edit keywords, insertion position, groups, timing and scope without opening the integrated editor. Existing translated keywords are shown separately.
+
 The entry menu provides confirmed deletion and reference-image replacement or deletion.
 Select Manage beside Save in the tag picker to rename or reorder shared tags or remove a tag from all books.
 Use the tag dropdown to show all tags, untagged books, or one selected tag.
@@ -68,6 +70,8 @@ Licensed under **AGPL-3.0-only**. See [LICENSE](LICENSE), [NOTICE](NOTICE), the 
 항목 제목 옆 아이콘을 눌러 상시, 키워드, 벡터, 주입 안 함 중 하나를 선택하세요. 해당 항목에 바로 저장됩니다.
 
 독립 서재에서 제목을 클릭하면 원문 또는 번역 제목을 수정할 수 있습니다. 자동 번역 및 원문 반영 설정을 따릅니다.
+
+**더보기 → 발동 설정**에서 키워드와 삽입 위치, 그룹·주기, 적용 대상을 수정할 수 있습니다. 저장된 키워드 번역은 별도로 표시됩니다.
 
 더보기에서 항목을 삭제하거나 참고 이미지를 교체하거나 삭제할 수 있습니다.
 태그 창의 저장 옆 관리에서 공용 태그의 이름과 순서를 변경하거나 모든 책에서 특정 태그를 삭제할 수 있습니다.
