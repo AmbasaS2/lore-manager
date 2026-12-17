@@ -1,4 +1,0 @@
-# .122 — Internal confirmations and bounded action menu
-- AI starts only on the explicit existing action; the existing busy guard, source conflict checks, storage and translation functions are unchanged. Dirty drafts and image unlink still require an in-window confirmation. Clean navigation has no additional await; the dialog is mounted on demand, traps focus, and is removed after acceptance/cancellation or forced shutdown.
-- Existing record menu is measured once on open (or explicit record replacement); it opens upward when appropriate and caps its height to the visible reader. The one temporary scroll listener is removed on dismissal. No observers, polling, background tasks or new persistent settings.
-- The tests cover discard confirmations, image unlink, an explicit translation request and menu geometry. Actual device behavior may vary.

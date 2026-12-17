@@ -53,7 +53,7 @@ Original project: [Lorebook Manager](https://github.com/foreverharibo-boop/lore-
 
 Licensed under **AGPL-3.0-only**. See [LICENSE](LICENSE), [NOTICE](NOTICE), the preserved [upstream README](docs/UPSTREAM_README.md), and [fork changes](CHANGELOG.md). The original author's request to keep public forks accessible is voluntary; AGPL obligations remain unchanged.
 
-[Joint stability evidence and limits](docs/sloth-suite-stability-20261130.md). Avoid simultaneous edits of the same lorebook across tabs or devices.
+[Archived joint stability evidence and limits](https://github.com/AmbasaS2/lore-manager/blob/554757dbf7db51d52a8f55e63b19699830a13049/docs/sloth-suite-stability-20261130.md). Avoid simultaneous edits of the same lorebook across tabs or devices.
 
 ---
 
@@ -110,6 +110,6 @@ https://github.com/AmbasaS2/lore-manager
 
 **AGPL-3.0-only** 라이선스를 따릅니다. [LICENSE](LICENSE), [NOTICE](NOTICE), [원작 README](docs/UPSTREAM_README.md), [포크 변경 사항](CHANGELOG.md)을 확인해 주세요. 공개 포크 유지에 관한 원작자의 요청은 자발적인 요청이며 AGPL의 의무는 그대로 적용됩니다.
 
-[통합 안정성 검증과 한계](docs/sloth-suite-stability-20261130.md). 다른 탭이나 기기에서 같은 로어북을 동시에 편집하는 것은 피하세요.
+[이전 통합 안정성 검증과 한계](https://github.com/AmbasaS2/lore-manager/blob/554757dbf7db51d52a8f55e63b19699830a13049/docs/sloth-suite-stability-20261130.md). 다른 탭이나 기기에서 같은 로어북을 동시에 편집하는 것은 피하세요.
 
 <!-- Maintenance: Keep this README short and version-independent. The detailed bilingual guide is maintained in AmbasaS2/ambasas2.github.io (source/lore-manager.* and source/lore-manager-guide.mjs). Do not replace the website's detailed source snapshot with this abbreviated README. -->
