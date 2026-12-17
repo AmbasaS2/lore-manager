@@ -117,6 +117,26 @@ test('one-line header at minimum width, book settings in the disclosure, and enc
                 assert.equal(geo.rects.length,6,msg+JSON.stringify(geo));
                 assert.ok(geo.rects.every(r=>r.l>=-1&&r.r<=geo.width+1&&r.w>0&&Math.abs(r.y-geo.height/2)<=2),msg+JSON.stringify(geo));
                 assert.equal(geo.whiteSpace,'nowrap',msg);
+                const lang=header.locator('[data-action="book-language"]');
+                const readIconStyle=loc=>loc.evaluate(el=>{
+                    const st=getComputedStyle(el),b=el.getBoundingClientRect(),i=el.querySelector('i').getBoundingClientRect();
+                    return {background:st.backgroundColor,border:st.borderTopWidth,shadow:st.boxShadow,color:st.color,
+                        x:b.x,y:b.y,w:b.width,h:b.height,iconMid:i.top+i.height/2};
+                });
+                const plain=st=>st.background==='rgba(0, 0, 0, 0)'&&st.border==='0px'&&st.shadow==='none';
+                const closedMenu=await readIconStyle(menu);
+                assert.ok(plain(closedMenu)&&closedMenu.w>=24&&closedMenu.h>=24,msg+JSON.stringify(closedMenu));
+                assert.equal(await lang.getAttribute('aria-pressed'),'true',msg);
+                const translated=await readIconStyle(lang);
+                assert.ok(plain(translated)&&translated.w===30&&translated.h>=24,msg+JSON.stringify(translated));
+                await lang.click();
+                const original=await readIconStyle(lang);
+                assert.equal(await lang.getAttribute('aria-pressed'),'false',msg);
+                assert.ok(plain(original)&&original.color!==translated.color,msg);
+                assert.deepEqual([original.x,original.y,original.w,original.h],[translated.x,translated.y,translated.w,translated.h],msg);
+                await lang.click();
+                assert.equal(await lang.getAttribute('aria-pressed'),'true',msg);
+                assert.equal((await readIconStyle(lang)).color,translated.color,msg);
                 const before=await search.boundingBox();
                 await search.fill('Entry');await search.fill('');
                 const after=await search.boundingBox();
@@ -124,6 +144,11 @@ test('one-line header at minimum width, book settings in the disclosure, and enc
                 const inner=await page.locator('.slb-library-reader-inner').elementHandle();
                 await menu.click();
                 await panel.waitFor();
+                const openMenu=await readIconStyle(menu);
+                assert.ok(plain(openMenu)&&openMenu.color!==closedMenu.color,msg);
+                assert.deepEqual([openMenu.x,openMenu.y,openMenu.w,openMenu.h],[closedMenu.x,closedMenu.y,closedMenu.w,closedMenu.h],msg);
+                const titleBox=await header.locator('.slb-library-reader-book-title').boundingBox();
+                assert.ok(Math.abs(openMenu.iconMid-(titleBox.y+titleBox.height/2))<=1,msg);
                 assert.equal(await type.inputValue(),'memory',msg);
                 assert.ok(await panel.locator('label[for="slb-library-book-type"]').evaluate(el=>{const r=el.getBoundingClientRect();return r.width>20&&r.height>5&&getComputedStyle(el).clipPath==='none'}),msg);
 

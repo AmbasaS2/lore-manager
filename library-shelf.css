@@ -10327,12 +10327,21 @@
     flex: 0 0 auto;
     width: 30px;
     min-width: 30px;
+    height: var(--slb-control-height) !important;
+    min-height: var(--slb-control-height) !important;
     padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    line-height: 1 !important;
+    color: var(--slb-tag-select-ink, var(--ll-ink)) !important;
+}
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame button.slb-library-book-language > i {
+    font-size: max(14px, var(--slb-control-font));
+    line-height: 1;
 }
 #slb-library-overlay[data-library-theme] .slb-library-reader-frame button.slb-library-book-language[aria-pressed="true"] {
-    background: var(--ll-warm) !important;
-    border-color: var(--ll-brass) !important;
-    color: var(--ll-ink) !important;
+    color: var(--slb-reader-control-accent) !important;
 }
 
 /* The trigger is only 24px wide; the popover is independent of that width. */
@@ -10459,6 +10468,7 @@
     display: none !important;
 }
 #slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-navigation .slb-library-reader-bookline {
+    --slb-reader-control-accent: color-mix(in srgb, var(--slb-reading-marker, var(--ll-brass)) 68%, var(--slb-tag-select-ink, var(--ll-ink)));
     display: flex !important;
     flex-wrap: nowrap !important;
     gap: 3px;
@@ -10496,6 +10506,9 @@
 }
 #slb-library-overlay[data-library-theme] .slb-library-reader-book-tags > details.slb-library-book-meta {
     position: static;
+    display: flex;
+    align-items: center;
+    height: var(--slb-control-height);
     width: 24px !important;
     min-width: 24px !important;
     max-width: 24px !important;
@@ -10508,7 +10521,7 @@
     max-width: 100%;
 }
 #slb-library-overlay[data-library-theme] .slb-library-reader-book-tags .slb-library-book-meta-summary {
-    display: inline-grid !important;
+    display: grid !important;
     place-items: center;
     box-sizing: border-box;
     width: 24px !important;
@@ -10532,7 +10545,11 @@
     content: none !important;
 }
 #slb-library-overlay[data-library-theme] .slb-library-reader-book-tags .slb-library-book-meta[open] > .slb-library-book-meta-summary {
-    background: var(--ll-warm) !important;
+    color: var(--slb-reader-control-accent) !important;
+}
+#slb-library-overlay[data-library-theme] .slb-library-reader-book-tags .slb-library-book-meta-summary:focus-visible {
+    outline: 2px solid var(--slb-reader-control-accent);
+    outline-offset: 2px;
 }
 #slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-reader-bookline .slb-library-heading-star {
     flex: 0 0 auto;
