@@ -123,7 +123,8 @@ test('gear-only theme selector, isolated slider and compact nonoverlapping headi
                             dotDelta:Math.abs(rb.top+parseFloat(getComputedStyle(r).borderTopWidth)+parseFloat(dot.top)+parseFloat(dot.height)/2-(d.top+parseFloat(getComputedStyle(date).lineHeight)/2))};
                     });
                     assert.ok(chrome.padding<=4,JSON.stringify(chrome));
-                    assert.ok(chrome.controls.length>=4,JSON.stringify(chrome));
+                    assert.equal(chrome.controls.length,3,JSON.stringify(chrome));
+                    assert.ok(await page.locator(".slb-library-header-actions [data-action=book-language]").isVisible());
                     for(const c of chrome.controls) assert.ok(Math.abs(c.h-26)<=1,JSON.stringify(chrome));
                     assert.ok(chrome.controls.find(c=>c.id==='slb-library-book-type').w>=60,JSON.stringify(chrome));
                     assert.ok(chrome.controls.find(c=>c.id==='slb-library-reader-memory-view').w>=60,JSON.stringify(chrome));
