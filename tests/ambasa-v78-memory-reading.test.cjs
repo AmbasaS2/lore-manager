@@ -79,7 +79,7 @@ test('all four skins: 240 entries use bounded initial batches and append without
             assert.equal(f.all('.slb-library-detail').length,0);
             assert.equal(f.q('#slb-library-memory-view').value,'timeline');
             assert.equal(f.all('[data-action="memory-view"], .slb-library-memory-views').length,0);
-            assert.ok(f.q('.slb-library-memory-heading .slb-library-page-size-select'));
+            assert.ok(f.q('#slb-library-memory-contents .slb-library-page-size-select'));
             assert.equal(f.q('#slb-library-memory-contents').hidden,true);
             assert.equal(f.all('.slb-library-page-size-select').length,1);
             assert.match(f.records()[0].querySelector('.slb-library-memory-preview').textContent,/^Full scene 0/);

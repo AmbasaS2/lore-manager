@@ -186,6 +186,8 @@ test('activation marks stay immediately before entry titles across four skins an
                             }
                         }
                         if(kind==='world') {
+                            await page.locator('[data-action="world-toc-toggle"]').click();
+                            await check();
                             const layout=await page.locator('.slb-library-detail-world').first().evaluate(el=>{
                                 const head=el.querySelector('.slb-library-detail-head').getBoundingClientRect(), pages=el.querySelector('.slb-library-pages').getBoundingClientRect(), box=el.getBoundingClientRect();
                                 const leaf=el.parentElement.querySelector('.slb-library-reference-leaf');

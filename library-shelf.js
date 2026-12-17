@@ -425,9 +425,9 @@ export function createStandaloneLibrary({
     let query = '';
     let catalogPage = 0;
     let diaryTocPage = 0;
-    let memoryTocCollapsed = false;
-    let worldTocCollapsed = false;
-    let peopleTocCollapsed = false;
+    let memoryTocCollapsed = true;
+    let worldTocCollapsed = true;
+    let peopleTocCollapsed = true;
     let allBooks = false;
     let loadVersion = 0;
     let externalOpenSerial = 0;
@@ -589,18 +589,21 @@ export function createStandaloneLibrary({
         lastCapturedScrollTop = scrollTop;
         const viewport = readingScroller.getBoundingClientRect();
         const readingLine = viewport.top + 16;
+        const visibleNodes = getType(currentBook) === 'world' && worldTocCollapsed
+            ? readingNodes.filter(node => node.classList.contains('slb-library-detail')) : readingNodes;
+        if (!visibleNodes.length) return;
         // Nodes come from the current page or the explicitly loaded stream.
         // Binary search the vertical stream instead of sweeping the DOM.
-        let first = 0, last = readingNodes.length - 1;
+        let first = 0, last = visibleNodes.length - 1;
         while (first < last) {
             const middle = Math.floor((first + last) / 2);
-            if (readingNodes[middle].getBoundingClientRect().bottom > readingLine) last = middle;
+            if (visibleNodes[middle].getBoundingClientRect().bottom > readingLine) last = middle;
             else first = middle + 1;
         }
-        let node = readingNodes[first];
+        let node = visibleNodes[first];
         let bounds = node.getBoundingClientRect();
         // In a two-page spread, preserve the page the reader actually chose.
-        const facingPage = readingNodes.length === 2 && first === 0 && readingNodes[1];
+        const facingPage = visibleNodes.length === 2 && first === 0 && visibleNodes[1];
         if (facingPage && facingPage.dataset.uid === recent?.uid) {
             const facingBounds = facingPage.getBoundingClientRect();
             if (Math.abs(facingBounds.top - bounds.top) < 8) { node = facingPage; bounds = facingBounds; }
@@ -1536,7 +1539,11 @@ export function createStandaloneLibrary({
         top.append(heading, headerActions);
         const navigation = element(doc, 'div', 'slb-library-navigation');
         const navTop = element(doc, 'div', 'slb-library-nav-top');
-        navTop.append(button(doc, '', uiText("‹ 서재 목록"), 'books'),
+        const backToShelf = button(doc, 'slb-library-back-to-shelf', '', 'books');
+        backToShelf.append(faIcon(doc, 'chevron-left'));
+        backToShelf.setAttribute('aria-label', uiText("‹ 서재 목록"));
+        backToShelf.title = uiText("‹ 서재 목록");
+        navTop.append(backToShelf,
             element(doc, 'span', 'slb-library-current', uiText("연결된 로어북을 선택하세요.")),
             element(doc, 'div', 'slb-library-nav-tags'));
         const filters = element(doc, 'div', 'slb-library-filters');
@@ -3142,7 +3149,11 @@ export function createStandaloneLibrary({
     function releaseReaderNavigation(body) {
         const nav = body.querySelector('.slb-library-navigation');
         if (!nav) return;
-        nav.querySelector('.slb-library-reader-bookline')?.remove();
+        const line = nav.querySelector('.slb-library-reader-bookline');
+        const back = line?.querySelector('[data-action="books"]');
+        if (back) nav.querySelector('.slb-library-nav-top').prepend(back);
+        line?.remove();
+        nav.querySelector('.slb-library-nav-tools .slb-library-book-counts')?.remove();
         body.parentElement.insertBefore(nav, body);
     }
     function bookList({ resultsOnly = false, resetShelfScroll = false } = {}) {
@@ -3647,9 +3658,9 @@ export function createStandaloneLibrary({
         tagManaging = false;
         tagInitial = bookTags(book).join(', ');
         tagDraft = tagInitial;
-        memoryTocCollapsed = false;
-        worldTocCollapsed = false;
-        peopleTocCollapsed = false;
+        memoryTocCollapsed = true;
+        worldTocCollapsed = true;
+        peopleTocCollapsed = true;
         catalogPage = 0;
         diaryTocPage = 0;
         currentData = null;
@@ -3657,8 +3668,7 @@ export function createStandaloneLibrary({
         selectedUid = null;
         diaryIndex = 0;
         memoryView = preferredMemoryView();
-        const wideMac = libraryTheme() === 'mac' && (floatingSize?.width || 0) >= 560;
-        memoryTocCollapsed = memoryView !== 'page' && !wideMac;
+        memoryTocCollapsed = true;
         resetMemoryStream();
         worldQuery = '';
         peopleQuery = '';
@@ -3983,6 +3993,26 @@ export function createStandaloneLibrary({
         }
         return counts;
     }
+    function entryStepper(type, index, total, step = 1) {
+        const nav = element(doc, 'nav', 'slb-library-entry-stepper');
+        nav.setAttribute('aria-label', uiText("카드 기록 탐색"));
+        const prev = button(doc, '', '', 'reader-entry-prev');
+        const next = button(doc, '', '', 'reader-entry-next');
+        for (const [control, caption, glyph] of [[prev, '이전 기록', 'chevron-left'], [next, '다음 기록', 'chevron-right']]) {
+            control.dataset.readerType = type;
+            control.setAttribute('aria-label', uiText(caption));
+            control.title = uiText(caption);
+            control.append(faIcon(doc, glyph));
+        }
+        prev.disabled = index <= 0;
+        next.disabled = index + step >= total;
+        const position = step > 1 ? (index + 1) + '–' + Math.min(index + step, total) : String(index + 1);
+        const caption = type === 'general'
+            ? position.padStart(2, '0') + ' / ' + String(total).padStart(2, '0')
+            : position + ' / ' + total;
+        nav.append(prev, element(doc, 'span', type === 'general' ? 'slb-library-catalog-position' : '', caption), next);
+        return nav;
+    }
     function inlineTocHeading(type, collapsed, collapsible = true) {
         const heading = element(doc, 'div', 'slb-library-toc-heading');
         const label = type === 'people' ? uiText("인물 목록") : uiText("CONTENTS · 목차");
@@ -4115,6 +4145,9 @@ export function createStandaloneLibrary({
         line.replaceWith(nav);
         nav.querySelector('.slb-library-nav-top').after(line);
         line.querySelector('.slb-library-reader-book-tags').append(tags || renderBookTagPanel());
+        const back = nav.querySelector('.slb-library-nav-top [data-action="books"]');
+        if (back) line.prepend(back);
+        nav.querySelector('.slb-library-nav-tools').insertBefore(line.querySelector('.slb-library-book-counts'), nav.querySelector('.slb-library-book-language'));
         return inner;
     }
     function updateBookHeader(found) {
@@ -4180,7 +4213,7 @@ export function createStandaloneLibrary({
         const found = filtered();
         const priorCatalogToc = body.querySelector('.slb-library-catalog-toc');
         const catalogTocOpen = type === 'general' && found.length > 0 && (priorCatalogToc
-            ? priorCatalogToc.open : libraryTheme() === 'mac' && (floatingSize?.width || 0) >= 560);
+            ? priorCatalogToc.open : false);
         const inner = prepareReaderPage(body, type);
         if (type === 'memory') inner.dataset.memoryView = memoryView;
         updateBookHeader(found);
@@ -4197,7 +4230,7 @@ export function createStandaloneLibrary({
         else if (type === 'people') renderPeople(inner, found);
         else {
             const toc = element(doc, 'details', 'slb-library-catalog-toc');
-            toc.append(element(doc, 'summary', '', uiText("목차") + ' · ' + found.length + uiText("개 항목")));
+            toc.append(element(doc, 'summary', '', uiText("목차")));
             toc.open = Boolean(catalogTocOpen);
             const fillToc = event => {
                 if (!toc.open || toc.children.length > 1) return;
@@ -4210,10 +4243,19 @@ export function createStandaloneLibrary({
                 if (event) syncListThumbnails(toc);
             };
             toc.addEventListener('toggle', fillToc);
-            inner.append(toc);
-            fillToc();
-            if (['mac', 'blackberry'].includes(libraryTheme())) renderCleanCatalog(inner, found);
-            else renderCatalog(inner, found);
+            if (['mac', 'blackberry'].includes(libraryTheme())) {
+                const header = element(doc, 'div', 'slb-library-catalog-toc-bar');
+                header.append(toc);
+                inner.append(header);
+                fillToc();
+                renderCleanCatalog(inner, found);
+                const chosen = found.findIndex(entry => String(entry.uid) === selectedUid);
+                header.append(entryStepper('general', Math.max(0, chosen), found.length));
+            } else {
+                inner.append(toc);
+                fillToc();
+                renderCatalog(inner, found);
+            }
         }
         syncListThumbnails(inner);
         const selector = type === 'memory'
@@ -4230,8 +4272,7 @@ export function createStandaloneLibrary({
         if (selectedIndex >= 0) {
             const nav = element(doc, 'div', 'slb-library-catalog-detail-nav');
             nav.append(button(doc, '', uiText("‹ 카드함"), 'catalog-back'));
-            nav.append(element(doc, 'span', 'slb-library-catalog-position',
-                String(selectedIndex + 1).padStart(2, '0') + ' / ' + String(found.length).padStart(2, '0')));
+            nav.append(entryStepper('general', selectedIndex, found.length));
             body.append(nav, renderDetail(found[selectedIndex], 'general'));
             const pager = element(doc, 'nav', 'slb-library-catalog-pager');
             pager.setAttribute('aria-label', uiText("카드 기록 탐색"));
@@ -4572,9 +4613,10 @@ export function createStandaloneLibrary({
         const frame = element(doc, 'div', 'slb-library-paged-contents slb-library-diary-toc');
         frame.id = 'slb-library-memory-toc';
         const heading = inlineTocHeading('memory', memoryTocCollapsed);
+        const numberOfPages = memoryView === 'page' ? diaryStep() : 0;
         heading.classList.add('slb-library-memory-heading');
-        if (memoryView !== 'page') heading.append(pageOptions());
-        else if (preferredMemoryView() !== 'page') {
+        if (memoryView === 'page') heading.append(entryStepper('memory', diaryIndex, found.length, numberOfPages));
+        if (memoryView === 'page' && preferredMemoryView() !== 'page') {
             const back = button(doc, 'slb-library-memory-return', uiText("‹ 타임라인"), 'memory-return');
             back.textContent = preferredMemoryView() === 'continuous' ? uiText("‹ 연속 기록장") : uiText("‹ 타임라인");
             back.setAttribute('aria-label', back.textContent.slice(2) + uiText("으로 돌아가기"));
@@ -4596,7 +4638,7 @@ export function createStandaloneLibrary({
                 element(doc, 'span', '', titleOf(entry)));
             index.append(item);
         }
-        contents.append(index, pageButtons('memory-list', info.page, found.length, uiText("기록 목차"), memoryView === 'page'));
+        contents.append(index, pageButtons('memory-list', info.page, found.length, uiText("기록 목차")));
         frame.append(contents);
         body.append(frame);
         if (memoryView !== 'page') {
@@ -4604,7 +4646,7 @@ export function createStandaloneLibrary({
             return;
         }
         const journal = element(doc, 'div', 'slb-library-journal');
-        const numberOfPages = diaryPageCount = diaryStep();
+        diaryPageCount = numberOfPages;
         for (const [offset, entry] of found.slice(diaryIndex, diaryIndex + numberOfPages).entries()) {
             const page = element(doc, 'article', 'slb-library-diary-page');
             page.dataset.uid = String(entry.uid);
@@ -4642,12 +4684,14 @@ export function createStandaloneLibrary({
         // World reference retains a separate, paged TOC in the common scrollport.
         // Contacts use renderPeople and never share this layout.
         const chosen = found.find(item => String(item.uid) === selectedUid) || found[0];
-        if (!selectedUid) selectedUid = String(chosen.uid);
+        selectedUid = String(chosen.uid);
         const layout = element(doc, 'div', 'slb-library-index-layout');
         layout.classList.toggle('is-index-open', !worldTocCollapsed); // Toggle TOC without replacing the detail.
         const index = element(doc, 'nav', 'slb-library-index');
         index.id = 'slb-library-world-contents';
-        index.append(inlineTocHeading('world', worldTocCollapsed));
+        const heading = inlineTocHeading('world', worldTocCollapsed);
+        heading.append(entryStepper('world', found.indexOf(chosen), found.length));
+        index.append(heading);
         index.setAttribute('aria-label', uiText("세계관 목차"));
         // Global reader search already searches titles, keys, and original content.
         // One TOC only; render five bounded entries, page via buttons (no horizontal scroll).
@@ -4698,7 +4742,11 @@ export function createStandaloneLibrary({
         // profile, instead of replacing it with a back-only detail screen.
         const directory = element(doc, 'div', 'slb-library-person-directory slb-library-paged-contents');
         directory.id = 'slb-library-people-toc';
-        if (selected) directory.append(inlineTocHeading('people', peopleTocCollapsed));
+        if (selected) {
+            const heading = inlineTocHeading('people', peopleTocCollapsed);
+            heading.append(entryStepper('people', found.indexOf(selected), found.length));
+            directory.append(heading);
+        }
         const contents = element(doc, 'div', 'slb-library-paged-list');
         contents.id = 'slb-library-people-contents';
         contents.hidden = Boolean(selected && peopleTocCollapsed);
@@ -5093,9 +5141,14 @@ export function createStandaloneLibrary({
         resetEdit();
         closeReaderTools();
         selectedUid = String(uid);
-        if (getType(currentBook) === 'people') {
+        if (['people','world','general'].includes(getType(currentBook))) {
             const position = filtered().findIndex(entry => String(entry.uid) === String(uid));
-            if (position >= 0) peoplePage = Math.floor(position / libraryPageSize());
+            if (position >= 0) {
+                const page = Math.floor(position / libraryPageSize());
+                if (getType(currentBook) === 'people') peoplePage = page;
+                else if (getType(currentBook) === 'world') worldTocPage = page;
+                else catalogPage = page;
+            }
         }
         renderBook();
         requestOpenTranslation(uid);
@@ -5432,6 +5485,35 @@ export function createStandaloneLibrary({
             target.querySelector('.slb-library-toc-chevron').textContent = collapsed ? '▾' : '▴';
             target.setAttribute('aria-label', collapsed ? uiText("목차 펼치기") : uiText("목차 접기"));
             target.setAttribute('aria-expanded', String(!collapsed));
+        }
+        else if (action === 'reader-entry-prev' || action === 'reader-entry-next') {
+            const type = target.dataset.readerType;
+            if ((getType(currentBook) || 'general') !== type) return;
+            const direction = action === 'reader-entry-prev' ? -1 : 1;
+            if (type === 'general') { await shiftCatalog(direction); return; }
+            const found = filtered();
+            const step = type === 'memory' ? diaryStep() : 1;
+            const current = type === 'memory' ? diaryIndex : found.findIndex(entry => String(entry.uid) === selectedUid);
+            if (current < 0 || !found.length) return;
+            const limit = type === 'memory' ? Math.floor((found.length - 1) / step) * step : found.length - 1;
+            const next = Math.max(0, Math.min(current + direction * step, limit));
+            if (next === current) return;
+            const decision = discardOrStay({ allowTags: true });
+            if (decision !== true && !await decision) return;
+            resetEdit();
+            closeReaderTools();
+            if (type === 'memory') {
+                diaryIndex = next;
+                diaryTocPage = Math.floor(next / libraryPageSize());
+            } else {
+                selectedUid = String(found[next].uid);
+                if (type === 'world') worldTocPage = Math.floor(next / libraryPageSize());
+                else peoplePage = Math.floor(next / libraryPageSize());
+            }
+            renderBook();
+            resetReaderScroll();
+            if (type === 'memory') requestCurrentReadingTranslation();
+            else requestOpenTranslation(selectedUid);
         }
         else if (action === 'shelf-scope') {
             if (target.dataset.filter === 'favorites') {
@@ -5889,7 +5971,7 @@ export function createStandaloneLibrary({
         movedByUser = false;
         diaryIndex = 0;
         memoryView = preferredMemoryView('');
-        memoryTocCollapsed = memoryView !== 'page';
+        memoryTocCollapsed = true;
         resetMemoryStream();
         worldQuery = '';
         peopleQuery = '';

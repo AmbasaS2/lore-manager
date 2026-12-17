@@ -79,6 +79,7 @@ test('all skins scale shelf, title, controls and reader typography immediately; 
  await p.locator('[data-action="select-book"][data-book="Book"]').click();await p.waitForSelector('.slb-library-reader-frame');
  // The real reader and original content survive changing the setting.
  const frame=await p.locator('.slb-library-reader-frame').elementHandle();
+ await p.locator('[data-action="world-toc-toggle"]').click();
  await p.locator('.slb-library-index-item').first().click();
  const prose=p.locator('.slb-library-prose').first();await prose.waitFor();
  assert.ok(Math.abs(await font(prose)-18.75)<.1,JSON.stringify({theme,width,font:await font(prose)}));

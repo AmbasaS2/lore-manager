@@ -53,6 +53,8 @@ test('memory has an accessible single-row TOC toggle in all four themes',async()
             const toggle=f.q('[data-action="memory-toc-toggle"]');
             const toc=f.q('#slb-library-memory-contents');
             assert.ok(toggle && toc,theme);
+            assert.equal(toggle.getAttribute('aria-expanded'),'false');
+            toggle.click();
             assert.equal(toggle.getAttribute('aria-expanded'),'true');
             assert.equal(toggle.getAttribute('aria-controls'),toc.id);
             const firstDetail=f.q('.slb-library-detail-memory');
@@ -78,7 +80,7 @@ test('a collapsed memory TOC stays collapsed while selecting a different page, b
     const f=await fixture({count:34});
     try{
         await f.openBook();
-        f.click('[data-action="memory-toc-toggle"]');
+        assert.equal(f.q('#slb-library-memory-contents').hidden,true);
         f.click('[data-action="diary-next"]');
         assert.equal(f.q('#slb-library-memory-contents').hidden,true);
         assert.equal(f.q('[data-action="memory-toc-toggle"]').getAttribute('aria-expanded'),'false');
@@ -86,7 +88,7 @@ test('a collapsed memory TOC stays collapsed while selecting a different page, b
         assert.equal(f.q('#slb-library-memory-contents').hidden,false);
         f.click('[data-action="books"]');
         f.click('[data-action="select-book"]');await tick();
-        assert.equal(f.q('#slb-library-memory-contents').hidden,false);
+        assert.equal(f.q('#slb-library-memory-contents').hidden,true);
     }finally{f.dom.window.close()}
 });
 

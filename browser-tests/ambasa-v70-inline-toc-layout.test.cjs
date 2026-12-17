@@ -45,6 +45,7 @@ test('Chromium 4 themes x 3 modes x 3 viewports: one inline TOC toggle survives 
       const bookLine=q('.slb-library-reader-bookline');
       const detail=q('.slb-library-detail');
       if(!root||!heading||!toggle||!detail)return {missing:true};
+      if (toggle.getAttribute('aria-expanded')==='false') toggle.click();
       const beforeHeading=heading.getBoundingClientRect();
       const beforeText=q('.slb-library-toc-label')?.textContent;
       toggle.click();

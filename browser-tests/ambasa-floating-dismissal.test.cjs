@@ -78,6 +78,7 @@ test('outside host clicks close nonmodal library settings, tags and reader tools
    await gear.click();assert.equal(await tags.getAttribute('open'),null);
    assert.equal(await settings.isVisible(),true);
    await gear.click();
+   await p.locator('[data-action="world-toc-toggle"]').click();
    await p.locator('.slb-library-index-item').first().click();
    // Menu open/close should touch just its own nodes, not rescan the whole library.
    await p.evaluate(()=>{

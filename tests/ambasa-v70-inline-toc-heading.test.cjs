@@ -58,6 +58,8 @@ for (const type of ['memory', 'world', 'people']) {
                 assert.equal(caption.parentElement, toggle, 'caption & chevron are one button');
                 assert.equal(f.win.document.querySelectorAll('.slb-library-toc-heading').length, 1,
                     'exactly one real TOC heading');
+                assert.equal(toggle.querySelector('.slb-library-toc-chevron').textContent, '▾');
+                toggle.click();
                 assert.equal(toggle.querySelector('.slb-library-toc-chevron').textContent, '▴');
                 const article = f.q('.slb-library-detail');
                 assert.ok(article);

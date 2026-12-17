@@ -50,6 +50,8 @@ test('encyclopedia TOC collapses/expands in all 4 themes without recreating the 
       const detail=f.q('.slb-library-detail-world');
       assert.ok(toggle&&toc&&detail,theme);
       assert.equal(toggle.getAttribute('aria-controls'),toc.id);
+      assert.equal(toggle.getAttribute('aria-expanded'),'false');
+      toggle.click();
       assert.equal(toggle.getAttribute('aria-expanded'),'true');
       assert.equal(layout.classList.contains('is-index-open'),true);
       toggle.click();
@@ -66,11 +68,11 @@ test('encyclopedia TOC collapses/expands in all 4 themes without recreating the 
     }finally{f.dom.window.close()}
   }
 });
-test('collapsed encyclopedia TOC survives page changes, and a new book opens with expanded TOC',async()=>{
+test('collapsed encyclopedia TOC survives page changes, and a new book opens with collapsed TOC',async()=>{
   const f=await fixture({theme:'ebook',n:240});
   try{
     await f.open();
-    f.click('[data-action="world-toc-toggle"]');
+    assert.equal(f.q('[data-action="world-toc-toggle"]').getAttribute('aria-expanded'),'false');
     f.click('[data-action="world-next"]');
     assert.equal(f.q('.slb-library-index-layout').classList.contains('is-index-open'),false);
     assert.equal(f.q('[data-action="world-toc-toggle"]').getAttribute('aria-expanded'),'false');
@@ -78,7 +80,7 @@ test('collapsed encyclopedia TOC survives page changes, and a new book opens wit
     const items=f.win.document.querySelectorAll('[data-action="select-book"]');
     assert.ok(items.length>1);
     items[1].click();await tick();
-    assert.equal(f.q('.slb-library-index-layout').classList.contains('is-index-open'),true);
+    assert.equal(f.q('.slb-library-index-layout').classList.contains('is-index-open'),false);
     assert.equal(f.stats().writes,0);
   }finally{f.dom.window.close()}
 });
