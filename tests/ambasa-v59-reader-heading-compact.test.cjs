@@ -80,6 +80,7 @@ test('all 16 theme/type readers show exactly one real book title and tag editor 
                 assert.equal(f.all('details.slb-library-book-meta').length, 1);
                 assert.equal(f.q('.slb-library-book-chips').children.length, 3);
                 assert.equal(f.q('.slb-library-nav-tags').children.length, 0);
+                assert.equal(f.q('.slb-library-breadcrumb'), null, 'tags appear only beside the book title');
                 assert.equal(f.q('.slb-library-current').textContent, f.name, 'fallback semantic title retained');
                 assert.equal(f.q('.slb-library-body').dataset.type, type);
                 assert.equal(f.q('#slb-library-book-type').value, type, 'functional type switch stays');
