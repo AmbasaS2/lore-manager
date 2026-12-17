@@ -125,6 +125,8 @@ test('one-line header at minimum width, book settings in the disclosure, and enc
                 await menu.click();
                 await panel.waitFor();
                 assert.equal(await type.inputValue(),'memory',msg);
+                assert.ok(await panel.locator('label[for="slb-library-book-type"]').evaluate(el=>{const r=el.getBoundingClientRect();return r.width>20&&r.height>5&&getComputedStyle(el).clipPath==='none'}),msg);
+
                 assert.equal(await view.inputValue(),'page',msg);
                 assert.ok(await view.isVisible(),msg);
                 assert.match(await panel.locator('.slb-library-book-counts').textContent(),/12개 항목.*상시 4.*키워드 3.*벡터 3.*주입 안 함 2/,msg);

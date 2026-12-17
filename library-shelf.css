@@ -10584,6 +10584,11 @@
 }
 #slb-library-overlay[data-library-theme] .slb-library-navigation.slb-library-has-book .slb-library-book-info .slb-library-filters label {
     display: block;
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
     white-space: normal;
 }
 #slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-navigation.slb-library-has-book .slb-library-book-info :is(#slb-library-book-type,#slb-library-reader-memory-view) {
