@@ -6,7 +6,7 @@ Read, search, edit and translate lorebooks in a standalone library, or use the i
 
 Select the icon beside an entry title to choose Always on, Keywords, Vector or No injection. This saves the change to that entry immediately.
 
-Use the language icon beside search to switch the whole book between originals and saved translations. Untranslated entries show their original; toggling never calls AI. The ellipsis is beside each entry title.
+Use the language icon beside search to switch the whole book between originals and saved translations. Untranslated entries show their original; toggling never calls AI. The ellipsis is beside each entry title. The full entry shows its original token count and UID at the bottom; quoted dialogue and italics use the library skin’s colors.
 
 Click the title in the reader to edit it. Original and translated title edits follow the configured synchronization options.
 
@@ -71,7 +71,7 @@ Licensed under **AGPL-3.0-only**. See [LICENSE](LICENSE), [NOTICE](NOTICE), the 
 
 항목 제목 옆 아이콘을 눌러 상시, 키워드, 벡터, 주입 안 함 중 하나를 선택하세요. 해당 항목에 바로 저장됩니다.
 
-검색창 옆 번역 아이콘을 켜거나 끄면 책 전체의 원문과 저장된 번역을 전환합니다. 번역이 없으면 원문이 표시되며 AI를 호출하지 않습니다. 각 항목의 제목 오른쪽에 더보기 메뉴가 있습니다.
+검색창 옆 번역 아이콘을 켜거나 끄면 책 전체의 원문과 저장된 번역을 전환합니다. 번역이 없으면 원문이 표시되며 AI를 호출하지 않습니다. 각 항목의 제목 오른쪽에 더보기 메뉴가 있습니다. 본문 아래에는 원문 토큰과 UID가 표시되며, 대사와 기울임은 서재 테마의 색상으로 강조됩니다.
 
 독립 서재에서 제목을 클릭하면 원문 또는 번역 제목을 수정할 수 있습니다. 자동 번역 및 원문 반영 설정을 따릅니다.
 

@@ -295,6 +295,53 @@ function appendTimelineInline(target, source) {
     emit(target, 0, tokens.length, 0, source.length);
 }
 
+// Preserve rendered Markdown and exact text, including quotes across inline
+// emphasis. Never inspect attributes, links, code, or hidden entries.
+export function highlightLibraryDialogue(target) {
+    const doc = target.ownerDocument;
+    const blocks = new Set(['P','DIV','LI','UL','OL','BLOCKQUOTE','H1','H2','H3','H4','H5','H6','TABLE','TR','TD','TH','BR','HR']);
+    const excluded = new Set(['A','CODE','PRE','Q','SCRIPT','STYLE','TEXTAREA']);
+    let parts = [];
+    function flush() {
+        if (!parts.length) return;
+        const text = parts.map(node => node.data).join('');
+        const ranges = [...text.matchAll(/"[^"\r\n]+"|“[^”\r\n]+”/gu)].map(m => [m.index, m.index + m[0].length]);
+        let offset = 0, i = 0;
+        for (const node of parts) {
+            const value = node.data, end = offset + value.length;
+            while (i < ranges.length && ranges[i][1] <= offset) i++;
+            if (i < ranges.length && ranges[i][0] < end) {
+                const fragment = doc.createDocumentFragment();
+                let cursor = 0;
+                for (let j = i; j < ranges.length && ranges[j][0] < end; j++) {
+                    const start = Math.max(0, ranges[j][0] - offset);
+                    const stop = Math.min(value.length, ranges[j][1] - offset);
+                    fragment.append(value.slice(cursor, start));
+                    const mark = doc.createElement('span');
+                    mark.className = 'slb-library-dialogue';
+                    mark.textContent = value.slice(start, stop);
+                    fragment.append(mark);
+                    cursor = stop;
+                }
+                fragment.append(value.slice(cursor));
+                node.replaceWith(fragment);
+            }
+            offset = end;
+        }
+        parts = [];
+    }
+    function walk(node) {
+        if (node.nodeType === 3) { parts.push(node); return; }
+        if (node.nodeType !== 1) return;
+        if (excluded.has(node.tagName) || node.classList.contains('slb-library-dialogue')) { flush(); return; }
+        const block = blocks.has(node.tagName);
+        if (block) flush();
+        for (const child of [...node.childNodes]) walk(child);
+        if (block) flush();
+    }
+    walk(target); flush();
+}
+
 export function createStandaloneLibrary({
     document: doc,
     listBooks,
@@ -310,6 +357,7 @@ export function createStandaloneLibrary({
     translationFor,
     searchTranslationFor = translationFor,
     renderReadMarkdown = null,
+    getEntryTokenCount = null,
     translateOne,
     autoTranslateOne = null,
     reviseDraft = null,
@@ -4229,6 +4277,7 @@ export function createStandaloneLibrary({
                 node.replaceWith(fragment);
             }
         }
+        if (/["“]/u.test(source)) highlightLibraryDialogue(paragraph);
         summary.append(paragraph);
     }
     function refreshTimelineSummary(record, entry) {
@@ -4667,6 +4716,7 @@ export function createStandaloneLibrary({
                 prose.textContent = content;
             }
         } else prose.textContent = content;
+        if (/["“]/u.test(content)) highlightLibraryDialogue(prose);
         section.append(prose);
         if (timeline) section.append(languageMark);
         if (format === 'translated' && info.stale) section.append(element(doc, 'small', 'slb-library-stale', uiText("원문 변경 이전에 저장된 번역입니다. 필요한 경우 다시 번역하세요.")));
@@ -4711,6 +4761,29 @@ export function createStandaloneLibrary({
         tools.append(more);
         if (!lazy) tools.append(createReaderMenu(entry, imagePath));
         return tools;
+    }
+    let entryTokenWork = Promise.resolve();
+    function renderEntryMetadata(entry) {
+        const meta = element(doc, 'small', 'slb-library-entry-meta');
+        const token = element(doc, 'span', 'slb-library-entry-token-count', uiText("토큰") + ' —');
+        token.title = uiText("원문 토큰");
+        meta.append(token, ' · UID ' + String(entry.uid));
+        const book = currentBook, version = loadVersion, content = entry.content;
+        const stillCurrent = () => meta.isConnected && currentReaderOperation(book, version)
+            && findBookEntry(currentData, entry.uid)?.content === content;
+        // Yield before each request. Collapsed previews and detached pages
+        // never count tokens; a single worker avoids flooding remote tokenizers.
+        entryTokenWork = entryTokenWork.then(async () => {
+            if (!stillCurrent()) return;
+            await new Promise(resolve => setTimeout(resolve, 0));
+            if (!stillCurrent()) return;
+            try {
+                const count = await getEntryTokenCount(book, entry);
+                if (stillCurrent() && Number.isFinite(count) && count >= 0)
+                    token.textContent = uiText("토큰") + ' ' + count.toLocaleString();
+            } catch { /* A missing count must not interrupt reading. */ }
+        });
+        return meta;
     }
     function renderDetail(entry, type, { timeline = false } = {}) {
         const uid = String(entry.uid);
@@ -4782,6 +4855,7 @@ export function createStandaloneLibrary({
             article.append(editor);
             edit.textarea = input;
         }
+        if (getEntryTokenCount) article.append(renderEntryMetadata(entry));
         return article;
     }
     function currentReaderOperation(book, version) {
