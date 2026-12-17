@@ -542,8 +542,11 @@ test('editable translation fields copy native theme metrics and follow source re
             // Title text grows with content; keyword inputs retain native metrics.
             assert.equal(view.style.getPropertyValue('height'),
                 name === 'comment' ? '' : style.getPropertyValue('height'));
-            for (const property of ['font-size', 'padding-top', 'padding-left', 'border-top-width', 'border-top-color']) {
+            for (const property of ['font-size', 'padding-top', 'padding-left', 'border-top-width']) {
                 assert.equal(view.style.getPropertyValue(property), style.getPropertyValue(property), name + ': ' + property);
+            }
+            for (const property of ['color','background-color','border-top-color','box-shadow']) {
+                assert.equal(view.style.getPropertyValue(property), '', name + ': live theme palette, not a frozen snapshot');
             }
             view.click();
             assert.equal(source.parentElement.classList.contains('slb-field-editing'), false, 'visible translations can be selected without jumping to the source');

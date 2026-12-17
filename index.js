@@ -264,6 +264,7 @@ const state = {
     workspaceObserverTarget: null,
     nativePageCache: null,
     refreshTimer: null,
+    pendingEditorRows: null,
     enhancing: false,
     enhancePending: false,
     editorUiSuspended: true,
@@ -4815,6 +4816,14 @@ function pruneMetadataAppearanceObservers() {
     }
 }
 function syncMetadataFieldAppearance(view, field, name, force = false) {
+    // A title can stay mounted across theme changes and close/reopen. Do
+    // not freeze the previous light/dark palette in inline !important styles.
+    if (/(?:color|box-shadow):/.test(view.style.cssText)) {
+        for (const property of ['color', 'background-color', 'border-top-color', 'border-right-color',
+            'border-bottom-color', 'border-left-color', 'box-shadow', '-webkit-text-fill-color']) {
+            if (view.style.getPropertyValue(property)) view.style.removeProperty(property);
+        }
+    }
     // Titles already use ST's text_pole class, theme variables and CSS
     // field-sizing. Do not force a style/layout read followed by 25 inline
     // style writes for every closed translated title on every native page.
@@ -4844,9 +4853,7 @@ function syncMetadataFieldAppearance(view, field, name, force = false) {
         'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
         'border-top-width', 'border-right-width', 'border-bottom-width', 'border-left-width',
         'border-top-style', 'border-right-style', 'border-bottom-style', 'border-left-style',
-        'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color',
         'border-top-left-radius', 'border-top-right-radius', 'border-bottom-left-radius', 'border-bottom-right-radius',
-        'background-color', 'color', 'box-shadow',
     ]) {
         const value = style.getPropertyValue(property);
         if (value) appearance.push([property, value]);
@@ -5581,6 +5588,11 @@ function handleWorkspaceEntryClick(event) {
 }
 
 function unbindWorkspaceEntries() {
+    if (state.pendingEditorRows?.size) {
+        if (state.refreshTimer) cancelAnimationFrame(state.refreshTimer);
+        state.refreshTimer = null;
+        state.pendingEditorRows = null;
+    }
     const previousEntries = state.workspace?.entries;
     if (previousEntries) {
         previousEntries.removeEventListener('input', handleWorkspaceEntryInput, true);
@@ -5633,7 +5645,7 @@ function bindWorkspaceEntries(entries) {
         // Foldy owns its folder chrome. Ignore count text, menus, styles and
         // other folder-only mutations; retain real row/root/folder changes and
         // native row internals (including late actions from other extensions).
-        const relevantMutations = linkedMode ? mutations.filter(mutation => {
+        let relevantMutations = linkedMode ? mutations.filter(mutation => {
             const target = mutation.target;
             if (!(target instanceof Element)) return false;
             if (target === entries || target.matches('.foldy-lore-items, .foldy-folder-items')) {
@@ -5731,6 +5743,38 @@ function bindWorkspaceEntries(entries) {
             return;
         }
         if (linkedMode && entries.classList.contains('foldy-lore-pending')) return;
+        // The native outer drawer creates/destroys only its own edit outlet.
+        // A normal toggle is already serviced by bindEntryDrawerLifecycle.
+        // In particular, native close removes dozens of children later; none
+        // of those mutations means a header/page was replaced.
+        const editorChanges = new Set();
+        let editorNodesRemoved = false;
+        const editorSelector = '.world_entry_edit, .world-entry-edit, [data-role="entry-editor"]';
+        relevantMutations = relevantMutations.filter(mutation => {
+            const target = mutation.target;
+            const row = target.closest?.('.world_entry');
+            if (!row) return true;
+            const withinEditor = target.closest?.(editorSelector + ', .inline-drawer-outlet');
+            if (!withinEditor) {
+                if (target !== row && !target.matches('.inline-drawer-content')) return true;
+                const nodes = [...mutation.addedNodes, ...mutation.removedNodes].filter(node => node instanceof Element);
+                if (!nodes.length || !nodes.every(node => node.matches(editorSelector))) return true;
+            }
+            if ([...mutation.removedNodes].some(node => node instanceof Element && !node.isConnected)) {
+                editorNodesRemoved = true;
+            }
+            // Unexpected host replacement (e.g. another extension refreshes
+            // an open editor) still needs a repair, but only for that row.
+            // Complete manager panels/metadata writes never enqueue a repair.
+            if (row.dataset.slbDrawerOpen !== 'false' && !row.dataset.slbEditorPending) {
+                const edit = row.querySelector(editorSelector);
+                if (edit && (!edit.dataset.slbEnhanced || !hasCompleteEnhancedEditor(edit))) editorChanges.add(row);
+            }
+            return false;
+        });
+        if (editorNodesRemoved) pruneMetadataAppearanceObservers();
+        if (editorChanges.size && !state.sorting) scheduleEnhance(editorChanges);
+        if (!relevantMutations.length) return;
         // 네이티브 드래그 정렬 중에는 jQuery UI가 헬퍼/플레이스홀더를 만들면서
         // 변이가 쏟아진다. 이때 enhance가 돌면 드래그 중인 DOM을 재구성해서
         // 정렬이 끊기므로 전부 무시하고, 드래그가 끝난 뒤 한 번에 갱신한다.
@@ -6635,14 +6679,17 @@ function bindEntryDrawerLifecycle(entry) {
             return;
         }
         const fromBulkOpen = state.bulkOpeningDrawers === true;
+        const openingBookRun = state.bookSwitchRunId;
         let attempts = 0;
         const retryOpening = () => {
-            if (!entry.isConnected || state.closingEntryDrawers.has(entry)) return;
+            if (!entry.isConnected || state.closingEntryDrawers.has(entry) || state.bookSwitchRunId !== openingBookRun) return;
             if (fromBulkOpen) enqueueBulkEditorHydration(syncOpening);
             else syncOpening();
         };
         const syncOpening = () => {
-            if (!entry.isConnected || state.closingEntryDrawers.has(entry)) {
+            if (!entry.isConnected || state.closingEntryDrawers.has(entry) || state.bookSwitchRunId !== openingBookRun) {
+                // A new book can reuse row nodes; never clear its newer marker.
+                if (state.bookSwitchRunId !== openingBookRun) return;
                 delete entry.dataset.slbEditorPending;
                 return;
             }
@@ -6654,8 +6701,8 @@ function bindEntryDrawerLifecycle(entry) {
                     if (edit && (!edit.dataset.slbEnhanced || !edit.querySelector('.slb-tabbar'))) {
                         enhanceEntry(entry);
                     } else if (edit) {
-                        // Reconnect existing filter lists only when their editor is opened.
-                        useNativeConnectionFilterLists(edit);
+                        // Hidden filter tabs need no checkbox-list hydration.
+                        if (entry.dataset.slbActiveTab === 'filter') useNativeConnectionFilterLists(edit);
                         if (edit.slbTranslationUI) syncMetadataTranslations(entry);
                     }
                     placeResponsiveHeaderFields(entry);
@@ -8352,7 +8399,7 @@ function enhanceEntry(entry) {
     if (edit.dataset.slbEnhanced) {
         if (hasCompleteEnhancedEditor(edit)) {
             edit.dataset.slbEnhanced = VERSION;
-            useNativeConnectionFilterLists(edit);
+            if (entry.dataset.slbActiveTab === 'filter') useNativeConnectionFilterLists(edit);
             syncMemoryBooksRegenerationButton(entry);
             return;
         }
@@ -8688,7 +8735,8 @@ function enhanceEntry(entry) {
             }
         }
         panels.filter.append(filterRow);
-        useNativeConnectionFilterLists(panels.filter);
+        // The native controls are preserved; custom checkbox rows are
+        // constructed on first activation of the filter tab (showTab).
     }
     if (matchingSources) {
         matchingSources.classList.add('slb-matching-sources');
@@ -9579,6 +9627,7 @@ function resumeEditorVisualObservers() {
 }
 
 function pauseEditorUiWork() {
+    state.pendingEditorRows = null;
     // Pause display work only. Native saves, translation persistence,
     // backups and the standalone library have independent lifecycles.
     if (state.refreshTimer || state.enhancing || state.enhanceChunkRaf || state.enhancePending) {
@@ -9914,6 +9963,11 @@ function scheduleBookSwitchReadyCheck(delay = 0) {
 }
 
 function beginBookSwitch(book, suppliedBoundary = null) {
+    if (state.pendingEditorRows?.size) {
+        if (state.refreshTimer) cancelAnimationFrame(state.refreshTimer);
+        state.refreshTimer = null;
+        state.pendingEditorRows = null;
+    }
     releaseNativePageCache();
     if (state.managerMode === 'native') return;
     if (book && !state.editorUiSuspended) loadTranslationBook(book);
@@ -10118,6 +10172,8 @@ function enhanceAll() {
         if (needsAnotherEnhancePass) {
             state.enhancePending = false;
             scheduleEnhance();
+        } else if (state.pendingEditorRows?.size) {
+            scheduleEnhance(state.pendingEditorRows);
         }
         if (!needsAnotherEnhancePass && !listRevealed) {
             listRevealed = revealCompletedEntryList(bookAtStart, entries, freshHeadersVerified);
@@ -10280,7 +10336,30 @@ function enhanceAll() {
     enhanceHeaderBatch(0);
 }
 
-function scheduleEnhance() {
+function enhanceChangedEditors(rows) {
+    if (state.enhancing) {
+        scheduleEnhance(rows);
+        return;
+    }
+    if (state.editorUiSuspended || state.sorting || state.managerMode === 'native') return;
+    if (state.bookSwitch && !state.bookSwitch.ready) return;
+    const list = state.workspace?.entries;
+    if (!list || !list.isConnected) return;
+    for (const row of rows) {
+        if (!row.isConnected || !list.contains(row) || row.dataset.slbDrawerOpen === 'false'
+            || row.dataset.slbEditorPending || state.closingEntryDrawers.has(row)) continue;
+        const edit = queryCompatible(row, ['.world_entry_edit', '.world-entry-edit', '[data-role="entry-editor"]']);
+        if (!edit || (edit.dataset.slbEnhanced && hasCompleteEnhancedEditor(edit))) continue;
+        if (!isEntryEditorRendered(row)) continue;
+        try {
+            enhanceEntry(row);
+        } catch (error) {
+            console.error('🦥 Lorebook Manager', '[로어북 매니저] 항목 편집기 렌더 오류', getUid(row), error);
+        }
+    }
+}
+
+function scheduleEnhance(editorRows = null) {
     if (state.extensionStopping) return;
     if (state.managerMode === 'native') return;
     if (state.editorUiSuspended) {
@@ -10291,8 +10370,17 @@ function scheduleEnhance() {
         scheduleBookSwitchReadyCheck();
         return;
     }
+    if (editorRows) {
+        // A full page refresh already owns all rows. Otherwise coalesce
+        // changed editors in the same existing frame; no second scheduler.
+        if (state.enhancePending || (state.refreshTimer && !state.pendingEditorRows)) return;
+        state.pendingEditorRows ??= new Set();
+        for (const row of editorRows) state.pendingEditorRows.add(row);
+    } else {
+        state.pendingEditorRows = null;
+    }
     if (state.enhancing) {
-        state.enhancePending = true;
+        if (!editorRows) state.enhancePending = true;
         return;
     }
     if (state.refreshTimer) return;
@@ -10300,7 +10388,10 @@ function scheduleEnhance() {
     // 묶음의 DOM 변이는 한 번만 처리한다.
     state.refreshTimer = requestAnimationFrame(() => {
         state.refreshTimer = 0;
-        enhanceAll();
+        const rows = state.pendingEditorRows;
+        state.pendingEditorRows = null;
+        if (rows?.size) enhanceChangedEditors(rows);
+        else enhanceAll();
     });
 }
 

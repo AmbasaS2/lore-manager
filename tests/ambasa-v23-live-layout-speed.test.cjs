@@ -70,7 +70,11 @@ test('drawer click defers editor rebuilding to the next frame and only hydrates 
     w.jQuery(drawer).trigger('inline-drawer-toggle');
     jobs.shift()();
     assert.equal(w.api.counts().rebuilds,1,'ready editor not rebuilt on repeated open');
-    assert.equal(w.api.counts().filterResumes,1,'only the existing editor filter observers are resumed');
+    assert.equal(w.api.counts().filterResumes,0,'hidden filter lists stay unhydrated');
+    row.dataset.slbActiveTab='filter';
+    w.jQuery(drawer).trigger('inline-drawer-toggle');
+    jobs.shift()();
+    assert.equal(w.api.counts().filterResumes,1,'previously selected filter resumes on reopening');
     dom.window.close();
 });
 test('all-open and all-close preserve immediate native toggles without a queued frame',()=>{
