@@ -130,7 +130,7 @@ test('translation updates coalesce while minimized or editing, including concurr
         return match[0];
     });
     const api = new Function('stats', `
-        let minimized=true, edit=null, saving=false, currentBook='A', currentData={},
+        let minimized=true, edit=null, saving=false, coverEditor=null, currentBook='A', currentData={},
             pendingExternalWorldUpdate=null, pendingExternalWorldFlush=false,
             pendingTranslationRefresh=null, readerSearchOpen=false, readingNodes=[];
         const jobs=[];

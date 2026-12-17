@@ -8579,7 +8579,7 @@ function enhanceEntry(entry) {
     const tabbar = createElement('div', 'slb-tabbar');
     const tabs = [
         createTab('content', uiText("본문·번역"), uiText("로어북 본문을 쓰고 번역문을 확인하거나 수정하는 곳")),
-        createTab('activation', uiText("등장 조건"), uiText("어떤 키워드에 반응하고 어디에 들어가는지 정하는 곳")),
+        createTab('activation', uiText("발동 조건"), uiText("어떤 키워드에 반응하고 어디에 들어가는지 정하는 곳")),
         createTab('group', uiText("그룹·주기"), uiText("겹치는 항목 중 하나만 고르거나 유지·재등장 간격을 정하는 곳")),
         createTab('filter', uiText("적용 대상"), uiText("어떤 캐릭터 또는 어떤 답변 생성 상황에 사용할지 정하는 곳")),
     ];
@@ -11298,6 +11298,28 @@ function matchesInjectionCache(view, disk) {
         keys.every(key => Object.hasOwn(view.entries, key) && matchesInjectionEntry(view.entries[key], disk.entries[key]));
 }
 
+function applyLibraryInjectionMode(book, next, entry, mode) {
+    entry.constant = mode === 'constant';
+    entry.vectorized = mode === 'vectorized';
+    entry.disable = mode === 'disabled';
+    // Preserve secondary-key logic. Only existing Memory Books records
+    // need the manual mode markers used by rotation and disabled Nexus.
+    if (entry.STMB_slothSceneRecallApplied || entry.STMB_slothSceneRecallOverride ||
+        (entry.stmemorybooks && entry.STMB_sourceRanges)) {
+        const recall = mode === 'normal' ? 'keyword' : mode === 'vectorized' ? 'vector' : mode;
+        entry.STMB_slothSceneRecallApplied = recall;
+        entry.STMB_slothSceneRecallOverride = recall;
+    } else if (entry.STMB_slothNexusKind || entry.STMB_slothRecallMode === 'disabled' ||
+        (entry.disable && /^(?:Core Memory$|Current Continuity$|(?:LT|Anchor|NPC)\s*\d*\s*[|:–—-])/i.test(entry.comment?.trim()) &&
+            globalThis.STMBSlothBudget?.getRoles?.()?.nexus === book)) {
+        if (entry.disable) entry.STMB_slothRecallMode = 'disabled';
+        else delete entry.STMB_slothRecallMode;
+    }
+    setWIOriginalDataValue(next, entry.uid, 'constant', entry.constant);
+    setWIOriginalDataValue(next, entry.uid, 'extensions.vectorized', entry.vectorized);
+    setWIOriginalDataValue(next, entry.uid, 'enabled', !entry.disable);
+}
+
 // An activation change is a native World Info edit, never a source edit.
 async function saveLibraryInjection(book, original, mode) {
     const uid = String(original.uid);
@@ -11311,26 +11333,94 @@ async function saveLibraryInjection(book, original, mode) {
         const next = structuredClone(baseline);
         const entry = findLibraryEntry(next, uid);
         if (String(entry?.uid) !== uid) throw new Error('항목이 삭제되었거나 UID가 변경되어 저장하지 않았습니다.');
-        entry.constant = mode === 'constant';
-        entry.vectorized = mode === 'vectorized';
-        entry.disable = mode === 'disabled';
-        // Preserve secondary-key logic. Only existing Memory Books records
-        // need the manual mode markers used by rotation and disabled Nexus.
-        if (entry.STMB_slothSceneRecallApplied || entry.STMB_slothSceneRecallOverride ||
-            (entry.stmemorybooks && entry.STMB_sourceRanges)) {
-            const recall = mode === 'normal' ? 'keyword' : mode === 'vectorized' ? 'vector' : mode;
-            entry.STMB_slothSceneRecallApplied = recall;
-            entry.STMB_slothSceneRecallOverride = recall;
-        } else if (entry.STMB_slothNexusKind || entry.STMB_slothRecallMode === 'disabled' ||
-            (entry.disable && /^(?:Core Memory$|Current Continuity$|(?:LT|Anchor|NPC)\s*\d*\s*[|:–—-])/i.test(entry.comment?.trim()) &&
-                globalThis.STMBSlothBudget?.getRoles?.()?.nexus === book)) {
-            if (entry.disable) entry.STMB_slothRecallMode = 'disabled';
-            else delete entry.STMB_slothRecallMode;
-        }
-        setWIOriginalDataValue(next, entry.uid, 'constant', entry.constant);
-        setWIOriginalDataValue(next, entry.uid, 'extensions.vectorized', entry.vectorized);
-        setWIOriginalDataValue(next, entry.uid, 'enabled', !entry.disable);
+        applyLibraryInjectionMode(book, next, entry, mode);
         return verifiedWorldSaver.commit(book, next, baseline, matchesInjectionCache);
+    }));
+}
+
+
+// Only explicitly changed native controls are written. In particular, never
+// replace a Memory Books entry or materialize unrelated native defaults.
+const LIBRARY_LORE_FIELD_PATHS = Object.freeze({
+    key: 'keys', keysecondary: 'secondary_keys', selective: 'selective',
+    selectiveLogic: 'selectiveLogic', order: 'insertion_order',
+    position: 'extensions.position', role: 'extensions.role', depth: 'extensions.depth',
+    probability: 'extensions.probability', outletName: 'extensions.outlet_name',
+    scanDepth: 'extensions.scan_depth', caseSensitive: 'extensions.case_sensitive',
+    matchWholeWords: 'extensions.match_whole_words', useGroupScoring: 'extensions.use_group_scoring',
+    excludeRecursion: 'extensions.exclude_recursion', preventRecursion: 'extensions.prevent_recursion',
+    delayUntilRecursion: 'extensions.delay_until_recursion', ignoreBudget: 'extensions.ignore_budget',
+    automationId: 'extensions.automation_id', group: 'extensions.group',
+    groupOverride: 'extensions.group_override', groupWeight: 'extensions.group_weight',
+    sticky: 'extensions.sticky', cooldown: 'extensions.cooldown', delay: 'extensions.delay',
+    characterFilter: 'character_filter', triggers: 'extensions.triggers',
+    matchPersonaDescription: 'extensions.match_persona_description',
+    matchCharacterDescription: 'extensions.match_character_description',
+    matchCharacterPersonality: 'extensions.match_character_personality',
+    matchCharacterDepthPrompt: 'extensions.match_character_depth_prompt',
+    matchScenario: 'extensions.match_scenario', matchCreatorNotes: 'extensions.match_creator_notes',
+});
+function applyLibraryLoreSettings(book, next, entry, patch) {
+    const changes = { ...patch };
+    for (const key of Object.keys(changes)) {
+        if (!Object.hasOwn(LIBRARY_LORE_FIELD_PATHS, key) && !['mode', 'useProbability'].includes(key))
+            throw new Error('지원하지 않는 로어 설정입니다.');
+    }
+    if (Object.hasOwn(changes, 'mode')) {
+        if (!['constant', 'normal', 'vectorized', 'disabled'].includes(changes.mode))
+            throw new Error('지원하지 않는 로어 설정입니다.');
+        applyLibraryInjectionMode(book, next, entry, changes.mode);
+        delete changes.mode;
+    }
+    if (Object.hasOwn(changes, 'useProbability')) {
+        entry.useProbability = Boolean(changes.useProbability);
+        setWIOriginalDataValue(next, entry.uid, 'extensions.useProbability', entry.useProbability);
+        changes.probability = entry.useProbability ? (changes.probability ?? entry.probability ?? 100) : null;
+        delete changes.useProbability;
+    } else if (Object.hasOwn(changes, 'probability') && changes.probability == null && entry.useProbability) {
+        changes.probability = 100;
+    }
+    if (Object.hasOwn(changes, 'position')) {
+        changes.role = changes.position === world_info_position.atDepth
+            ? (changes.role ?? entry.role ?? 0) : null;
+        setWIOriginalDataValue(next, entry.uid, 'position', changes.position === 0 ? 'before_char' : 'after_char');
+    }
+    for (const [field, value] of Object.entries(changes)) {
+        if (field === 'characterFilter' && !value.names.length && !value.tags.length && !value.isExclude) {
+            // Preserve extension-provided fields of a nonstandard filter.
+            if (Object.keys(value).every(key => ['names', 'tags', 'isExclude'].includes(key))) {
+                delete entry.characterFilter;
+                const imported = next.originalData?.entries?.find?.(item => item.uid === entry.uid);
+                if (imported) delete imported.character_filter;
+                continue;
+            }
+        }
+        entry[field] = structuredClone(value);
+        setWIOriginalDataValue(next, entry.uid, LIBRARY_LORE_FIELD_PATHS[field], entry[field]);
+    }
+}
+
+async function saveLibraryLoreSettings(book, original, patch) {
+    const uid = String(original.uid);
+    return withLibraryEditSync(book, uid, () => withSlothLorebookWriteLane(book, async () => {
+        const baseline = await verifiedWorldSaver.prepare(book, { cacheMatches: matchesInjectionCache });
+        const matches = Object.values(baseline.entries).filter(item => item && String(item.uid) === uid);
+        if (matches.length !== 1 || !matchesInjectionEntry(original, matches[0]))
+            throw new Error('다른 화면에서 로어북이 변경되었습니다. 저장하지 않았습니다. 변경 사항을 확인하고 다시 열어주세요.');
+        const next = structuredClone(baseline);
+        const entry = findLibraryEntry(next, uid);
+        if (String(entry?.uid) !== uid || entry.STMB_slothLegacyArchive || entry.STMB_slothSceneMergedInto
+            || entry.STMB_slothSceneSplitArchive || entry.STMB_slothWorkshopReplaced || entry.STMB_slothRetconRemoved)
+            throw new Error('다른 화면에서 로어북이 변경되었습니다. 저장하지 않았습니다. 변경 사항을 확인하고 다시 열어주세요.');
+        applyLibraryLoreSettings(book, next, entry, patch);
+        try {
+            return await verifiedWorldSaver.commit(book, next, baseline, matchesInjectionCache);
+        } catch (error) {
+            // The native update event can precede a failed readback. If no
+            // authoritative cache survived, do not display that optimistic event.
+            if (!worldInfoCache.has(book)) error.slbUnverifiedWorldUpdate = true;
+            throw error;
+        }
     }));
 }
 
@@ -12243,6 +12333,13 @@ function initStandaloneLibrary({ createStandaloneLibrary, LIBRARY_BOOK_TYPES, ca
         renderReadMarkdown: renderLibraryReadingMarkdown,
         saveContent: saveLibraryOriginal,
         saveInjection: saveLibraryInjection,
+        saveLoreSettings: saveLibraryLoreSettings,
+        getLoreTargets: () => ({
+            names: (characters || []).filter(character => character?.avatar)
+                .map(character => ({ value: character.avatar.replace(/\.[^/.]+$/, ''), label: character.avatar.replace(/\.[^/.]+$/, '') })),
+            tags: (globalThis.SillyTavern?.getContext?.()?.tags || [])
+                .map(tag => ({ value: String(tag.id), label: tag.name })),
+        }),
         openGuide: () => openQuickGuide('shelf'),
         saveTranslation: saveLibraryTranslation,
         saveTitle: saveLibraryTitle,
@@ -12846,12 +12943,12 @@ function openQuickGuide(topic) {
         "Recall mode"
       ],
       "heading": [
-        "서재에서 주입 방식만 바로 바꾸기",
-        "Change injection mode directly in the library"
+        "서재에서 발동 설정 바꾸기",
+        "Change activation settings directly in the library"
       ],
       "lead": [
-        "엔트리 제목 옆의 기존 파랑, 초록 또는 사슬 아이콘을 누르면 네 가지 선택지가 열립니다.",
-        "Select the blue, green or chain icon beside an entry to open the four choices."
+        "제목 옆 아이콘으로 주입 방식을 바꾸거나, 더보기 → 발동 설정에서 발동 조건·그룹·주기·적용 대상을 수정하세요.",
+        "Change the mode using the title icon, or open More → Activation settings to edit activation, groups, timing and scope."
       ],
       "steps": [
         {
