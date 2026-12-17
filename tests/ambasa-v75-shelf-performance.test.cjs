@@ -68,7 +68,7 @@ for (const count of [25,240]) test('shelf '+count+' entries: stable input/IME, n
         assert.notEqual(f.q('.slb-library-detail'),detail);
         f.input('#slb-library-search','source B 1');
         f.q('#slb-library-search').dispatchEvent(new f.w.KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
-        assert.match(f.q('.slb-library-diary-page-number').textContent,new RegExp(' / '+String(count).padStart(2,'0')+'$'));
+        assert.match(f.q('.slb-library-diary-page').getAttribute('aria-label'),new RegExp(' / '+String(count).padStart(2,'0')+'$'));
     }finally{f.close();}
 });
 test('favorites survive close, recent resumes exact UID, global search is explicitly on-demand',async()=>{

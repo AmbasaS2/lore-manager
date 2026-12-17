@@ -1596,12 +1596,6 @@
     box-shadow: inset -6px 0 14px #67504413;
 }
 #slb-library-overlay .slb-library-reader-classic .slb-library-diary-page::before { left: 12px; top: 14px; bottom: 14px; }
-#slb-library-overlay .slb-library-diary-page-number {
-    display: block;
-    margin-top: 20px;
-    text-align: center;
-    opacity: .92;
-}
 #slb-library-overlay .slb-library-reader-classic .slb-library-diary-page .slb-library-detail {
     border: 0;
     background: transparent;
@@ -5927,8 +5921,7 @@
     opacity: .32 !important;
     cursor: default;
 }
-#slb-library-overlay .slb-library-catalog-pager > small,
-#slb-library-overlay .slb-library-diary-pager > span {
+#slb-library-overlay .slb-library-catalog-pager > small {
     flex: 0 1 auto;
     min-width: 47px;
     margin: 0 2px;
@@ -6708,7 +6701,7 @@
 #slb-library-overlay .slb-library-reader-blackberry .slb-library-diary-heading h3 {
     color: #f0f8fb !important;
 }
-#slb-library-overlay .slb-library-reader-blackberry :is(.slb-library-language-mark,.slb-library-diary-date,.slb-library-diary-page-number) {
+#slb-library-overlay .slb-library-reader-blackberry :is(.slb-library-language-mark,.slb-library-diary-date) {
     color: #b3ccd8;
 }
 #slb-library-overlay .slb-library-reader-blackberry button:not(.slb-library-toc-inline-button):not(.slb-library-page-jump) {
@@ -10467,7 +10460,10 @@
 }
 #slb-library-overlay[data-library-theme] .slb-library-reader-book-tags .slb-library-book-meta-summary {
     display: grid !important;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     place-items: center;
+    place-content: center;
+    gap: 0;
     box-sizing: border-box;
     width: 24px !important;
     min-width: 24px !important;
@@ -10596,6 +10592,10 @@
     font-size: 11px;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+}
+/* The antique people directory is dark even when the profile uses light paper. */
+#slb-library-overlay[data-library-theme="antique"] .slb-library-reader-classic .slb-library-person-directory .slb-library-entry-stepper {
+    color: var(--ll-ink);
 }
 #slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-entry-stepper > button {
     display: inline-grid !important;
