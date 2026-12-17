@@ -10747,3 +10747,7 @@
 #slb-library-overlay[data-library-theme] .slb-library-reader-frame:has(.slb-library-book-meta[open]) {
     overflow: visible;
 }
+
+#slb-library-overlay .slb-library-lore-rule { display: flex; align-items: center; gap: 4px; max-width: 100%; }
+#slb-library-overlay .slb-library-lore-rule span { min-width: 0; overflow-wrap: anywhere; }
+#slb-library-overlay .slb-library-lore-rule select { flex: 0 0 5em; min-width: 0; width: 5em; }

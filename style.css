@@ -4945,3 +4945,15 @@ textarea.slb-action-dialog-field { min-height: 92px; resize: vertical; }
     white-space: normal;
     overflow-wrap: anywhere;
 }
+
+#WorldInfo.slb-active .slb-themed-filter-row select[data-option-index] {
+    flex: 0 0 5em;
+    width: 5em;
+    min-width: 0;
+    height: auto;
+}
+
+#WorldInfo.slb-active .slb-themed-filter-row select[data-option-index] + span {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}

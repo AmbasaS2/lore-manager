@@ -71,3 +71,18 @@ test('external changes, archival and forbidden source changes never reach a save
         assert.equal(h.writes(),0);
     }
 });
+
+test('typed targets round trip into the native book and original data, including late edits', async()=>{
+    const h=harness(), rules=[
+        {type:'character',name:'Jane',state:'oneOf'},
+        {type:'tag',name:'id1',state:'required'},
+        {type:'persona',name:'Jane',state:'excluded'},
+    ];
+    await h.api.saveLibraryLoreSettings('B',h.data.entries[0],{characterFilter:rules});
+    assert.deepEqual(h.disk().entries[0].characterFilter,rules);
+    assert.deepEqual(h.disk().originalData.entries[0].character_filter,rules);
+    const before=structuredClone(h.disk().entries[0]);
+    h.external(d=>d.entries[0].characterFilter[1].state='excluded');
+    await assert.rejects(h.api.saveLibraryLoreSettings('B',before,{characterFilter:[]}));
+    assert.equal(h.writes(),1);
+});
