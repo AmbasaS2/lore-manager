@@ -102,9 +102,10 @@ test('gear-only theme selector, isolated slider and compact nonoverlapping headi
                             weight:getComputedStyle(h).fontWeight,bold:parseFloat(getComputedStyle(b).fontSize)};
                     });
                     assert.ok(Math.abs(preview.heading-preview.body*.95)<.1 && preview.weight==='600' && Math.abs(preview.bold-preview.body)<.1,JSON.stringify(preview));
+                    await page.locator('.slb-library-book-meta summary').click();
                     const chrome = await page.locator('.slb-library-reader-frame').evaluate(frame=>{
                         const nav=frame.querySelector('.slb-library-navigation');
-                        const controls=[...nav.querySelectorAll('.slb-library-nav-tools button:not(.slb-library-reader-search-toggle),.slb-library-nav-tools select,.slb-library-reader-search-anchor')].filter(el=>el.getClientRects().length);
+                        const controls=[...nav.querySelectorAll('.slb-library-nav-tools button:not(.slb-library-reader-search-toggle),.slb-library-book-info select,.slb-library-reader-search-anchor')].filter(el=>el.getClientRects().length);
                         const count=frame.querySelector('.slb-library-mode-count');
                         const icon=count.querySelector('.slb-library-activation');
                         const range=document.createRange(); range.selectNodeContents(count.lastChild);
@@ -122,8 +123,8 @@ test('gear-only theme selector, isolated slider and compact nonoverlapping headi
                     assert.ok(chrome.padding<=4,JSON.stringify(chrome));
                     assert.ok(chrome.controls.length>=4,JSON.stringify(chrome));
                     for(const c of chrome.controls) assert.ok(Math.abs(c.h-26)<=1,JSON.stringify(chrome));
-                    assert.ok(chrome.controls.find(c=>c.id==='slb-library-book-type').w<=77,JSON.stringify(chrome));
-                    assert.ok(chrome.controls.find(c=>c.id==='slb-library-reader-memory-view').w<=89,JSON.stringify(chrome));
+                    assert.ok(chrome.controls.find(c=>c.id==='slb-library-book-type').w>=60,JSON.stringify(chrome));
+                    assert.ok(chrome.controls.find(c=>c.id==='slb-library-reader-memory-view').w>=60,JSON.stringify(chrome));
                     assert.ok(chrome.countDelta<=2,JSON.stringify(chrome));
                     assert.ok(chrome.dotDelta<=2,JSON.stringify(chrome));
                     await page.evaluate(()=>window.fixture.close({force:true}));
@@ -190,13 +191,10 @@ test('activation marks stay immediately before entry titles across four skins an
                             await check();
                             const layout=await page.locator('.slb-library-detail-world').first().evaluate(el=>{
                                 const head=el.querySelector('.slb-library-detail-head').getBoundingClientRect(), pages=el.querySelector('.slb-library-pages').getBoundingClientRect(), box=el.getBoundingClientRect();
-                                const leaf=el.parentElement.querySelector('.slb-library-reference-leaf');
-                                const preview=leaf?.querySelector('.slb-library-card-excerpt')?.getBoundingClientRect();
-                                const title=leaf?.querySelector('.slb-library-entry-title')?.getBoundingClientRect();
                                 return {headBottom:head.bottom,bodyTop:pages.top,ratio:pages.width/box.width,
-                                    previewBelow:!preview||preview.top>=title.bottom-1,previewRatio:!preview?1:preview.width/leaf.clientWidth};
+                                    onlySelected:el.parentElement.children.length===1};
                             });
-                            assert.ok(layout.headBottom<=layout.bodyTop+1 && layout.ratio>=.85 && layout.previewBelow && layout.previewRatio>=.85,JSON.stringify({theme,width,layout}));
+                            assert.ok(layout.headBottom<=layout.bodyTop+1 && layout.ratio>=.85 && layout.onlySelected,JSON.stringify({theme,width,layout}));
                         }
                         if(kind==='people') {await page.locator('.slb-library-person-row').first().click();await page.locator('.slb-library-detail-head').waitFor();await check();}
                         await page.evaluate(()=>window.fixture.close({force:true}));

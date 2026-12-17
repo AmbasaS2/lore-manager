@@ -8691,12 +8691,6 @@
 #slb-library-overlay .slb-library-reader-frame .slb-library-reading { display: flex; flex-direction: column; }
 #slb-library-overlay .slb-library-reader-frame .slb-library-language-mark { order: 1; }
 #slb-library-overlay .slb-library-reader-frame:is(.slb-library-reader-mac,.slb-library-reader-ebook) .slb-library-language-mark { color: var(--ll-muted); }
-#slb-library-overlay .slb-library-reader-frame button.slb-library-reference-leaf {
-    display: grid; grid-template-columns: minmax(0,1fr); gap: 4px; align-items: start;
-    position: relative; border: 0; border-top: 1px solid var(--ll-line); border-radius: 0;
-    width: 100%; min-width: 0; padding: 9px 2px; color: inherit; background: transparent; font: inherit; text-align: start;
-}
-#slb-library-overlay .slb-library-reference-leaf .slb-library-card-excerpt { font: inherit; white-space: pre-line; }
 #slb-library-overlay .slb-library-person-row:has(.slb-library-card-excerpt) {
     position: relative; display: grid; grid-template-columns: 42px minmax(0,1fr) auto; align-items: center; padding: 12px; gap: 3px 10px;
 }
@@ -8829,16 +8823,12 @@
 }
 #slb-library-overlay .slb-library-reader-bookline .slb-library-favorite-mark { display: none; }
 #slb-library-overlay[data-library-theme="blackberry"] .slb-library-navigation .slb-library-filters { --slb-tag-select-bg: #203843; --slb-tag-select-ink: #eef2f4; --slb-tag-select-border: #45616d; }
-#slb-library-overlay .slb-library-reader-classic .slb-library-reference-leaf { color: var(--archive-leaf-ink); }
 /* Keep the archive paper and binding, not a separate title column. */
 #slb-library-overlay .slb-library-reader-classic[data-book-type="world"] .slb-library-index-paper .slb-library-detail-world {
     display: flex; flex-direction: column; align-items: stretch; gap: 3px; min-width: 0;
 }
 #slb-library-overlay .slb-library-reader-classic[data-book-type="world"] .slb-library-index-paper .slb-library-detail-world > .slb-library-pages {
     min-width: 0; width: 100%;
-}
-#slb-library-overlay .slb-library-reader-classic .slb-library-index-paper .slb-library-reference-leaf .slb-library-card-excerpt {
-    color: var(--archive-leaf-ink); opacity: .86;
 }
 #slb-library-overlay .slb-library-reader-classic[data-book-type="general"] .slb-library-detail :is(.slb-library-detail-head h3,.slb-library-reading,.slb-library-prose) {
     color: var(--archive-leaf-ink) !important;
@@ -10463,21 +10453,32 @@
     .slb-library-injection-picker, .slb-library-tools-popover, textarea
 )::-webkit-scrollbar-corner { background: var(--ll-scroll-track) !important; }
 
-/* Compact reading chrome. Reuse one back button and the existing count line;
-   search stays in-flow at all widths (no focus-triggered popup or relocation). */
+/* Single-line reader: all book metadata and view settings live in the
+   existing disclosure. Search remains in the row even while it has focus. */
 #slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-navigation.slb-library-has-book > .slb-library-nav-top {
     display: none !important;
 }
 #slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-navigation .slb-library-reader-bookline {
-    grid-template-columns: 24px minmax(0,1fr) minmax(0,max-content) 25px;
-    gap: 3px 4px;
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    gap: 3px;
     align-items: center;
+    min-width: 0;
+}
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-navigation .slb-library-reader-book-title {
+    flex: 0 1 auto;
+    min-width: 0;
+    white-space: nowrap !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    overflow-wrap: normal;
 }
 #slb-library-overlay[data-library-theme] .slb-library-reader-bookline > .slb-library-back-to-shelf {
     display: inline-grid !important;
     place-items: center;
-    width: 24px !important;
-    min-width: 24px !important;
+    flex: 0 0 22px;
+    width: 22px !important;
+    min-width: 22px !important;
     min-height: 25px !important;
     height: 25px !important;
     margin: 0 !important;
@@ -10488,20 +10489,128 @@
     color: inherit !important;
 }
 #slb-library-overlay[data-library-theme] .slb-library-reader-bookline .slb-library-reader-book-tags {
-    max-width: clamp(64px, 28cqw, 120px);
+    flex: 0 0 24px;
+    width: 24px;
+    min-width: 24px;
+    max-width: 24px;
 }
-#slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-nav-tools .slb-library-book-counts {
-    flex: 1 1 auto;
+#slb-library-overlay[data-library-theme] .slb-library-reader-book-tags > details.slb-library-book-meta {
+    position: static;
+    width: 24px !important;
+    min-width: 24px !important;
+    max-width: 24px !important;
+}
+#slb-library-overlay[data-library-theme] .slb-library-reader-book-tags .slb-library-book-tag-picker {
+    left: 0;
+    right: auto;
+    top: calc(100% + 3px);
+    width: min(300px, 100%);
+    max-width: 100%;
+}
+#slb-library-overlay[data-library-theme] .slb-library-reader-book-tags .slb-library-book-meta-summary {
+    display: inline-grid !important;
+    place-items: center;
+    box-sizing: border-box;
+    width: 24px !important;
+    min-width: 24px !important;
+    max-width: 24px !important;
+    height: var(--slb-control-height) !important;
+    min-height: var(--slb-control-height) !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 5px;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: inherit !important;
+    font-size: 14px !important;
+    line-height: 1 !important;
+    list-style: none;
+}
+#slb-library-overlay[data-library-theme] .slb-library-reader-book-tags .slb-library-book-meta-summary::after {
+    display: none !important;
+    content: none !important;
+}
+#slb-library-overlay[data-library-theme] .slb-library-reader-book-tags .slb-library-book-meta[open] > .slb-library-book-meta-summary {
+    background: var(--ll-warm) !important;
+}
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-reader-bookline .slb-library-heading-star {
+    flex: 0 0 auto;
+    margin-inline-start: auto;
+}
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-navigation.slb-library-has-book .slb-library-reader-bookline > .slb-library-nav-tools {
+    display: flex !important;
+    flex: 0 0 auto;
+    flex-wrap: nowrap !important;
+    width: auto;
     min-width: 0;
-    column-gap: 4px;
+    gap: 3px;
 }
 #slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-navigation.slb-library-has-book .slb-library-reader-search-anchor {
-    flex: 0 1 96px !important;
-    width: 96px !important;
-    min-width: 76px;
+    flex: 0 0 auto !important;
+    width: clamp(64px, 23cqw, 96px) !important;
+    min-width: 64px;
 }
 #slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-nav-tools > .slb-library-book-language {
-    margin-inline-start: auto;
+    flex: 0 0 auto;
+    margin: 0 !important;
+}
+#slb-library-overlay[data-library-theme] .slb-library-book-info {
+    display: grid;
+    gap: 7px;
+    min-width: 0;
+    margin-bottom: 9px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--ll-line);
+}
+#slb-library-overlay[data-library-theme] .slb-library-book-info .slb-library-book-counts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px 7px;
+}
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-navigation.slb-library-has-book .slb-library-book-info :is(.slb-library-filters,.slb-library-book-memory-setting) {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) minmax(90px, 1fr);
+    position: relative;
+    gap: 6px;
+    align-items: center;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    font-size: var(--slb-control-font);
+}
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-navigation.slb-library-has-book .slb-library-book-info .slb-library-book-memory-setting[hidden] {
+    display: none !important;
+}
+#slb-library-overlay[data-library-theme] .slb-library-navigation.slb-library-has-book .slb-library-book-info .slb-library-filters label {
+    display: block;
+    white-space: normal;
+}
+#slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-navigation.slb-library-has-book .slb-library-book-info :is(#slb-library-book-type,#slb-library-reader-memory-view) {
+    box-sizing: border-box;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: var(--slb-control-height) !important;
+    min-height: var(--slb-control-height) !important;
+    padding: 0 15px 0 6px !important;
+    font-size: var(--slb-control-font) !important;
+}
+#slb-library-overlay[data-library-theme] .slb-library-book-info .slb-library-type-arrows {
+    right: 6px;
+    pointer-events: none;
+}
+#slb-library-overlay[data-library-theme] .slb-library-book-tag-heading {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    align-items: center;
+    margin-bottom: 5px;
+    font-size: var(--slb-control-font);
+}
+#slb-library-overlay[data-library-theme] .slb-library-book-tag-heading .slb-library-book-chips {
+    flex-wrap: wrap;
+    overflow: visible;
 }
 #slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-toc-heading {
     gap: 4px;
@@ -10543,9 +10652,6 @@
     box-shadow: none !important;
 }
 #slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-entry-stepper > button:disabled { opacity: .4; }
-#slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-index-layout:not(.is-index-open) .slb-library-index-paper > .slb-library-reference-leaf {
-    display: none !important;
-}
 #slb-library-overlay[data-library-theme] .slb-library-reader-frame .slb-library-people-detail-layout:not(.is-people-toc-open) > .slb-library-person-directory > .slb-library-toc-heading {
     max-width: 100%;
 }

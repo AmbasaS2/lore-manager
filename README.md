@@ -4,7 +4,7 @@ A lightweight fork of [Lorebook Manager](https://github.com/foreverharibo-boop/l
 
 Read, search, edit and translate lorebooks in a standalone library, or use the integrated World Info editor.
 
-The search field stays visible. Reading contents start collapsed; expand them to browse the list, page size and sorting. Use the arrows to move between entries. Directory-only views keep their lists available.
+The single-line reader header keeps search, translation and favorites visible. Open the ellipsis beside the book title for entry and activation counts, reading format, memory view and tags. Encyclopedia displays only the selected entry. Reading contents start collapsed; expand them to browse the list, page size and sorting. Use the arrows to move between entries. Directory-only views keep their lists available.
 
 Select the icon beside an entry title to choose Always on, Keywords, Vector or No injection. This saves the change to that entry immediately.
 
@@ -71,7 +71,7 @@ Licensed under **AGPL-3.0-only**. See [LICENSE](LICENSE), [NOTICE](NOTICE), the 
 
 독립 서재에서 로어북을 읽고 검색하거나 번역할 수 있습니다. 통합 편집 화면에서는 로어북 편집과 일괄 작업도 할 수 있어요.
 
-검색창은 항상 표시됩니다. 읽기 화면의 목차는 접힌 상태로 시작하며, 펼치면 목록·표시 개수·정렬을 사용할 수 있습니다. 좌우 화살표로 기록을 이동하고, 목록 탐색 화면은 그대로 표시됩니다.
+책 제목 옆 …에서 항목 수와 발동 방식별 개수, 보기 방식, 메모리 보기 및 태그를 확인·설정합니다. 번역, 검색, 즐겨찾기는 한 줄에 항상 표시됩니다. 백과사전은 선택한 로어만 본문에 표시합니다. 읽기 화면의 목차는 접힌 상태로 시작하며, 펼치면 목록·표시 개수·정렬을 사용할 수 있습니다. 좌우 화살표로 기록을 이동하고, 목록 탐색 화면은 그대로 표시됩니다.
 
 항목 제목 옆 아이콘을 눌러 상시, 키워드, 벡터, 주입 안 함 중 하나를 선택하세요. 해당 항목에 바로 저장됩니다.
 
