@@ -99,7 +99,7 @@ test('all four skins: 240 entries use bounded initial batches and append without
             f.click('[data-action="memory-more"]');
             assert.equal(f.records().length,10);
             assert.equal(f.q('.slb-library-detail[data-uid="0"]'),detail);
-            f.click('[data-action="toggle-view"][data-uid="1"]');
+            f.click('[data-action="book-language"]');
             assert.match(f.records()[1].textContent,/Full scene 1/);
             await f.mode('page');
             assert.equal(f.q('.slb-library-diary-page').dataset.uid,'0');
@@ -129,7 +129,7 @@ test('timeline expands only the selected record, and page/view navigation folds 
         assert.equal(summary.querySelector('strong').textContent,'Result');
         assert.match(prose.textContent,/^Full scene 7/);
         assert.match(prose.textContent,/Outcome 7$/);
-        assert.equal(prose.compareDocumentPosition(f.q('.slb-library-reader-tools')) & f.win.Node.DOCUMENT_POSITION_FOLLOWING,f.win.Node.DOCUMENT_POSITION_FOLLOWING);
+        assert.equal(target.querySelector('.slb-library-reader-tools').compareDocumentPosition(prose) & f.win.Node.DOCUMENT_POSITION_FOLLOWING,f.win.Node.DOCUMENT_POSITION_FOLLOWING);
         assert.equal(prose.compareDocumentPosition(toggle) & f.win.Node.DOCUMENT_POSITION_FOLLOWING,f.win.Node.DOCUMENT_POSITION_FOLLOWING);
         assert.equal(target.querySelector('.slb-library-memory-summary').hidden,true);
         assert.deepEqual(f.records(),oldRecords);
@@ -215,7 +215,7 @@ test('timeline expands lazily with actual translated/source content, preserves o
         f.click('[data-action="memory-toggle-full"][data-uid="1"]');
         assert.match(second.querySelector('.slb-library-prose').textContent,/번역 본문/);
         assert.equal(f.records()[0],first);
-        f.click('[data-action="toggle-view"][data-uid="1"]');
+        f.click('[data-action="book-language"]');
         assert.match(second.querySelector('.slb-library-prose').textContent,/Full scene 1/);
         f.click('[data-action="memory-toggle-full"][data-uid="0"]');
         const firstDetail=first.querySelector('.slb-library-detail');
@@ -351,7 +351,7 @@ test('timeline formats source and translated excerpts without full rendering, im
         assert.equal(f.state.fullRenders,0);
         f.click('[data-action="memory-toggle-full"][data-uid="1"]');
         assert.equal(f.state.fullRenders,1);
-        f.click('[data-action="toggle-view"][data-uid="1"]');
+        f.click('[data-action="book-language"]');
         f.click('[data-action="memory-toggle-full"][data-uid="1"]');
         assert.equal(preview(second).querySelector('strong').textContent,'Result');
         assert.equal(f.all('.slb-library-detail').length,0);

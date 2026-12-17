@@ -66,9 +66,10 @@ test('V10 book artwork, identity, language and navigation stay usable in a resiz
                 assert.equal(await nav.locator('.slb-library-reader-book-title').textContent(), 'Atlas');
                 assert.equal(await nav.locator('.slb-library-mode-count').count(), 2);
                 const choice = nav.locator('[data-action="book-language"]');
-                assert.equal(await choice.textContent(), '번역문');
+                assert.equal(await choice.getAttribute('aria-pressed'), 'true');
+                assert.equal(await choice.locator('.fa-language').count(), 1);
                 await choice.click();
-                assert.equal(await choice.textContent(), '원문');
+                assert.equal(await choice.getAttribute('aria-pressed'), 'false');
                 const toc = screen.locator('.slb-library-catalog-toc');
                 if (!await toc.evaluate(el => el.open)) await toc.locator('summary').click();
                 assert.equal(await toc.evaluate(el => el.open), true);

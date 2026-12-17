@@ -76,7 +76,7 @@ test('one Edit action follows the visible source or saved translation, without e
    area.value='번역본 새로 고침';
    f.click('[data-action="save-edit"]');
    await new Promise(resolve=>setImmediate(resolve));
-   f.click('[data-action="toggle-view"]');
+   f.click('[data-action="book-language"]');
    assert.equal(d.querySelector('.slb-library-reading').dataset.readView,'source');
    f.click('[data-action="edit"]');
    area=d.querySelector('.slb-library-editor-text');
@@ -95,10 +95,9 @@ test('missing translation starts on source and permits manual writing without an
    const d=f.win.document;
    assert.equal(d.querySelector('.slb-library-reading').dataset.readView,'source');
    assert.match(d.querySelector('.slb-library-prose').textContent,/Source 1/);
-   f.click('[data-action="toggle-view"]');
-   assert.ok(d.querySelector('.slb-library-confirm-dialog'));
-   f.click('[data-action="confirm-cancel"]');
-   await new Promise(resolve=>setImmediate(resolve));
+   f.click('[data-action="book-language"]');
+   f.click('[data-action="book-language"]');
+   assert.equal(d.querySelector('.slb-library-confirm-dialog'), null);
    assert.equal(d.querySelector('.slb-library-reading').dataset.readView,'source');
    f.click('[data-action="edit-translation"]');
    const area=d.querySelector('.slb-library-editor-text');

@@ -85,7 +85,7 @@ test('Chromium: 3 memory views, all 4 themes, 3 widths; append and exact UID nav
                                     full:prose.textContent.startsWith(previewText)&&prose.textContent.includes('Outcome 0'),
                                     previewLength:Array.from(previewText).length,
                                     sameStart:Math.abs(previewRect.left-fullRect.left)<=1&&Math.abs(previewRect.top-fullRect.top)<=1,
-                                    toolsAfter:prose.compareDocumentPosition(first.querySelector('.slb-library-reader-tools'))&Node.DOCUMENT_POSITION_FOLLOWING,
+                                    toolsBefore:first.querySelector('.slb-library-reader-tools').compareDocumentPosition(prose)&Node.DOCUMENT_POSITION_FOLLOWING,
                                     foldAfter:prose.compareDocumentPosition(toggle)&Node.DOCUMENT_POSITION_FOLLOWING,
                                     sameOther:other===document.querySelectorAll('.slb-library-memory-record')[1],
                                     sameFirst:first===q('.slb-library-memory-record'),
@@ -124,7 +124,7 @@ test('Chromium: 3 memory views, all 4 themes, 3 widths; append and exact UID nav
                             assert.equal(x.emphasis,'Full source',JSON.stringify({theme,width,x}));
                             assert.equal(x.emphasisWeight,600,JSON.stringify({theme,width,x}));
                             assert.ok(x.previewLength>0&&x.previewLength<=100,JSON.stringify({theme,width,x}));
-                            assert.ok(x.full&&x.sameStart&&x.toolsAfter&&x.foldAfter&&x.sameOther&&x.sameFirst&&x.noPage&&x.expanded&&x.folded&&x.stableScroll,JSON.stringify({theme,width,x}));
+                            assert.ok(x.full&&x.sameStart&&x.toolsBefore&&x.foldAfter&&x.sameOther&&x.sameFirst&&x.noPage&&x.expanded&&x.folded&&x.stableScroll,JSON.stringify({theme,width,x}));
                             assert.equal(x.detailCount,1);
                             assert.ok(x.spacing.titleBody>=4 && x.spacing.titleBody<=12
                                 && x.spacing.beforeButton>=0 && x.spacing.beforeButton<=8

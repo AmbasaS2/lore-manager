@@ -188,7 +188,7 @@ test('people directory uses a small lazy thumbnail and detail uses one full-widt
    assert.equal(img.getAttribute('src'),'/user/images/my-picture.png');
    assert.equal(img.getAttribute('loading'),'lazy');
    assert.equal(d.querySelectorAll('.slb-library-entry-image img').length,1);
-   f.click('[data-action="toggle-view"][data-uid="10"]');
+   f.click('[data-action="book-language"]');
    assert.equal(d.querySelectorAll('.slb-library-profile-photo img').length,1);
    f.click('[data-action="image-remove"][data-uid="10"]');
    assert.equal(f.stats().removes,0);
