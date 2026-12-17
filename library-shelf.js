@@ -1538,7 +1538,6 @@ export function createStandaloneLibrary({
         const navTop = element(doc, 'div', 'slb-library-nav-top');
         navTop.append(button(doc, '', uiText("‹ 서재 목록"), 'books'),
             element(doc, 'span', 'slb-library-current', uiText("연결된 로어북을 선택하세요.")),
-            element(doc, 'span', 'slb-library-breadcrumb'),
             element(doc, 'div', 'slb-library-nav-tags'));
         const filters = element(doc, 'div', 'slb-library-filters');
         const typeLabel = element(doc, 'label', '', uiText("보기 방식"));
@@ -2117,11 +2116,7 @@ export function createStandaloneLibrary({
             errorLine.hidden = true;
             save.disabled = editor.saving || !editor.dirty();
         }
-        const tabDefs = [
-            ['activation', '발동 조건', '언제 로어가 발동하고 프롬프트의 어디에 삽입될지 정해요.'],
-            ['group', '그룹·주기', '같은 그룹의 로어를 경쟁시키거나 발동 후 몇 메시지 동안 유지·대기할지 정해요.'],
-            ['scope', '적용 대상', '특정 캐릭터·태그 또는 생성 유형에만 이 로어를 적용해요.'],
-        ];
+        const tabDefs = [['activation', '발동 조건'], ['group', '그룹·주기'], ['scope', '적용 대상']];
         let helpBackdrop = null;
         function closeHelp() {
             if (!helpBackdrop) return false;
@@ -2146,11 +2141,85 @@ export function createStandaloneLibrary({
             close.addEventListener('click', closeHelp);
             helpHead.append(element(doc, 'h3', '', uiText("사용 설명")), close);
             helpDialog.append(helpHead);
-            for (const [name, label, help] of tabDefs) {
-                const description = element(doc, 'section', 'slb-library-lore-help-section');
-                description.append(element(doc, 'strong', '', uiText(label)), element(doc, 'p', '', uiText(help)));
-                helpDialog.append(description);
+            const helpRows = {
+                activation: [
+                    ["발동 방식", "상시는 키워드 없이 발동하고, 키워드는 대화에서 키워드가 검색되어야 발동합니다. 벡터는 벡터 저장소의 유사도 검색을 이용하며, 주입 안 함은 이 항목을 사용하지 않습니다."],
+                    ["삽입 위치", "발동한 내용을 AI 프롬프트의 어디에 넣을지 정합니다. 캐릭터 설정·작가 노트·예시 대화 전후, 채팅 깊이, 아웃렛 중 선택할 수 있습니다."],
+                    ["순서", "같은 삽입 위치의 여러 로어를 정렬하는 값입니다. 그룹 우선 선택이 겹치면 숫자가 높은 항목이 우선됩니다."],
+                    ["발동 확률 (%)", "발동 확률 사용을 켜면 조건을 충족한 뒤 확률을 검사합니다. 100은 매번 통과, 50은 약 절반, 0은 통과하지 않습니다. 끄면 확률 검사를 건너뜁니다."],
+                    ["삽입 깊이", "삽입 위치가 채팅 깊이일 때만 사용합니다. 0은 가장 최근 메시지 뒤, 2는 최근 메시지 두 개 앞에 삽입합니다."],
+                    ["역할", "채팅 깊이에서 이 내용을 시스템 지시, 사용자 메시지, 어시스턴트 메시지 중 어떤 역할로 넣을지 선택합니다."],
+                    ["아웃렛 이름", "삽입 위치가 아웃렛일 때 이름을 지정하고, 프롬프트에서 같은 이름의 outlet 매크로를 사용하면 그 위치로 내용을 전달합니다."],
+                    ["기본 키워드", "한 줄에 하나씩 입력합니다. 키워드 발동 방식에서는 하나 이상 일치해야 합니다. 아래의 번역된 키워드는 읽기용이며 실제 검색에는 원문을 사용합니다."],
+                    ["추가 키워드 조건", "추가 키워드 사용을 켜면 기본 키워드가 맞은 뒤 조건을 더 검사합니다. 하나 이상 일치 / 모두 일치 / 모두 일치하면 제외 / 하나라도 일치하면 제외 중 선택합니다. 끄면 추가 키워드는 검사하지 않습니다."],
+                    ["검색 깊이", "최근 몇 개의 메시지에서 키워드를 찾을지 정합니다. 비워 두면 실리태번의 전체 로어북 검색 설정을 따릅니다."],
+                    ["대소문자 구분", "켜면 Rose와 rose를 서로 다른 키워드로 봅니다. 끄면 대소문자를 구별하지 않으며 기본값은 전체 로어북 설정을 따릅니다."],
+                    ["단어 전체 일치", "켜면 king이 독립된 단어로 나올 때만 일치하고 liking에는 일치하지 않습니다. 기본값은 전체 설정을 따릅니다. 언어의 단어 구분 방식에 따라 결과가 다를 수 있습니다."],
+                    ["재귀 발동 제외", "켜면 다른 로어의 본문에서 키워드가 발견된 것만으로 이 항목이 발동하지 않습니다. 일반 검색에는 계속 참여합니다."],
+                    ["다른 로어의 재귀 발동 방지", "켜면 이 항목이 발동해도 이 본문을 이용해 또 다른 로어를 연쇄 검색하지 않습니다."],
+                    ["재귀 발동 단계 (0 = 끔)", "1 이상을 입력하면 처음 대화를 검색할 때는 제외하고 지정한 재귀 검색 단계부터 발동할 수 있습니다. 0이면 재귀 단계로 제한하지 않습니다."],
+                    ["토큰 예산 무시", "켜면 다른 조건을 충족했을 때 월드 인포 토큰 예산이 부족해도 이 항목이 포함될 수 있습니다. 모델 자체의 컨텍스트 한도는 늘어나지 않습니다."],
+                    ["자동화 ID", "Quick Replies의 자동 실행 ID와 연결하는 값입니다. 관련 자동화를 사용하지 않으면 비워 두세요."],
+                ],
+                group: [
+                    ["포함 그룹", "같은 이름의 그룹에 속한 여러 로어가 동시에 조건을 충족하면 하나를 선택합니다. 예: 맑음과 비를 weather 그룹으로 묶으면 날씨가 중복 주입되는 것을 막을 수 있습니다."],
+                    ["그룹 가중치", "우선 선택할 항목이 없는 그룹에서 상대적인 선택 비중을 정합니다. 200은 100의 두 배 비중이지 200% 확률이 아닙니다."],
+                    ["그룹 점수 사용", "같은 그룹에서 일치한 키워드가 더 많은 후보를 우선합니다. 기본값은 전체 설정을 따르며 사용 안 함은 점수 비교를 끕니다."],
+                    ["그룹 우선 선택", "켜면 같은 그룹의 다른 후보보다 이 항목을 우선합니다. 여러 우선 항목이 있으면 순서 값이 높은 항목을 우선합니다."],
+                    ["유지", "발동한 로어를 이후 몇 메시지 동안 유지할지 정합니다. 예: 3이면 이후 유지 기간에는 키워드가 다시 나오지 않아도 활성 상태를 유지합니다. 비우면 유지하지 않습니다."],
+                    ["재발동 대기", "발동이 끝난 후 지정한 메시지 수 동안 다시 발동하지 않습니다. 비워 두면 대기 없이 조건을 다시 검사할 수 있습니다."],
+                    ["첫 발동 지연", "채팅에 메시지가 지정한 개수 이상 쌓인 뒤부터 항목의 발동을 허용합니다. 예: 10이면 메시지 10개가 쌓이기 전에는 발동하지 않습니다. 비우면 제한이 없습니다."],
+                ],
+                scope: [
+                    ["캐릭터", "드롭다운에서 캐릭터를 골라 적용 대상을 추가합니다. 태그도 같은 방식으로 추가하며 ×를 누르면 해당 선택만 제거됩니다. 아무 대상도 선택하지 않으면 캐릭터 제한이 없습니다."],
+                    ["선택 대상 제외", "끄면 선택한 캐릭터 또는 태그에 해당할 때만 허용하고, 켜면 반대로 해당 대상을 제외합니다."],
+                    ["생성 유형", "일반 답변, 이어쓰기, 스와이프, 재생성, 사용자 대사 생성, 백그라운드 생성 중 체크한 상황에서만 발동을 허용합니다. 모두 비워 두면 생성 유형을 제한하지 않습니다."],
+                    ["추가 검색 대상", "체크한 페르소나 설명, 캐릭터 설명·성격·깊이 프롬프트, 시나리오, 제작자 노트에서도 키워드를 검사합니다. 끄면 해당 정보가 추가 검색에 포함되지 않습니다."],
+                ],
+            };
+            const helpTabs = element(doc, 'div', 'slb-library-lore-tabs');
+            helpTabs.setAttribute('role', 'tablist');
+            const helpBody = element(doc, 'div', 'slb-library-lore-help-scroll');
+            const sections = new Map();
+            const guideTabs = new Map();
+            function showHelpTab(name) {
+                for (const [key, section] of sections) section.hidden = key !== name;
+                for (const [key, tab] of guideTabs) {
+                    tab.setAttribute('aria-selected', String(key === name));
+                    tab.tabIndex = key === name ? 0 : -1;
+                }
+                helpBody.scrollTop = 0;
             }
+            for (const [name, label] of tabDefs) {
+                const section = element(doc, 'section', 'slb-library-lore-help-section');
+                const guideTab = button(doc, '', uiText(label));
+                guideTab.id = 'slb-library-lore-guide-tab-' + name;
+                guideTab.setAttribute('role', 'tab');
+                guideTab.setAttribute('aria-controls', 'slb-library-lore-guide-panel-' + name);
+                guideTab.addEventListener('click', () => showHelpTab(name));
+                guideTab.addEventListener('keydown', event => {
+                    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+                    event.preventDefault();
+                    const index = tabDefs.findIndex(def => def[0] === name);
+                    const next = tabDefs[event.key === 'Home' ? 0 : event.key === 'End' ? 2 : (index + (event.key === 'ArrowLeft' ? 2 : 1)) % 3][0];
+                    showHelpTab(next); guideTabs.get(next).focus();
+                });
+                helpTabs.append(guideTab);
+                guideTabs.set(name, guideTab);
+                section.id = 'slb-library-lore-guide-panel-' + name;
+                section.setAttribute('role', 'tabpanel');
+                section.setAttribute('aria-labelledby', guideTab.id);
+                sections.set(name, section);
+                const list = element(doc, 'dl', '');
+                for (const [field, description] of helpRows[name]) {
+                    list.append(element(doc, 'dt', '', uiText(field)), element(doc, 'dd', '', uiText(description)));
+                }
+                section.append(list);
+                helpBody.append(section);
+            }
+            helpDialog.append(helpTabs, helpBody);
+            const current = [...tabButtons].find(([, tab]) => tab.getAttribute('aria-selected') === 'true')?.[0];
+            showHelpTab(current || 'activation');
             helpBackdrop.append(helpDialog);
             helpBackdrop.addEventListener('click', event => { if (event.target === helpBackdrop) closeHelp(); });
             dialog.setAttribute('inert', '');
@@ -2167,7 +2236,7 @@ export function createStandaloneLibrary({
             }
             body.scrollTop = 0;
         }
-        for (const [name, label, help] of tabDefs) {
+        for (const [name, label] of tabDefs) {
             const tab = button(doc, '', uiText(label));
             tab.id = 'slb-library-lore-tab-' + name;
             tab.setAttribute('role', 'tab');
@@ -4050,8 +4119,6 @@ export function createStandaloneLibrary({
     }
     function updateBookHeader(found) {
         const nav = overlay.querySelector('.slb-library-navigation');
-        const crumb = nav.querySelector('.slb-library-breadcrumb');
-        crumb.textContent = [linkedNames?.has(currentBook) ? characterName : '', ...bookTags(currentBook)].filter(Boolean).join(' / ');
         const language = nav.querySelector('[data-action="book-language"]');
         const translated = bookReadView === 'translated';
         language.setAttribute('aria-pressed', String(translated));

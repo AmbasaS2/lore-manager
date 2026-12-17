@@ -9,6 +9,7 @@ const css = readFileSync(join(__dirname, '..', 'library-shelf.css'), 'utf8');
 test('compact activation settings edit only the selected entry, isolate Azure text shadows and keep draft across tabs', async () => {
     const browser = await chromium.launch({ headless: true });
     try {
+        const scrollPalettes = new Map();
         for (const [width, theme, type] of [
             [360, 'mac', 'people'], [390, 'mac', 'world'], [360, 'blackberry', 'memory'],
             [390, 'ebook', 'general'], [800, 'antique', 'world'], [1280, 'mac', 'general'],
@@ -17,7 +18,7 @@ test('compact activation settings edit only the selected entry, isolate Azure te
             page.setDefaultTimeout(5000);
             await page.setContent('<!doctype html><html><body><p id="host">Host</p></body></html>');
             // ST 1.19.1's universal rule and Azure's actual shadow values.
-            await page.addStyleTag({ content: ':root{--shadowWidth:5;--SmartThemeShadowColor:rgba(0,0,0,1)} *{text-shadow:0px 0px calc(var(--shadowWidth)*1px) var(--SmartThemeShadowColor)}' });
+            await page.addStyleTag({ content: ':root{--shadowWidth:5;--SmartThemeShadowColor:rgba(0,0,0,1)} *{text-shadow:0px 0px calc(var(--shadowWidth)*1px) var(--SmartThemeShadowColor)} *{scrollbar-color:rgb(255,0,0) rgb(0,255,0)!important;scrollbar-width:auto!important} *::-webkit-scrollbar-thumb{background:red!important}' });
             await page.addStyleTag({ content: css });
             await page.addScriptTag({ content: script });
             await page.evaluate(async ({theme,type}) => {
@@ -30,7 +31,7 @@ test('compact activation settings edit only the selected entry, isolate Azure te
                     document, listBooks:()=>['Book'], linkedBooks:()=>new Set(['Book']),
                     loadBook:async()=>data, loadTranslations:async()=>{},
                     translationFor:()=>({key:'앨리스', keysecondary:'밥'}),
-                    getType:()=>type, getTheme:()=>theme, getTags:()=>[], getTypeMap:()=>({Book:type}), getLinkedOnly:()=>true,
+                    getType:()=>type, getTheme:()=>theme, getTags:()=>["Cody 🕷"], getTypeMap:()=>({Book:type}), getLinkedOnly:()=>true,
                     getLoreTargets:()=>({ names:[{value:'Jane',label:'Jane'}], tags:[{value:'tag1',label:'Tag 1'}] }),
                     saveLoreSettings:async(book,original,patch)=>{
                         calls.push({book,uid:original.uid,patch});
@@ -49,6 +50,8 @@ test('compact activation settings edit only the selected entry, isolate Azure te
             await dialog.waitFor();
             const label = width+'/'+theme+'/'+type;
             const box = await dialog.boundingBox();
+            assert.equal(await page.locator('.slb-library-nav-top .slb-library-breadcrumb').count(), 0);
+            assert.equal(await page.locator('.slb-library-reader-book-tags .slb-library-book-meta').count(), 1);
             assert.ok(box.width <= 430 && box.x >= 0 && box.x + box.width <= width && box.y >= 0 && box.y + box.height <= 800,label+JSON.stringify(box));
             assert.equal(await page.locator('#host').evaluate(e=>getComputedStyle(e).textShadow),'rgb(0, 0, 0) 0px 0px 5px');
             for(const locator of [dialog.locator('h3'), page.locator('.slb-library-entry-title').first(), dialog.locator('[data-lore-field="key"]')])
@@ -66,11 +69,31 @@ test('compact activation settings edit only the selected entry, isolate Azure te
             assert.equal(await dialog.locator('[data-lore-field="key"]').inputValue(),'Alice\n/a{1,2}/');
             assert.equal(await dialog.locator('.slb-library-cover-save').isDisabled(),true);
             assert.equal(await dialog.locator('.slb-library-lore-tabs button').count(),3);
+            const scrollbar = loc => loc.evaluate(e=>getComputedStyle(e).scrollbarColor);
+            const outerColor = await scrollbar(page.locator('.slb-library-screen-scroll'));
+            const editorColor = await scrollbar(dialog.locator('.slb-library-lore-scroll'));
+            assert.equal(editorColor,outerColor,label+' outer and inner palettes match');
+            assert.notEqual(outerColor,'rgb(255, 0, 0) rgb(0, 255, 0)',label);
+            assert.equal(await scrollbar(page.locator('#host')),'rgb(255, 0, 0) rgb(0, 255, 0)',label+' host unchanged');
+            scrollPalettes.set(theme,outerColor);
+            assert.equal(await page.locator('.slb-library-reader-book-tags .slb-library-tag-chip').textContent(),'Cody 🕷');
+            assert.equal(await page.locator('.slb-library-nav-top').textContent().then(s=>s.includes('Cody')),false,label);
             const guide = dialog.getByRole('button',{name:'사용 설명'});
             await guide.click();
             const help = page.getByRole('dialog',{name:'사용 설명'});
             assert.equal(await help.isVisible(),true);
             assert.equal(await help.locator('.slb-library-lore-help-section').count(),3);
+            assert.equal(await help.locator('dt').count(),28,label);
+            assert.equal(await scrollbar(help.locator('.slb-library-lore-help-scroll')),outerColor,label);
+            assert.equal(await help.getByRole('tab',{name:'발동 조건'}).getAttribute('aria-selected'),'true');
+            assert.ok(await help.locator('.slb-library-lore-help-scroll').evaluate(el=>el.scrollHeight>el.clientHeight));
+            await help.getByRole('tab',{name:'그룹·주기'}).click();
+            assert.equal(await help.locator('.slb-library-lore-help-section:visible dt').count(),7);
+            assert.match(await help.locator('.slb-library-lore-help-section:visible').textContent(),/200%/);
+            await help.getByRole('tab',{name:'적용 대상'}).click();
+            assert.equal(await help.locator('.slb-library-lore-help-section:visible dt').count(),4);
+            assert.match(await help.locator('.slb-library-lore-help-section:visible').textContent(),/캐릭터 제한이 없습니다/);
+            assert.equal(await help.locator('.slb-library-lore-help-scroll').evaluate(e=>e.scrollTop),0);
             assert.equal(await dialog.getAttribute('inert'),'');
             await help.getByRole('button',{name:'닫기'}).click();
             assert.equal(await help.count(),0);
@@ -85,6 +108,10 @@ test('compact activation settings edit only the selected entry, isolate Azure te
             await dialog.locator('[data-lore-field="key"]').fill('Alice\n/a{1,2}/\nNew');
             await dialog.getByRole('tab',{name:'그룹·주기'}).click();
             await dialog.locator('[data-lore-field="group"]').fill('new-group');
+            await guide.click();
+            assert.equal(await help.getByRole('tab',{name:'그룹·주기'}).getAttribute('aria-selected'),'true');
+            await page.keyboard.press('Escape');
+            assert.equal(await dialog.locator('[data-lore-field="group"]').inputValue(),'new-group');
             await dialog.getByRole('tab',{name:'적용 대상'}).click();
             await dialog.getByLabel('캐릭터',{exact:true}).selectOption('Jane');
             await dialog.getByLabel('태그',{exact:true}).selectOption('tag1');
@@ -111,5 +138,6 @@ test('compact activation settings edit only the selected entry, isolate Azure te
             assert.equal(await page.locator('.slb-library-shell [inert]').count(),0,label);
             await page.close();
         }
+        assert.equal(new Set(scrollPalettes.values()).size,4, 'four independent scrollbar palettes');
     } finally { await browser.close(); }
 });
