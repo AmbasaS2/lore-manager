@@ -171,9 +171,9 @@ test('profile table of contents remains collapsed across paging, and remains ava
         f.click('[data-action="people-next"]');
         assert.equal(f.q('#slb-library-people-contents').hidden, true);
         assert.ok(f.q('.slb-library-detail-people'));
-        f.click('[data-action="people-back"]');
+        f.click('[data-action="people-toc-toggle"]');
         assert.equal(f.q('#slb-library-people-contents').hidden, false,
-            'directory-only view must never disappear');
+            'the existing people heading is the only list toggle');
         f.click('[data-action="books"]');
         f.click('[data-action="select-book"]');
         await tick();
